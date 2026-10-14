@@ -10,3 +10,13 @@ build/
 .coverage
 coverage.xml
 htmlcov/
+
+# Research data and artefacts — keep large files out of git (disk / NAS)
+data/
+outputs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+.ipynb_checkpoints/
+wandb/

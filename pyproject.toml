@@ -1,7 +1,7 @@
 [project]
 name = "tara-capstone"
 version = "0.1.0"
-description = "TODO: one-line description"
+description = "TARA 2026 capstone: AI safety research code (research question to be chosen)"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Michael WANG" }]

@@ -1,6 +1,6 @@
 # tara-capstone
 
-> TODO: one sentence — what this does and for whom.
+> Capstone research project for TARA 2026 (Technical Alignment Research Accelerator, ARENA curriculum). Research question: _to be chosen_. Code, experiments and results live here; the write-up is published separately.
 
 ## Quick start
 
@@ -23,7 +23,16 @@ mise run ci         # lint + test + build, exactly like CI
 | `mise run build` | wheel + sdist into `dist/` |
 | `mise run docker:build` | container image |
 
-Add a dependency: `uv add <package>` (dev-only: `uv add --dev <package>`).
+Add a dependency: `uv add <package>` (dev-only: `uv add --dev <package>`). A typical interpretability stack, once the question is set: `uv add torch transformer-lens einops jaxtyping numpy plotly`. If a library has no wheels for Python 3.14 yet, pin an older Python in `mise.toml` and `requires-python`.
+
+## Research workflow
+
+1. Question and constraints first, then the design: what must be true, which variables matter, what result would change my mind.
+2. Each experiment states its **prediction before it runs** (`experiments/README.md`).
+3. Stable code moves from notebooks into `src/tara_capstone/` with tests; results are reproducible from a command.
+4. Compare results with predictions; the write-up explains both.
+
+Check TARA's rules on sharing course material before making this repository public.
 
 ## Stack
 
@@ -33,7 +42,10 @@ Python 3.14 · uv (deps, venv, build) · ruff (lint + format) · mypy (strict) �
 
 ```
 src/tara_capstone/   package code (src layout)
-tests/                        pytest tests
+tests/               pytest tests
+notebooks/           exploration (NN-topic.ipynb)
+experiments/         one script or folder per experiment: question, prediction, run, result
+results/             small curated results (tables, plots); large outputs → outputs/ or data/ (git-ignored)
 pyproject.toml                metadata, deps, tool config
 mise.toml                     toolchain + tasks
 ```
