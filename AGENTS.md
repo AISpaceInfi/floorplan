@@ -29,6 +29,15 @@ The toolchain is pinned in `mise.toml`. Use these, not language-specific command
 
 Before you say a change is done: `mise run ci` must pass.
 
+## Workflow
+
+For anything beyond a small fix:
+
+1. **Plan first** — files, approach, tests, risks — and get the owner's OK before editing.
+2. **Tests first** — a failing test (or an eval case in `evals/` for AI behaviour) that defines done.
+3. **Implement** the smallest change that passes. `mise run ci` must pass; if the repo defines `mise run eval` and prompts, models or retrieval changed, run it and compare with the last results.
+4. **Review the diff** before committing. In Claude Code: the `reviewer` subagent; the whole loop is `/feature <task>`.
+
 ## Conventions
 
 - Stack, layout and conventions: see README.md.
