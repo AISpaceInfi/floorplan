@@ -1,0 +1,43 @@
+# Toolchain + task contract. `mise install` then `mise run <task>`.
+[tools]
+python = "3.14"
+uv = "latest"
+
+[env]
+_.file = ".env"          # local, git-ignored; see .env.example
+
+[tasks.setup]
+description = "Create .venv and install dependencies"
+run = "uv sync"
+
+[tasks.dev]
+description = "Run the app locally"
+run = "uv run python -m tara_capstone"
+
+[tasks.test]
+description = "Run tests"
+run = "uv run pytest"
+
+[tasks.lint]
+description = "Lint, format check and type check (no changes)"
+run = [
+  "uv run ruff check .",
+  "uv run ruff format --check .",
+  "uv run mypy",
+]
+
+[tasks.fmt]
+description = "Auto-fix lint issues and format"
+run = ["uv run ruff check --fix .", "uv run ruff format ."]
+
+[tasks.build]
+description = "Build wheel and sdist into dist/"
+run = "uv build"
+
+[tasks.ci]
+description = "Everything CI runs"
+run = [{ task = "setup" }, { task = "lint" }, { task = "test" }, { task = "build" }]
+
+[tasks."docker:build"]
+description = "Build the container image"
+run = "docker build -t tara-capstone:dev ."

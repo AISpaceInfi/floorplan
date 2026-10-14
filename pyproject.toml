@@ -1,0 +1,39 @@
+[project]
+name = "tara-capstone"
+version = "0.1.0"
+description = "TODO: one-line description"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Michael WANG" }]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+tara-capstone = "tara_capstone.main:main"
+
+[dependency-groups]
+dev = [
+  "mypy>=2.4",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "ruff>=0.16",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, ruff-specific
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]

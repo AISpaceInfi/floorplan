@@ -1,0 +1,21 @@
+.git
+.github
+_context
+.env
+.env.*
+!.env.example
+**/.DS_Store
+*.md
+!README.md
+
+# build output & local environments
+.venv
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+node_modules
+dist
+coverage
+target
+bin

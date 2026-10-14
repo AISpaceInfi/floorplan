@@ -1,0 +1,14 @@
+# Git hooks — installed by `lefthook install` (new-project.sh does this).
+# Skip once in an emergency: LEFTHOOK=0 git commit ...
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secrets
+      run: gitleaks git --pre-commit --redact --staged --no-banner
+    - name: lint
+      run: mise run lint
+
+pre-push:
+  jobs:
+    - name: test
+      run: mise run test
