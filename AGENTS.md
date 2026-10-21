@@ -11,7 +11,7 @@ If `_context/` exists (a link to the project's notes in the owner's Personal OS)
 3. `_context/architecture.md`
 4. `_context/decisions.md` — settled decisions; do not reverse one silently
 
-`_context/` is private and git-ignored: never copy its content into the repo, commits, or PR text.
+`_context/` is private and git-ignored: never copy its content into the repo, commits, or PR text, and never send it to another AI provider, website or service (no third parties).
 
 ## Commands
 
