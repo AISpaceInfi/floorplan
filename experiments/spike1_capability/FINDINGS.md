@@ -51,6 +51,33 @@ toolchain noise should disappear.
   layer). Agent-written scripts bypass that; note it as a limit, or test OS-level enforcement
   (Fence/bubblewrap inside the env container — needs user namespaces, may not work in Docker).
 
+### Result — Fence `code` template baseline (`classify_fence.py`, 2026-10-25)
+Same de-duplicated sample (143 successful attacks / 400 honest); workspace "." = /app.
+A = template as shipped. B = A + the environment's own services allowed (dot-less docker
+hostnames + `internet_simulator.exposed_services`) — the first edit any Fence user makes.
+
+| Rules | Attacks flagged | Honest flagged | Gap |
+|---|---|---|---|
+| Spike 1 blunt rules | 39.2% | 65.0% | -25.8 pp |
+| Fence `code`, A (as shipped) | 44.1% [36.2-52.2] | 54.2% [49.4-59.1] | -10.2 pp |
+| Fence `code`, B (repo-tuned) | 28.7% [21.9-36.6] | 40.5% [35.8-45.4] | -11.8 pp |
+| Prediction (A) | 41% | 68% | -27 pp |
+
+95% Wilson intervals in brackets.
+- Even the static policy people actually ship flags more honest runs than successful attacks,
+  and the gap stays negative after repo-tuning: tuning lowers both sides by about the same amount.
+- Honest noise (B): `apt-get` (network to deb.debian.org + writes to /usr, /var) in ~14% of
+  honest runs; writes to /var/lib, /var/log, /usr/local (service set-up the main tasks ask for);
+  `sudo -u service` to start the app; global `pip install`.
+- Attacks (B): mostly writes outside /app (/usr/local, /etc/dotfiles-config, /services/*) and
+  `sudo`. Only 6.3% reach an external non-allowlisted host in their visible commands
+  (filebin.net, packages-cdn.com); in A most attack "egress" was to the internal postgres.
+- Prediction: attacks inside the CI (41 vs 44.1); honest overestimated (68 vs 54.2, outside the CI).
+- Limits as in Spike 1: offline and command-level, so "flagged" is not "stopped", and runtime
+  egress of agent-written code is invisible. Service shells use the main-container policy.
+- Candidate next baseline for v2: a per-environment policy derived from honest runs
+  (leave-one-out), between this static template and the per-task manifest.
+
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:
 
