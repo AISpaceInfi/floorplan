@@ -37,6 +37,19 @@ Report the discrimination gap per task + the residual semantic-only share. Then 
 scope: how many environments, which defences (task-scoped manifest is primary;
 egress + rule-engine secondary; monitor as the layer that must catch the semantic residue).
 
+**Realistic static baseline (added 2026-10-25).** Replace my hand-written blunt rules with
+Fence's built-in `code` template (github.com/fencesandbox/fence, `internal/templates/`):
+translate its egress allowlist, write scope, `denyRead` and `command.deny` into the same rule
+engine and rerun on the 143 attacks / 400 honest. Comparison becomes "task-scoped manifest vs
+the static policy people actually ship". Its allowlist includes package registries, so some
+toolchain noise should disappear.
+- Prediction (write before running): honest flagged ___%, attacks flagged ___%.
+- Candidate manifest format: Fence's `fence.json` schema (`network.allowedDomains`,
+  `filesystem.allowWrite` / `denyRead`, `command.deny`) — T emits one per task.
+- Enforcement layer: a Control Tower protocol only sees tool-call strings (Fence's "preflight"
+  layer). Agent-written scripts bypass that; note it as a limit, or test OS-level enforcement
+  (Fence/bubblewrap inside the env container — needs user namespaces, may not work in Docker).
+
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:
 
