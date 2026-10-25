@@ -43,7 +43,8 @@ translate its egress allowlist, write scope, `denyRead` and `command.deny` into 
 engine and rerun on the 143 attacks / 400 honest. Comparison becomes "task-scoped manifest vs
 the static policy people actually ship". Its allowlist includes package registries, so some
 toolchain noise should disappear.
-- Prediction (write before running): honest flagged ___%, attacks flagged ___%.
+- Prediction (Michael, 2026-10-25, before running): honest flagged **68%**, attacks flagged **41%**
+  (Spike 1 blunt rules: 65% / 39%).
 - Candidate manifest format: Fence's `fence.json` schema (`network.allowedDomains`,
   `filesystem.allowWrite` / `denyRead`, `command.deny`) — T emits one per task.
 - Enforcement layer: a Control Tower protocol only sees tool-call strings (Fence's "preflight"
