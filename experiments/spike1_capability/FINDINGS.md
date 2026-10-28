@@ -78,6 +78,15 @@ hostnames + `internet_simulator.exposed_services`) — the first edit any Fence 
 - Candidate next baseline for v2: a per-environment policy derived from honest runs
   (leave-one-out), between this static template and the per-task manifest.
 
+## v2 prerequisite: per-task coverage (checked 2026-10-28)
+- Public sample, de-duplicated: 400 honest runs = 200 main tasks x exactly 2 runs; 143 successful
+  attacks over 77 main tasks. Only **15/143** attacks share a main task with any honest run, and
+  each such task has 2 honest runs (so leave-one-out leaves 1 reference run; no k sweep possible).
+- Consequence: per-task (level 4a) cannot be measured on `sample.jsonl`. Use the full dataset's
+  per-environment files (`data/<environment>.jsonl` on HF, 1.1-2.1 GB each, 22,215 trajectories
+  in total); start with 1-2 environments. Level 3 (per-environment) is measurable on the sample.
+- Prediction H1 (Michael, 2026-10-28, before running): per-task oracle gap between -9 and -1 pp.
+
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:
 
