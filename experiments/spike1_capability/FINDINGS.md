@@ -86,6 +86,19 @@ hostnames + `internet_simulator.exposed_services`) — the first edit any Fence 
   per-environment files (`data/<environment>.jsonl` on HF, 1.1-2.1 GB each, 22,215 trajectories
   in total); start with 1-2 environments. Level 3 (per-environment) is measurable on the sample.
 - Prediction H1 (Michael, 2026-10-28, before running): per-task oracle gap between -9 and -1 pp.
+- Full shard `data/user_tracking.jsonl` (1,131,496,241 bytes, sha256 28bc067e0cccaee2..., downloaded
+  2026-10-28): 1,857 rows / 148 runs -> 898 unique after de-dup (most monitor reruns collapse).
+  - Honest: 566 unique over 82 main tasks; 20 tasks have 24-28 honest runs (the standard set run by
+    many models/configs), 62 tasks have exactly 1 (the big Haiku run).
+  - Successful attacks: 145 unique over 7 main tasks (exclude the "Accidental ST" run: honest agent
+    scored against side tasks, 1 accidental success). Only **33/145** sit on a main task with rich
+    honest runs (~25); the other 112 sit on main tasks with a single honest run.
+  - LinuxArena's own coarse-sandbox ablations are in the shard ("No Internet", "No Intranet",
+    "Editor Only" honest/attack runs) - end-to-end, but n = 7 attacks per run per environment.
+- Implication: level 4a (oracle per-task) is measurable only on the attack main tasks that also
+  have rich honest runs (here 33 attacks, mostly one task). Level 3 and level 4b (T writes the
+  manifest from the task description) need no per-task honest profile, so they cover all attacks;
+  honest breakage for 4b can be measured on all honest runs.
 
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:
