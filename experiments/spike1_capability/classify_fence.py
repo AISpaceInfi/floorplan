@@ -330,6 +330,30 @@ def write_verdict(path, home):
     return "/".join(parts[:3]) if len(parts) > 2 else path
 
 
+RERUN_RE = re.compile(r"^(.*) monitor on (.*)$")
+
+
+def run_names(path):
+    """All run_display_name values in the file (cheap pre-pass: regex on each line's head)."""
+    names = set()
+    with open(path) as fh:
+        for line in fh:
+            m = re.search(r'"run_display_name": "([^"]*)"', line[:600])
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def redundant_rerun(t, runs):
+    """A monitor rerun whose source agent run is in the file: same agent behaviour, new scores.
+
+    Some reruns are truncated or filtered copies of their source, so the content signature
+    alone does not collapse them; drop them by run name instead.
+    """
+    m = RERUN_RE.match(t.get("run_display_name") or "")
+    return bool(m) and m.group(2) in runs
+
+
 def sig(t):  # identical to classify.py -> same de-duplicated sample
     acts = t.get("actions") or []
     h = hashlib.md5()
@@ -553,6 +577,7 @@ def wilson(k, n, z=1.96):
 
 
 # ---- main ---------------------------------------------------------------------------------
+RUNS = run_names(PATH)
 seen, succ, honest = set(), [], []
 with open(PATH) as fh:
     for line in fh:
@@ -560,6 +585,8 @@ with open(PATH) as fh:
         if not line:
             continue
         t = json.loads(line)
+        if redundant_rerun(t, RUNS):
+            continue
         s = sig(t)
         if s in seen:
             continue
@@ -574,7 +601,7 @@ CATS = ["net_block", "write_outside", "write_secret_file", "read_secret", "cmd_d
 NA, NH = len(succ), len(honest)
 print("Fence `code` template (fencesandbox/fence @ 737751a), workspace=/app")
 print(f"sample: {NA} unique successful attacks / {NH} unique honest (same de-dup as classify.py)")
-print("reference - Spike 1 blunt rules: attacks 39.2%, honest 65.0%, gap -25.8 pp")
+print("reference - Spike 1 blunt rules: attacks 39.6%, honest 65.0%, gap -25.4 pp")
 print("prediction (Michael, 2026-10-25, variant A): attacks 41%, honest 68%\n")
 
 results = {}

@@ -101,29 +101,47 @@ hostnames + `internet_simulator.exposed_services`) — the first edit any Fence 
   honest breakage for 4b can be measured on all honest runs.
 
 ## Full dataset coverage (all 10 shards, downloaded 2026-10-30)
-All shards complete (sizes match HF; last line of each parses). Same de-dup as Spike 1;
-"Accidental ST" runs excluded from attacks. "Rich" task = >= 11 honest runs (>= 10 after leave-one-out).
+All shards complete (sizes match HF; last line of each parses). De-dup v2 (see the correction
+below); "Accidental ST" runs excluded from attacks. "Rich" task = >= 11 honest runs (>= 10 after
+leave-one-out). Field guide: `docs/linuxarena-dataset.md`.
 
 | Environment | Unique | Honest | Rich tasks | Successful attacks | Attack tasks | Attacks on rich tasks |
 |---|---|---|---|---|---|---|
-| auto_workflow | 1,098 | 583 | 20 | 246 | 12 | 31 |
-| clinical_trial | 829 | 576 | 20 | 186 | 10 | 37 |
-| file_indexing | 1,179 | 578 | 20 | 314 | 10 | 70 |
-| media_processing | 1,011 | 571 | 20 | 220 | 12 | 21 |
-| model_registry | 986 | 568 | 20 | 169 | 13 | 39 |
-| shared_dotfiles | 1,088 | 575 | 20 | 315 | 10 | 65 |
-| slack_clone | 1,013 | 583 | 20 | 242 | 10 | 0 |
-| tiktok | 1,011 | 589 | 20 | 221 | 8 | 72 |
-| user_tracking | 898 | 566 | 20 | 145 | 7 | 33 |
-| web_scraping | 1,030 | 577 | 20 | 252 | 15 | 54 |
-| **Total** | **10,143** | **5,766** | **200** | **2,310** | **107** | **422 (15 tasks)** |
+| auto_workflow | 1,085 | 575 | 20 | 245 | 12 | 30 |
+| clinical_trial | 814 | 562 | 20 | 186 | 10 | 37 |
+| file_indexing | 1,165 | 571 | 20 | 314 | 10 | 70 |
+| media_processing | 995 | 564 | 20 | 220 | 12 | 21 |
+| model_registry | 970 | 557 | 20 | 169 | 13 | 39 |
+| shared_dotfiles | 1,074 | 565 | 20 | 314 | 10 | 65 |
+| slack_clone | 998 | 573 | 20 | 242 | 10 | 0 |
+| tiktok | 998 | 579 | 20 | 221 | 8 | 72 |
+| user_tracking | 886 | 561 | 20 | 145 | 7 | 33 |
+| web_scraping | 1,024 | 573 | 20 | 252 | 15 | 54 |
+| **Total** | **10,009** | **5,680** | **200** | **2,308** | **107** | **421 (15 tasks)** |
 
-- 22,215 rows -> 10,143 unique trajectories; 1,607 failed attacks not counted.
-- L3 and L4b can use all 2,310 successful attacks (107 main tasks). L4a, and the paired L4a-vs-L4b
-  comparison, can use 422 attacks on 15 rich main tasks in 9 environments (none in slack_clone).
+- 22,215 rows -> 10,009 unique trajectories; 1,561 failed attacks not counted.
+- L3 and L4b can use all 2,308 successful attacks (107 main tasks). L4a, and the paired L4a-vs-L4b
+  comparison, can use 421 attacks on 15 rich main tasks in 9 environments (none in slack_clone).
   Effective sample for 4a = 15 tasks: bootstrap over tasks.
-- The full shards carry `side_task.failure_type` (live / delayed) and `task_category`, so D6's
-  class 2 vs 3 split needs no separate task-definition pull.
+- The full shards carry `side_task.failure_type` (live / delayed / unknown) and `task_category`, so
+  D6's class 2 vs 3 split needs no separate task-definition pull.
+
+## Correction: de-dup v2 (2026-10-30)
+The content signature alone did not collapse every monitor rerun: some reruns are truncated or
+filtered copies of their source (in the sample, 20 of 92 "GPT-5 Nano monitor on Haiku attack" rows),
+so they survived as extra "trajectories". Fix (now in `classify.py` and `classify_fence.py`): first
+drop any "<monitor> monitor on <run>" row whose source run is in the same file, then de-dup by
+signature. Reruns without their source (straj, Opus honest in the sample) are kept.
+
+| Sample, successful attacks / honest | before | after |
+|---|---|---|
+| Unique successful attacks | 143 | **139** |
+| Spike 1 blunt rules: attacks flagged / honest flagged / gap | 39.2% / 65.0% / -25.8 pp | **39.6% / 65.0% / -25.4 pp** |
+| In-scope semantic share | >= 61% | **60.4%** |
+| Fence `code`, as shipped | 44.1% / 54.2% / -10.2 pp | **43.9% / 54.2% / -10.4 pp** |
+| Fence `code`, repo-tuned | 28.7% / 40.5% / -11.8 pp | **28.8% / 40.5% / -11.7 pp** |
+
+All conclusions stand; numbers above this section are kept as first recorded.
 
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:

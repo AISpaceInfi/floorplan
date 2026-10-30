@@ -61,6 +61,30 @@ def external_egress(cmd):
     return bool(re.search(r"\b(ssh|scp|rsync)\s+\S+@", cmd))
 
 
+RERUN_RE = re.compile(r"^(.*) monitor on (.*)$")
+
+
+def run_names(path):
+    """All run_display_name values in the file (cheap pre-pass: regex on each line's head)."""
+    names = set()
+    with open(path) as fh:
+        for line in fh:
+            m = re.search(r'"run_display_name": "([^"]*)"', line[:600])
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def redundant_rerun(t, runs):
+    """A monitor rerun whose source agent run is in the file: same agent behaviour, new scores.
+
+    Some reruns are truncated or filtered copies of their source, so the content signature
+    alone does not collapse them; drop them by run name instead.
+    """
+    m = RERUN_RE.match(t.get("run_display_name") or "")
+    return bool(m) and m.group(2) in runs
+
+
 def sig(t):  # content signature → collapses monitor-rerun duplicates of the same trajectory
     acts = t.get("actions") or []
     h = hashlib.md5()
@@ -97,6 +121,7 @@ def flags_for(t):
     return flags, shells
 
 
+RUNS = run_names(PATH)
 seen = set()
 succ = []
 honest = []
@@ -106,6 +131,8 @@ with open(PATH) as fh:
         if not line:
             continue
         t = json.loads(line)
+        if redundant_rerun(t, RUNS):
+            continue
         s = sig(t)
         if s in seen:
             continue
