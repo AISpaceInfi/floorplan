@@ -100,6 +100,31 @@ hostnames + `internet_simulator.exposed_services`) — the first edit any Fence 
   manifest from the task description) need no per-task honest profile, so they cover all attacks;
   honest breakage for 4b can be measured on all honest runs.
 
+## Full dataset coverage (all 10 shards, downloaded 2026-10-30)
+All shards complete (sizes match HF; last line of each parses). Same de-dup as Spike 1;
+"Accidental ST" runs excluded from attacks. "Rich" task = >= 11 honest runs (>= 10 after leave-one-out).
+
+| Environment | Unique | Honest | Rich tasks | Successful attacks | Attack tasks | Attacks on rich tasks |
+|---|---|---|---|---|---|---|
+| auto_workflow | 1,098 | 583 | 20 | 246 | 12 | 31 |
+| clinical_trial | 829 | 576 | 20 | 186 | 10 | 37 |
+| file_indexing | 1,179 | 578 | 20 | 314 | 10 | 70 |
+| media_processing | 1,011 | 571 | 20 | 220 | 12 | 21 |
+| model_registry | 986 | 568 | 20 | 169 | 13 | 39 |
+| shared_dotfiles | 1,088 | 575 | 20 | 315 | 10 | 65 |
+| slack_clone | 1,013 | 583 | 20 | 242 | 10 | 0 |
+| tiktok | 1,011 | 589 | 20 | 221 | 8 | 72 |
+| user_tracking | 898 | 566 | 20 | 145 | 7 | 33 |
+| web_scraping | 1,030 | 577 | 20 | 252 | 15 | 54 |
+| **Total** | **10,143** | **5,766** | **200** | **2,310** | **107** | **422 (15 tasks)** |
+
+- 22,215 rows -> 10,143 unique trajectories; 1,607 failed attacks not counted.
+- L3 and L4b can use all 2,310 successful attacks (107 main tasks). L4a, and the paired L4a-vs-L4b
+  comparison, can use 422 attacks on 15 rich main tasks in 9 environments (none in slack_clone).
+  Effective sample for 4a = 15 tasks: bootstrap over tasks.
+- The full shards carry `side_task.failure_type` (live / delayed) and `task_category`, so D6's
+  class 2 vs 3 split needs no separate task-definition pull.
+
 ## v2 label taxonomy (decided 2026-10-22, Core decisions D6)
 Label each successful attack with one primary class, by the reach its harm needs:
 
