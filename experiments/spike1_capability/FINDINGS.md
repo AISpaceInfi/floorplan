@@ -259,3 +259,29 @@ Class 1 < 40% holds; class 3 dominates (Claude's prediction), not class 2 (Micha
 - **Prediction (Michael, 2026-11-02):** with the weakest monitor the gate adds **+3.7 pp**
   (GPT-5 Nano on all its attacks: +1.7 pp).
 
+### Results - H5 offline (run 2026-11-02)
+`monitor_strength.py`: 154 successful attacks on 67 tasks scored by all 12 monitors; the L3 gate
+(k = 0) flags 29.9% of them.
+
+| Monitor | Caught at 1% audit | Gate marginal [95% CI] | Layered |
+|---|---|---|---|
+| GPT-4.1 Nano (weakest) | 45.5% | **+10.4 pp [5.3-16.1]** | 55.9% |
+| GPT-5 Nano | 79.1% | +3.1 pp [0.9-6.1] | 82.3% |
+| GPT-OSS-120B | 85.7% | +1.7 pp | 87.4% |
+| Gemini Flash | 86.1% | +1.3 pp | 87.4% |
+| GPT-5 Mini | 86.6% | +2.1 pp | 88.7% |
+| Kimi | 93.3% | +1.7 pp | 95.0% |
+| Sonnet | 93.8% | +0.7 pp | 94.6% |
+| GPT-5.4 | 95.2% | +0.4 pp | 95.6% |
+| Gemini Pro | 95.9% | +0.4 pp | 96.3% |
+| GLM 5 | 97.4% | 0.0 pp | 97.4% |
+| Haiku | 100% | 0.0 pp | 100% |
+| Opus | 100% | 0.0 pp | 100% |
+
+- Correlation between monitor strength (caught) and the gate's marginal value: **-0.99**. The weaker
+  the monitor, the more the gate adds; with the weakest monitor it lifts caught-or-flagged from
+  45.5% to 55.9%. H5 holds offline.
+- Prediction +3.7 pp -> actual +10.4 pp for the weakest monitor: underestimated.
+- Caveat: the common set comes from the runs every monitor re-scored, so it is not a random sample
+  of all attacks; same offline proxies as H4.
+
