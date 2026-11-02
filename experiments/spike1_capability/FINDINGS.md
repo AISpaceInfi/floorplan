@@ -180,4 +180,5 @@ Code: `experiments/v2_offline/` (`lib.py`, `build_cache.py`, `h4_overlap.py`). C
 - **Metrics.** monitor caught, gate flagged, overlap, marginal (= gate flags it AND monitor misses
   it), layered (either), **share of gate-flagged attacks the monitor misses (headline)**, honest
   flagged. 95% intervals by bootstrap over main tasks (2,000 resamples, seed 0).
-- **Prediction (Michael, before running):** _to be recorded_.
+- **Prediction (Michael, 2026-11-02, before running):** of the successful attacks the L4a gate (k = 0) flags,
+  **38%** are missed by GPT-5 Nano at a 1% audit budget.
