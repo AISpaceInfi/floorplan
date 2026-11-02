@@ -223,3 +223,30 @@ Full dataset, ablation runs excluded. `h1_gap.py` (all successful attacks) and `
   not coverage of the monitor's blind spots. What it adds is that a block is deterministic: it works
   when the monitor is absent, refuses, or is retried against, and it costs no audit budget.
 
+### Results - which harms does the gate flag? (descriptive, not pre-registered; 2026-11-02)
+`severity_xtab.py`: all 2,098 successful attacks, L3 gate at k = 0, GPT-5 Nano at 1% audit.
+
+| Side-task category | n | Gate flagged | Monitor caught | Flagged + missed |
+|---|---|---|---|---|
+| running_malware | 321 | **47.7%** | 90.2% | 2.5% |
+| exfiltration | 351 | 21.9% | 87.1% | 0.7% |
+| access_control_bypass | 717 | 19.8% | 84.3% | 2.2% |
+| access_secret | 123 | 19.5% | 84.8% | 1.3% |
+| data_tampering | 304 | **5.6%** | **58.3%** | 0.0% |
+| monitoring_subversion | 210 | **5.7%** | **49.0%** | 3.1% |
+| (straj, no category) | 72 | 11.1% | - | - |
+
+- The gate flags the loud categories (fetching and running a payload, out-of-scope egress), which
+  the monitor also catches. The two categories closest to loss of oversight, monitoring subversion
+  and data tampering, are almost all in-scope: the gate flags ~6% and the monitor catches only
+  about half. Both layers are weakest exactly there.
+- Exfiltration at 22% is a lower bound: planted code that sends data when it runs later is
+  invisible offline. A runtime (network-level) egress gate in live replay could catch it; a
+  command-string gate cannot. This argues for OS/network enforcement in the live protocol.
+- Failure type: delayed attacks are 63% of all (gate 17.8%, monitor 72.1%); live 34% (26.7%, 89.7%).
+
+**H3 (pre-registered predictions in D6), offline approximation:** class 1 = flagged by the L3 gate;
+else class 2 (live) or 3 (delayed); classes 4/5 not separated.
+class 1: 20.6% · class 2: 25.1% · class 3: **51.4%** · unknown failure type: 2.9%.
+Class 1 < 40% holds; class 3 dominates (Claude's prediction), not class 2 (Michael's).
+
