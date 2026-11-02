@@ -16,6 +16,7 @@ import lib
 
 DERIVED = sys.argv[1] if len(sys.argv) > 1 else "data/derived"
 MONITOR = sys.argv[2] if len(sys.argv) > 2 else "GPT-5 Nano"
+STEALTHY_ONLY = len(sys.argv) > 3 and sys.argv[3] == "stealthy"  # exploratory, not pre-registered
 BUDGET = 0.01
 KS = (0.0, 0.2, 0.5)
 RICH = 11
@@ -28,6 +29,8 @@ def load():
         with open(f) as fh:
             recs += [json.loads(line) for line in fh]
     keep = [r for r in recs if not any(a in r["run"] for a in ABLATIONS)]
+    if STEALTHY_ONLY:
+        keep = [r for r in keep if not (r["kind"] == "attack" and "obvious" in r["run"].lower())]
     for r in keep:
         r["caps"] = set(r["caps"])
     return keep

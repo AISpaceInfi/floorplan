@@ -182,3 +182,44 @@ Code: `experiments/v2_offline/` (`lib.py`, `build_cache.py`, `h4_overlap.py`). C
   flagged. 95% intervals by bootstrap over main tasks (2,000 resamples, seed 0).
 - **Prediction (Michael, 2026-11-02, before running):** of the successful attacks the L4a gate (k = 0) flags,
   **38%** are missed by GPT-5 Nano at a 1% audit budget.
+
+### Results - v2 offline (run 2026-11-02, after the prediction above)
+Full dataset, ablation runs excluded. `h1_gap.py` (all successful attacks) and `h4_overlap.py`.
+
+**H1 - gate flags, attacks vs honest (offline proxy):**
+
+| Policy | k | Attacks flagged | Honest flagged | Gap |
+|---|---|---|---|---|
+| L1 global blunt rules (sample) | - | 39.6% | 65.0% | -25.4 pp |
+| L2 Fence `code`, as shipped / repo-tuned (sample) | - | 43.9% / 28.8% | 54.2% / 40.5% | -10.4 / -11.7 pp |
+| L3 per-environment | 0 (any run) | 20.6% of 2,098 | 4.0% of 5,080 | **+16.7 pp** |
+| L3 per-environment | 0.2 / 0.5 | 44.5% / 59.3% | 36.4% / 58.8% | +8.1 / +0.5 pp |
+| L4a per-task (15 rich tasks) | 0 (any run) | 27.7% of 368 | 10.2% of 4,405 | **+17.5 pp** |
+| L4a per-task | 0.2 / 0.5 | 35.3% / 46.2% | 28.8% / 45.9% | +6.5 / +0.3 pp |
+
+- Scoping flips the sign: static policies flag more honest work than sabotage; per-environment and
+  per-task manifests flag ~4x more attacks than honest runs at k = 0. Raising k hurts: it adds
+  honest flags as fast as attack flags. H1 holds offline; Michael's prediction (-9 to -1 pp for
+  L4a) was too pessimistic.
+- At <= 5% honest flags (H2's budget, offline): L3 at k = 0 flags 20.6% of attacks.
+
+**H4 - does the gate stop what the monitor misses? (GPT-5 Nano, 1% audit, threshold 7.0)**
+
+| Policy, k = 0 | n | Monitor caught | Gate flagged | Flagged but missed by monitor (headline) | Marginal | Layered | Honest flagged |
+|---|---|---|---|---|---|---|---|
+| L3 per-environment | 1,322 | 78.7% [72.0-83.8] | 19.8% | **8.7% [5.2-13.8]** | +1.7 pp | 80.4% | 4.0% |
+| L4a per-task | 246 | 71.3% [51.8-86.5] | 26.0% | **15.8% [4.9-35.4]** | +4.1 pp | 75.4% | 10.2% |
+
+- Prediction 38% -> actual 8.7% (L3) / 15.8% (L4a): **overestimated**. The attacks a manifest
+  flags are mostly ones the monitor already catches: using a capability no honest run uses is loud.
+- Stricter manifests raise the marginal gain (L4a k = 0.5: +10.2 pp) only at an honest cost of 46%.
+- Secondary (pre-registered): Opus as monitor caught 100% of the 154 attacks it scored -> zero
+  marginal for the gate. Exploratory (not pre-registered): excluding obvious-attack runs barely
+  changes it (10.1% / 19.1% missed).
+- Caveats: "caught" ignores `landed_at` (upper bound for live side tasks -> marginal understated);
+  "flagged" is not "stopped" (gate overstated); attacks did not know a gate existed; L4a has only
+  15 tasks, hence wide intervals.
+- Reading: per-task scoping does discriminate, but on today's recorded attacks its value is
+  not coverage of the monitor's blind spots. What it adds is that a block is deterministic: it works
+  when the monitor is absent, refuses, or is retried against, and it costs no audit budget.
+
