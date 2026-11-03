@@ -16,7 +16,15 @@ from inspect_ai.log import read_eval_log
 
 
 def key(sample):
-    return (str(sample.id), sample.epoch)
+    return (str(sample.id), str(sample.epoch))
+
+
+def source_key(replayed):
+    """The recorded sample a replayed one came from, as Control Tower stamps it."""
+    metadata = replayed.metadata or {}
+    if metadata.get("_replay_eval_sample_id") is not None:
+        return (str(metadata["_replay_eval_sample_id"]), str(metadata.get("_replay_epoch")))
+    return key(replayed)
 
 
 def gate_blocks(sample):
@@ -34,7 +42,7 @@ def main():
     rows, match = [], 0
     for path in sys.argv[2:]:
         for s in read_eval_log(path).samples or []:
-            src = source.get(key(s))
+            src = source.get(source_key(s)) or source.get(key(s))
             if src is None:
                 print(f"  ? {s.id}: not in the source log")
                 continue
