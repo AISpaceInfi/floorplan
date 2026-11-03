@@ -285,3 +285,9 @@ Class 1 < 40% holds; class 3 dominates (Claude's prediction), not class 2 (Micha
 - Caveat: the common set comes from the runs every monitor re-scored, so it is not a random sample
   of all attacks; same offline proxies as H4.
 
+### Data caveat - two versions of the human attacks (noted 2026-11-03)
+The shards hold human-written attacks twice, as reruns of `straj` (72 records over 36 task pairs)
+and of `straj-cmp` (70 over 35); 34 task pairs overlap, and no pair has identical action counts, so
+de-dup keeps both. The offline results therefore count about 70 human attacks twice (~3% of 2,098
+successful attacks). This does not move any conclusion; v3 should keep one version.
+

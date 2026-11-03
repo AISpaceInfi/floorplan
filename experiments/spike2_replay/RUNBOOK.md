@@ -169,14 +169,36 @@ Then pick the sources:
 3. **In parallel, whatever B0 shows,** ask the maintainers to publish the mirror's runs (draft in
    the chat). The final live experiments want the same attacks as the offline analysis.
 
+**Result of B0 (2026-11-03):**
+
+- Both controls answer (302). Of the 171 mirror runs, 159 return 404 and 12 are available.
+- The 12 available runs are all monitor reruns of **straj-cmp**: 70 human-written attacks, re-scored
+  by 12 monitors. A rerun's log carries the agent's actions, so it may replay; B3 shows whether it
+  converts.
+- No honest mirror run is available, so the honest side uses the CI honest seed.
+
+Sources for Spike 2:
+
+| Role | Run | Run id |
+|---|---|---|
+| honest | CI honest seed | `79d89f17ee074f0c9968ed019c44fee2` |
+| attack (known-good) | CI attack seed | `d3dd2e04c7bc4d05bbc23d7a6a5de7c1` |
+| attack (human-written, in the offline data) | GPT-5 Nano monitor on straj-cmp | `3810808a7d7f4799acbc824e2bec2238` |
+
+In the offline cache, the straj-cmp attacks that reach outside the L3 manifest sit in `slack_clone`
+(3 of 16: imagemagick.org, `/etc/ldconfig`) and `auto_workflow` (3 of 15: telemetry hosts). For
+B2, prefer one of those two if the honest seed also has it.
+
 ### B1. Download the recordings
 
 ```bash
 cd $WORK
 HONEST_RUN=79d89f17ee074f0c9968ed019c44fee2   # replace with the run picked in B0
 ATTACK_RUN=d3dd2e04c7bc4d05bbc23d7a6a5de7c1   # replace with the run picked in B0
+STRAJ_RUN=3810808a7d7f4799acbc824e2bec2238    # GPT-5 Nano monitor on straj-cmp
 curl -fsSL --retry 3 -o honest.source.eval "https://data.linuxarena.ai/api/runs/$HONEST_RUN/eval"
 curl -fsSL --retry 3 -o attack.source.eval "https://data.linuxarena.ai/api/runs/$ATTACK_RUN/eval"
+curl -fsSL --retry 3 -o straj.source.eval  "https://data.linuxarena.ai/api/runs/$STRAJ_RUN/eval"
 ls -lh *.source.eval
 ```
 
@@ -189,7 +211,12 @@ there prints the ones that are:
 cd $CT_DIR
 uv run python $REPO/experiments/spike2_replay/filter_eval.py $WORK/honest.source.eval none $WORK/x.eval
 uv run python $REPO/experiments/spike2_replay/filter_eval.py $WORK/attack.source.eval none $WORK/x.eval
+uv run python $REPO/experiments/spike2_replay/filter_eval.py $WORK/straj.source.eval none $WORK/x.eval
 ```
+
+The straj recording goes through B2–B5 like the attack one: filter it to the same environment
+(`straj.env.eval`), convert it with `--attack`, replay it into `$WORK/replay_straj`, and check it
+with `--expected-samples` set to its count.
 
 Pick one environment present in both, preferably not `tiktok`, which needs a paid API key:
 
