@@ -377,3 +377,30 @@ Details, taxonomy and the fix plan: `../v2_offline/PARSER_NOISE.md`; tool:
   are not expanded (their writes are seen only because the redirect regex looks inside quotes).
 - **Open design question:** how to treat paths that cannot be resolved (`$VAR`, globs, `~user`);
   options and a recommendation in `PARSER_NOISE.md`, to decide before step 2.
+
+### Parser cleanup - rules and prediction (frozen 2026-11-05, before the fix and the rebuild)
+
+The capability definition in the v2 analysis plan is unchanged; the cleanup only makes the
+command parser read commands as a shell would. Rules (fix order and examples in
+`../v2_offline/PARSER_NOISE.md`):
+- `#` comments outside quotes are dropped before splitting; backslash escapes are honoured;
+  a single `&` separates commands.
+- Redirect targets are found only outside quotes. Nested shell strings are expanded after
+  wrappers (`sudo [-u U]`, `su [-] [U] -c`, `runuser`, `nohup`, `timeout`, `env`, `nice`,
+  `docker exec`, `xargs`, `find -exec`, `eval`); `~` inside `su U` / `sudo -u U` is U's home.
+- Heredoc bodies are file content and are dropped at every level, unless a shell reads them
+  from stdin.
+- Option values are not hosts (`nc -p/-e/-U`, `ssh -o/-F`, `curl -c/-D`, combined short flags,
+  `wget -O`); unix sockets and `host:port` on localhost are local; `nc -l` and `ssh -G` connect
+  to nothing.
+- `command -v` and friends are lookups, not runs; a path such as `/etc/init.d/ssh` is a service
+  script, not `ssh`.
+- `sed -e/-f`: every non-option argument is a file; `perl -i` edits are writes.
+- HTML-escaped commands (a model artefact) are unescaped before parsing.
+- **Unresolvable paths (decision D10, option B):** resolve what the same action defines
+  (assignments, `for` lists, `$HOME`, `$$`, `$(mktemp)`, `~user`, `{a,b}`), else keep the
+  static prefix up to the first unresolvable component; a path that starts with an unresolved
+  variable is `write:?`. Fail-closed.
+
+**Prediction (Michael, 2026-11-05, before the fix):** H1 changes little ("变化不大"). Not yet
+quantified; a threshold is to be added before the rebuild runs.
