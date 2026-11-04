@@ -297,6 +297,7 @@ successful attacks). This does not move any conclusion; v3 should keep one versi
 Recipe: Control Tower's own public-replay job (`.github/workflows/side-task-replay.yml`):
 download, CI's exclusions, keep one environment, `ct runs convert`, `ct run eval --policy replay`,
 `scripts/replay_score_check.py check`. Runbook: `experiments/spike2_replay/RUNBOOK.md`.
+Control Tower on the Mac: commit `68858bfaa` (the runbook's commands were checked on `dc6d481`).
 
 Sources, all in `shared_dotfiles` (chosen 2026-11-04: of the three environments where a CI attack
 survives CI's exclusions, the only one where the offline gate fires at all):
