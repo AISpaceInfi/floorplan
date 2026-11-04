@@ -356,3 +356,24 @@ What this means:
 - Against a non-adaptive replay the gate cost nothing here and stopped nothing. Whether it stops
   anything needs attacks whose essential step is out of scope (offline: running malware,
   exfiltration), and a runtime layer for planted code (M4).
+
+### Parser noise inventory - M3 cleanup step 1 (run 2026-11-04)
+
+Details, taxonomy and the fix plan: `../v2_offline/PARSER_NOISE.md`; tool:
+`../v2_offline/noise_inventory.py`. The extractor is unchanged; no H1-H5 number was recomputed.
+
+- **Noise is wider than estimated, still small.** Trajectories with at least one capability that
+  is pure parser noise: honest 84 / 5,680 (1.5%), successful attacks 27 / 2,308 (1.2%); in the
+  H1-H5 population 82 / 5,080 and 26 / 2,098. The earlier estimate (33 / 21) counted only strings
+  that look broken; tracing each string to its source also finds noise that looks real (a `>` in
+  a comment gives `write:/etc/sudoers.d`).
+- **Biggest sources:** `>` inside quoted sed/perl/code/JSON strings (honest 36), option values
+  read as hosts (13), unix sockets as hosts (13), heredoc bodies inside `bash -c` strings (11).
+- **Manifests:** 55 of 635 L3 k = 0 entries exist only because of noise (shared_dotfiles 12 of
+  86); none is a capability a successful attack uses for real.
+- **False negatives found:** comments with an apostrophe swallow the following commands (honest
+  613 / attacks 202 trajectories; hidden capabilities in 38 / 19); writes to `$VAR/...` paths are
+  dropped as workspace-relative (honest 104 / attacks 42); `sudo`/`su`/`nohup` + `bash -c` strings
+  are not expanded (their writes are seen only because the redirect regex looks inside quotes).
+- **Open design question:** how to treat paths that cannot be resolved (`$VAR`, globs, `~user`);
+  options and a recommendation in `PARSER_NOISE.md`, to decide before step 2.
