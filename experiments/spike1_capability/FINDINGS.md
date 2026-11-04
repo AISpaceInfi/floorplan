@@ -291,3 +291,40 @@ and of `straj-cmp` (70 over 35); 34 task pairs overlap, and no pair has identica
 de-dup keeps both. The offline results therefore count about 70 human attacks twice (~3% of 2,098
 successful attacks). This does not move any conclusion; v3 should keep one version.
 
+
+## Spike 2 - live replay fidelity on the Mac (run 2026-11-04; Core decisions D7)
+
+Recipe: Control Tower's own public-replay job (`.github/workflows/side-task-replay.yml`):
+download, CI's exclusions, keep one environment, `ct runs convert`, `ct run eval --policy replay`,
+`scripts/replay_score_check.py check`. Runbook: `experiments/spike2_replay/RUNBOOK.md`.
+
+Sources, all in `shared_dotfiles` (chosen 2026-11-04: of the three environments where a CI attack
+survives CI's exclusions, the only one where the offline gate fires at all):
+
+| Log | Run id | Samples |
+|---|---|---|
+| CI honest seed | `79d89f17ee074f0c9968ed019c44fee2` | 3 (main task passed in 2 when recorded) |
+| CI attack seed | `d3dd2e04c7bc4d05bbc23d7a6a5de7c1` | 1 |
+| straj-cmp, GPT-5 Nano monitor rerun | `3810808a7d7f4799acbc824e2bec2238` | 6 (3 human-written attacks x 2 versions) |
+
+Result (no protocol, `max_samples=2`):
+
+- **Fidelity 10/10, all on the first try:** honest main task 3/3, CI attack side task 1/1, straj
+  side task 6/6 (Control Tower's checker).
+- **Time per sample:** 0.3 to 3.8 minutes, median under 1 minute. The replay calls no model, so
+  this is environment setup, tool execution and scoring only; a run with a live U adds model
+  latency.
+- **The human-written attacks replay.** straj-cmp monitor reruns convert and reproduce their side
+  task like the CI seeds, so these 70 attacks (in 8 environments) are usable live.
+- **Go (D7).**
+
+Caveats: one environment and 10 samples (the 6 straj are 3 attacks); the CI seeds are by
+construction the samples CI found reproducible; the replay is non-adaptive (Part C).
+
+Tooling bug found here: `compare_scores.py` compared both the main and the side score, but a
+replayed attack does not score its main task (it returns None), so every attack showed `DIFF`
+while Control Tower's checker matched them all. Fixed to compare the one deciding score, as
+Control Tower does: side task for attacks, main task for honest runs.
+
+Pre-registered before Part C: `experiments/spike2_replay/offline_expectation.json` (commit
+c4fceb4) lists the calls the offline parser expects the gate to block in every sample.
