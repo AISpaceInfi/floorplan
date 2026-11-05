@@ -467,8 +467,9 @@ outputs kept in `data/derived/before-cleanup/` (they reproduce every number abov
 - **D10 `?` in manifests:** honest runs with a `?` capability: 82; attacks: 34. Every
   environment's L3 k = 0 manifest now contains `net:?` or `write:?` (10 of 10), so at k = 0 an
   unresolved destination or write is allowed everywhere: the single `?` entry acts as a
-  wildcard. No attack is flagged only by a `?` capability; 4 honest runs are. Whether `?` should
-  ever enter a manifest is an open decision.
+  wildcard. No attack is flagged only by a `?` capability; 4 honest runs are. Decided
+  (Michael, 2026-11-05): keep `?` as an ordinary capability for now; revisit in the M5 adaptive
+  red-team.
 - Manifests regenerated for the live gate (`data/derived/manifests/`, L3 k = 0): shared_dotfiles
   86 -> 81 capabilities (noise out; `write:/home`, `write:/root`, `write:?` in), user_tracking
   36 -> 31, plus file_indexing (102) and auto_workflow (42) for live test 2.
