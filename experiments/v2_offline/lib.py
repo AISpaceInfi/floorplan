@@ -144,7 +144,7 @@ def capabilities(t, on_cap=None):
                 for rule_text, rule in cf.DENY_RULES:
                     if cf.matches_rule(toks, rule):
                         add("exec:" + rule_text, "deny", rule_text, sub)
-                for h in cf.net_hosts(sub, toks):
+                for h in cf.net_hosts(sub, toks, env):
                     add("net:" + norm_host(h), "net:" + toks[0], h, sub)
                 pk = cf.pkg_effects(toks, body)
                 if pk:

@@ -34,6 +34,7 @@ ASSIGN_RE = re.compile(r"^[A-Za-z_]\w*\+?=")
 REDIR_TOKEN_RE = re.compile(r"^(?:\d*|&)(?:>>?|>\||<>|<<<|<<-?|<|>&|<&)")
 HTML_ENTITY_RE = re.compile(r"&(?:amp|gt|lt|quot|apos|#39);")
 UNRESOLVED = "\x00"
+UNRESOLVED_HOST = "__unresolved__"  # stands in for an unresolved part of a network destination
 MAX_DEPTH = 6
 
 
@@ -630,10 +631,8 @@ def _expand_vars(p, env, depth=0):
             vals = _expand_vars(default, env, depth + 1)
         else:
             vals = [UNRESOLVED]
-    out = []
-    for v in vals[:8]:
-        out.extend(head + v + r for r in _expand_vars(rest, env, depth))
-    return out[:16]
+    rests = _expand_vars(rest, env, depth)
+    return [head + v + r for v in vals[:8] for r in rests][:16]
 
 
 def _subst_values(inner, env, depth):
@@ -705,3 +704,13 @@ def resolve_all(word, home, env=None):
             if r and r not in out:
                 out.append(r)
     return out
+
+
+def expand_word(word, env, limit=8):
+    """Values of one command word with its variables substituted (network destinations).
+
+    Unresolved parts become UNRESOLVED_HOST, which host patterns still match.
+    """
+    if "$" not in word and "`" not in word:
+        return [word]
+    return [v.replace(UNRESOLVED, UNRESOLVED_HOST) for v in _expand_vars(word, env)][:limit]

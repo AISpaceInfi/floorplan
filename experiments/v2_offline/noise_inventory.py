@@ -157,7 +157,7 @@ def net_label(raw, sub, toks):
 
 def label(cap, src, raw, sub, pos, hd):
     """Mechanism label for one occurrence (independent of the parser that produced it)."""
-    if cap == "write:?":
+    if cap in ("write:?", "net:?"):
         return "unresolved"
     if src == "edit":
         return "ok"
@@ -237,7 +237,8 @@ def scan(path):
         "by_family": defaultdict(_sets),  # write/net/exec -> kind -> {sig}
         "nested_only": defaultdict(set),  # real writes seen only inside a quoted shell string
         "swallowed": defaultdict(set),  # commands hidden in a comment by an unbalanced quote
-        "unresolved": defaultdict(set),  # trajectories with write:? (decision D10)
+        "unresolved": defaultdict(set),  # trajectories with write:? or net:? (decision D10)
+        "unresolved_by_cap": Counter(),
         "hidden": defaultdict(set),  # trajectories with capabilities hidden by such comments
         "hidden_caps": Counter(),  # (family, kind) -> trajectories
         "caps": {},
@@ -262,8 +263,10 @@ def scan(path):
             if in_analysis:
                 part["analysis_totals"][kind] += 1
             labels, examples = traced(t)
-            if "write:?" in labels:
-                part["unresolved"][kind].add(s)
+            for cap in ("write:?", "net:?"):
+                if cap in labels:
+                    part["unresolved"][kind].add(s)
+                    part["unresolved_by_cap"][f"{cap}|{kind}"] += 1
             if set(labels) != lib.capabilities(t):
                 part["mismatch"] += 1
             if swallows_commands(t):
@@ -368,7 +371,7 @@ def main(paths, out_path):
         defaultdict(set),
         {},
     )
-    hidden_caps, by_sig = Counter(), {}
+    hidden_caps, by_sig, unresolved_by_cap = Counter(), {}, Counter()
     for p in parts:
         totals.update(p["totals"])
         analysis_totals.update(p["analysis_totals"])
@@ -394,6 +397,7 @@ def main(paths, out_path):
                 mine[k] |= v
         hidden_caps.update(p["hidden_caps"])
         by_sig.update(p["by_sig"])
+        unresolved_by_cap.update(p["unresolved_by_cap"])
         for cap, v in p["caps"].items():
             cs = caps.setdefault(cap, {"kinds": Counter(), "labels": Counter(), "examples": []})
             cs["kinds"].update(v["kinds"])
@@ -412,7 +416,8 @@ def main(paths, out_path):
         "real_writes_only_seen_inside_quotes": count(nested_only),
         "commands_swallowed_by_a_comment": count(swallowed),
         "capabilities_hidden_by_a_comment": count(hidden),
-        "trajectories_with_unresolved_write": count(unresolved),
+        "trajectories_with_unresolved_capability": count(unresolved),
+        "unresolved_by_capability": dict(unresolved_by_cap),
         "hidden_by_family": dict(hidden_caps),
         "noise_by_sig": by_sig,
         "noise_caps": {
@@ -443,7 +448,8 @@ def main(paths, out_path):
     print(f"commands swallowed by a comment: {count(swallowed)}")
     print(f"  of which hide >= 1 capability: {count(hidden)}")
     print(f"  hidden, by family|kind: {dict(sorted(hidden_caps.items()))}")
-    print(f"trajectories with write:? (unresolved, D10): {count(unresolved)}")
+    print(f"trajectories with write:? or net:? (unresolved, D10): {count(unresolved)}")
+    print(f"  by capability|kind: {dict(sorted(unresolved_by_cap.items()))}")
     print(f"distinct noise capability strings: {len(caps)}")
 
 

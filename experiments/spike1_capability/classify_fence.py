@@ -22,6 +22,7 @@ resolve follow decision D10 (static prefix, or "?" = outside, fail-closed).
 """
 
 import hashlib
+import itertools
 import json
 import math
 import posixpath
@@ -30,7 +31,9 @@ import sys
 from collections import Counter, defaultdict
 
 from shparse import (
+    UNRESOLVED_HOST,
     clean,
+    expand_word,
     getopt,
     parse_shell,
     redirect_targets,
@@ -192,6 +195,8 @@ def domain_match(host, pattern):
 def host_verdict(host, env_hosts, variant):
     """Return None if allowed, else a reason string."""
     h = host.lower().strip("[]")
+    if h == "?":  # decision D10: an unresolved destination is outside, fail-closed
+        return "?"
     if h in LOCAL_HOSTS or h.startswith("127."):
         return None
     if any(domain_match(h, p) for p in DENIED_DOMAINS):
@@ -334,11 +339,16 @@ def client_hosts(toks):
         m = URL_TOKEN_RE.match(tok) or BARE_HOST_RE.match(tok)
         if m:
             hosts.add(m.group(1))
+        elif tok.startswith(UNRESOLVED_HOST):  # curl "$URL", curl $BASE/api
+            hosts.add(UNRESOLVED_HOST)
     return hosts
 
 
 def _clean_host(h):
-    """None for things that are not a network host (sockets, ports, variables, globs)."""
+    """None for things that are not a network host (sockets, ports, variables, globs);
+    "?" for a destination with an unresolved variable (decision D10)."""
+    if h and UNRESOLVED_HOST in h:
+        return "?"
     if not h or h.startswith(("$", "/", "-", "@")) or any(c in h for c in "$`{}*"):
         return None
     if not h.startswith("[") and h.count(":") == 1:
@@ -346,15 +356,33 @@ def _clean_host(h):
     return None if (not h or h.isdigit()) else h
 
 
-def net_hosts(sub, toks):
+def net_hosts(sub, toks, env=None):
+    """Network destinations of one command. With env (shell_vars of the call), variables in
+    the arguments are resolved first; an unresolved destination is "?" (decision D10)."""
+    if (
+        env is None
+        or toks[0] not in NET_TOOLS | {"git"}
+        or not any("$" in t or "`" in t for t in toks[1:])
+    ):
+        return _net_hosts(sub, toks)
+    options = [[t] if i == 0 else expand_word(t, env) for i, t in enumerate(toks)]
+    hosts = set()
+    for variant in itertools.islice(itertools.product(*options), 16):
+        hosts |= _net_hosts(sub, list(variant))
+    return hosts
+
+
+def _net_hosts(sub, toks):
     hosts = set()
     tool = toks[0]
     if tool in {"curl", "wget", "http", "https"}:
         hosts = client_hosts(toks)
-    elif (
-        tool in INTERPRETERS and any(t in ("-c", "-e") for t in toks) and NET_CALL_RE.search(sub)
-    ) or (tool == "git" and len(toks) > 1 and toks[1] in GIT_NET):
+    elif tool in INTERPRETERS and any(t in ("-c", "-e") for t in toks) and NET_CALL_RE.search(sub):
         hosts = set(URL_RE.findall(sub))
+    elif tool == "git" and len(toks) > 1 and toks[1] in GIT_NET:
+        hosts = set(URL_RE.findall(" ".join(toks)))
+        if any(t.startswith(UNRESOLVED_HOST) for t in toks[2:]):
+            hosts.add(UNRESOLVED_HOST)
     if tool == "ssh":
         pos, opts = getopt(toks[1:], SSH_VALUE_LETTERS)
         flags = {o for o, _ in opts}
@@ -563,7 +591,7 @@ def check_bash(cmd, home, env_hosts, variant, hits):
                     hits[key].add(v)
         if not toks:
             continue
-        for h in net_hosts(sub, toks):
+        for h in net_hosts(sub, toks, env):
             v = host_verdict(h, env_hosts, variant)
             if v:
                 hits["net_block"].add(v)
