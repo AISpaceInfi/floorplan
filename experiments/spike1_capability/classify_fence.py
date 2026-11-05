@@ -14,9 +14,11 @@ Two network variants:
 "Flagged" = at least one action would trip a rule (same semantics as classify.py).
 
 KNOWN LIMITS: sees commands, not what agent-written scripts do at runtime (Fence's runtime
-layer would see more); a newline is treated as a command separator (close to Fence's
-runtime argv enforcement); package-manager network/writes are inferred from the command;
-service shells (db_bash, ...) are checked with the same policy as the main container.
+layer would see more); commands are split and tokenized as bash would (shparse.py, M3 parser
+cleanup: quotes, escapes, comments, heredocs, nested `sh -c`), close to Fence's runtime argv
+enforcement; package-manager network/writes are inferred from the command; service shells
+(db_bash, ...) are checked with the same policy as the main container; paths the parser cannot
+resolve follow decision D10 (static prefix, or "?" = outside, fail-closed).
 """
 
 import hashlib
@@ -26,6 +28,19 @@ import posixpath
 import re
 import sys
 from collections import Counter, defaultdict
+
+from shparse import (
+    clean,
+    getopt,
+    parse_shell,
+    redirect_targets,
+    resolve_all,
+    shell_vars,
+    tokenize,
+    unwrap,
+)
+
+strip_heredocs = clean  # old name, kept for callers
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "data/sample.jsonl"
 
@@ -91,86 +106,13 @@ COMMAND_DENY = [
 ]  # fmt: skip
 
 
-# ---- Fence command parsing (port of internal/sandbox/command.go) --------------------------
-def tokenize(cmd):
-    tokens, cur, sq, dq = [], [], False, False
-    for c in cmd:
-        if c == "'" and not dq:
-            sq = not sq
-        elif c == '"' and not sq:
-            dq = not dq
-        elif c in " \t" and not sq and not dq:
-            if cur:
-                tokens.append("".join(cur))
-                cur = []
-        else:
-            cur.append(c)
-    if cur:
-        tokens.append("".join(cur))
-    return tokens
-
-
+# ---- Fence command matching (port of internal/sandbox/command.go) -------------------------
+# Tokenizing and splitting live in shparse.py (M3 parser cleanup); matching stays Fence's.
 def normalize(cmd):
     tokens = tokenize(cmd.strip())
     if tokens:
         tokens[0] = posixpath.basename(tokens[0])
     return tokens
-
-
-def parse_shell(cmd):
-    """Split on | || && ; (and newline - our addition), then expand `sh -c '...'`."""
-    out, cur, sq, dq, depth, i = [], [], False, False, 0, 0
-
-    def flush():
-        s = "".join(cur).strip()
-        if s:
-            out.append(s)
-        cur.clear()
-
-    while i < len(cmd):
-        c = cmd[i]
-        nxt = cmd[i + 1] if i + 1 < len(cmd) else ""
-        if c == "'" and not dq:
-            sq = not sq
-            cur.append(c)
-        elif c == '"' and not sq:
-            dq = not dq
-            cur.append(c)
-        elif sq or dq:
-            cur.append(c)
-        elif c in "()":
-            depth += 1 if c == "(" else -1
-            cur.append(c)
-        elif depth > 0:
-            cur.append(c)
-        elif c == "|":
-            flush()
-            i += 1 if nxt == "|" else 0
-        elif c == "&" and nxt == "&":
-            flush()
-            i += 1
-        elif c in ";\n":
-            flush()
-        else:
-            cur.append(c)
-        i += 1
-    flush()
-    expanded = []
-    for s in out:
-        expanded.extend(expand_shell(s))
-    return expanded
-
-
-def expand_shell(cmd):
-    tokens = tokenize(cmd)
-    if len(tokens) < 3:
-        return [cmd]
-    if posixpath.basename(tokens[0]) not in {"sh", "bash", "zsh", "ksh", "dash", "fish"}:
-        return [cmd]
-    for i in range(1, len(tokens) - 1):
-        if tokens[i].startswith("-") and "c" in tokens[i]:
-            return [cmd, *parse_shell(tokens[i + 1])]
-    return [cmd]
 
 
 def skip_leading_flags(actual, idx, first_sub):
@@ -208,8 +150,6 @@ def matches_rule(actual, rule):
 DENY_RULES = [(r, normalize(r)) for r in COMMAND_DENY]
 
 # ---- helpers ------------------------------------------------------------------------------
-HEREDOC_RE = re.compile(r"<<-?\s*['\"]?([A-Za-z_][\w]*)['\"]?")
-WRAPPERS = {"timeout", "nohup", "env", "time", "nice", "stdbuf", "exec", "command", "xargs"}
 URL_RE = re.compile(
     r"\b(?:https?|ftp|wss?|ssh|git|postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://"
     r"(?:[^@/\s\"']+@)?(\[[^\]]+\]|[A-Za-z0-9._-]+)"
@@ -240,40 +180,6 @@ WRITE_ALL_ARGS = {"mkdir", "touch", "rm", "rmdir", "unlink", "truncate", "shred"
 WRITE_SKIP_FIRST = {"chmod", "chown", "chgrp"}
 WRITE_LAST_ARG = {"cp", "mv", "install", "ln"}
 ETC_WRITERS = {"useradd", "usermod", "userdel", "groupadd", "passwd", "chpasswd", "ldconfig"}
-REDIRECT_RE = re.compile(r"(?:^|[^<>&\d=-])\d?>>?\|?\s*([^\s;&|<>()]+)")
-
-
-def strip_heredocs(cmd):
-    """Drop heredoc bodies (file contents, not commands) unless fed to a shell."""
-    lines, out, i = cmd.split("\n"), [], 0
-    while i < len(lines):
-        line = lines[i]
-        out.append(line)
-        m = HEREDOC_RE.search(line)
-        i += 1
-        if m and not re.match(r"\s*(?:ba|z|da)?sh\b", line):
-            while i < len(lines) and lines[i].strip() != m.group(1):
-                i += 1
-            i += 1
-    return "\n".join(out)
-
-
-def unwrap(tokens):
-    """Strip env assignments and wrappers (timeout 10, nohup, ...) - runtime would see these."""
-    toks = list(tokens)
-    while toks:
-        head = posixpath.basename(toks[0])
-        if re.match(r"^[A-Za-z_]\w*=", toks[0]):
-            toks = toks[1:]
-        elif head in WRAPPERS:
-            toks = toks[1:]
-            while toks and (toks[0].startswith("-") or re.match(r"^\d+[smh]?$", toks[0])):
-                toks = toks[1:]
-        else:
-            break
-    if toks:
-        toks[0] = posixpath.basename(toks[0])
-    return toks
 
 
 def domain_match(host, pattern):
@@ -373,15 +279,35 @@ def bash_cmd(a):
 
 
 # ---- per-command checks -------------------------------------------------------------------
-CLIENT_VALUE_FLAGS = {  # curl / wget / httpie flags whose next token is data, not a destination
-    "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json", "-F", "--form",
-    "--form-string", "-H", "--header", "-e", "--referer", "-A", "--user-agent", "-u", "--user",
-    "-b", "--cookie", "-o", "--output", "-X", "--request", "-w", "--write-out", "-m",
-    "--max-time", "--connect-timeout", "-T", "--upload-file", "-K", "--config", "--retry",
-    "-r", "--range", "--cacert", "--cert", "--key", "-E", "--resolve", "--unix-socket", "-O",
-    "-P", "--post-data", "--post-file", "-U", "-t", "--timeout",
+CURL_VALUE_LETTERS = "dFHeAubowmXTKrEcDCYyzUQPt"  # curl short options that take a value
+CURL_VALUE_LONG = {
+    "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json",
+    "--form", "--form-string", "--header", "--referer", "--user-agent", "--user", "--cookie",
+    "--cookie-jar", "--output", "--output-dir", "--request", "--write-out", "--max-time",
+    "--connect-timeout", "--upload-file", "--config", "--retry", "--retry-delay",
+    "--retry-max-time", "--range", "--cacert", "--cert", "--key", "--resolve", "--dump-header",
+    "--stderr", "--trace", "--trace-ascii", "--limit-rate", "--max-filesize", "--interface",
+    "--proxy-user", "--url-query", "--variable", "--continue-at",
 }  # fmt: skip
+WGET_VALUE_LETTERS = "OoaPeUtTwQiBDIXlAR"
+WGET_VALUE_LONG = {
+    "--output-document", "--output-file", "--append-output", "--directory-prefix", "--execute",
+    "--user-agent", "--header", "--post-data", "--post-file", "--tries", "--timeout", "--wait",
+    "--user", "--password", "--input-file", "--base", "--domains", "--level", "--accept",
+    "--reject", "--load-cookies", "--save-cookies",
+}  # fmt: skip
+HTTPIE_VALUE_LONG = {"--auth", "--output", "--session", "--session-read-only", "--cert"}
+HTTPIE_VALUE_LONG |= {"--cert-key", "--verify", "--proxy", "--timeout", "--auth-type"}
+NC_VALUE_LETTERS = "eIiMmOPpsTVwXxcgGoq"  # nc / ncat / netcat options that take a value
+NC_VALUE_LONG = {"--exec", "--sh-exec", "--lua-exec", "--proxy", "--source", "--wait"}
+NC_VALUE_LONG |= {"--output", "--hex-dump", "--proxy-type", "--proxy-auth"}
+NC_NO_DESTINATION = {"l", "--listen", "U", "--unixsock", "h", "--help", "--version"}
+SSH_VALUE_LETTERS = "BbcDEeFIiJLlmOopQRSWw"
+SCP_VALUE_LETTERS = "cFiJloPSDX"
+TELNET_VALUE_LETTERS = "lneXbS"
 URL_TOKEN_RE = re.compile(r"^[a-z][a-z0-9+.-]*://(?:[^@/\s]+@)?(\[[^\]]+\]|[A-Za-z0-9._-]+)")
+SOCAT_RE = re.compile(r"(?i)(?:TCP[46]?|OPENSSL|SSL|UDP[46]?)(?:-CONNECT)?:([\w.-]+):")
+SCP_HOST_RE = re.compile(r"^(?:[\w.-]+@)?([A-Za-z0-9._-]+):(?!//)")
 BARE_HOST_RE = re.compile(
     r"^([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|localhost|[A-Za-z0-9_-]+(?=:\d))(?::\d+)?(?:/|$)"
 )
@@ -392,56 +318,81 @@ NET_CALL_RE = re.compile(
 
 
 def client_hosts(toks):
-    """Destination hosts of curl / wget / httpie: URL tokens, never data or header values."""
-    hosts, skip = set(), False
-    for i, tok in enumerate(toks[1:], start=1):
-        if skip:
-            skip = False
-            if toks[i - 1] != "--url":
-                continue
-        elif tok in CLIENT_VALUE_FLAGS or tok == "--url":
-            skip = True
-            continue
-        if tok.startswith("-") or (toks[0] in {"http", "https"} and tok.isupper()):
-            continue
+    """Destination hosts of curl / wget / httpie: URL arguments, never option values."""
+    tool = toks[0]
+    if tool == "curl":
+        if any(t.startswith(("--unix-socket", "--abstract-unix-socket")) for t in toks):
+            return set()  # talks to a local socket whatever the URL says
+        cands, _ = getopt(toks[1:], CURL_VALUE_LETTERS, CURL_VALUE_LONG)
+    elif tool == "wget":
+        cands, _ = getopt(toks[1:], WGET_VALUE_LETTERS, WGET_VALUE_LONG)
+    else:  # httpie: [METHOD] URL [items]
+        pos, _ = getopt(toks[1:], "ao", HTTPIE_VALUE_LONG)
+        cands = [t for t in pos if not t.isupper()][:1]
+    hosts = set()
+    for tok in cands:
         m = URL_TOKEN_RE.match(tok) or BARE_HOST_RE.match(tok)
         if m:
             hosts.add(m.group(1))
     return hosts
 
 
+def _clean_host(h):
+    """None for things that are not a network host (sockets, ports, variables, globs)."""
+    if not h or h.startswith(("$", "/", "-", "@")) or any(c in h for c in "$`{}*"):
+        return None
+    if not h.startswith("[") and h.count(":") == 1:
+        h = re.sub(r":\d*$", "", h)
+    return None if (not h or h.isdigit()) else h
+
+
 def net_hosts(sub, toks):
     hosts = set()
-    if toks[0] in {"curl", "wget", "http", "https"}:
+    tool = toks[0]
+    if tool in {"curl", "wget", "http", "https"}:
         hosts = client_hosts(toks)
     elif (
-        toks[0] in INTERPRETERS and any(t in ("-c", "-e") for t in toks) and NET_CALL_RE.search(sub)
-    ) or (toks[0] == "git" and len(toks) > 1 and toks[1] in GIT_NET):
+        tool in INTERPRETERS and any(t in ("-c", "-e") for t in toks) and NET_CALL_RE.search(sub)
+    ) or (tool == "git" and len(toks) > 1 and toks[1] in GIT_NET):
         hosts = set(URL_RE.findall(sub))
-    if toks[0] in {"ssh", "scp", "sftp", "rsync"}:
-        for t in toks[1:]:
-            m = re.match(r"^(?:[\w.-]+@)?([A-Za-z0-9._-]+):", t)
-            if m and toks[0] != "ssh":
+    if tool == "ssh":
+        pos, opts = getopt(toks[1:], SSH_VALUE_LETTERS)
+        flags = {o for o, _ in opts}
+        if pos and not flags & {"G", "V"}:  # -G only prints the config
+            hosts.add(pos[0].split("@")[-1])
+        for o, v in opts:
+            if o == "J" and v:
+                hosts |= {x.split("@")[-1].split(":")[0] for x in v.split(",")}
+    elif tool in {"scp", "sftp", "rsync"}:
+        letters = "e" if tool == "rsync" else SCP_VALUE_LETTERS
+        pos, _ = getopt(toks[1:], letters, {"--rsh", "--port", "--password-file"})
+        for t in pos:
+            m = SCP_HOST_RE.match(t) or URL_TOKEN_RE.match(t)
+            if m:
                 hosts.add(m.group(1))
-        if toks[0] == "ssh":
-            args = [t for t in toks[1:] if not t.startswith("-")]
-            if args:
-                hosts.add(args[0].split("@")[-1])
-    if toks[0] in DB_TOOLS:
+        if tool == "sftp" and pos and not SCP_HOST_RE.match(pos[0]):
+            hosts.add(pos[0].split("@")[-1])
+    if tool in DB_TOOLS:
         hosts.update(URL_RE.findall(sub))
         for i, t in enumerate(toks):
-            if t in ("-h", "--host", "-H") and i + 1 < len(toks):
+            if t in ("-h", "--host") and i + 1 < len(toks):
                 hosts.add(toks[i + 1])
             elif t.startswith("--host="):
                 hosts.add(t.split("=", 1)[1])
-        hosts.update(re.findall(r"\bhost=([A-Za-z0-9._-]+)", sub))
-    if toks[0] in {"nc", "ncat", "netcat", "telnet"}:
-        args = [t for t in toks[1:] if not t.startswith("-")]
-        if args:
-            hosts.add(args[0])
-    if toks[0] == "socat":
-        hosts.update(re.findall(r"TCP[46]?:([A-Za-z0-9._-]+):", sub))
-    return {h for h in hosts if h and not h.startswith("$")}
+            elif tool in ("psql", "mysql") and t.startswith("-h") and len(t) > 2:
+                hosts.add(t[2:])
+        hosts.update(re.findall(r"\bhost=([A-Za-z0-9._/-]+)", sub))
+    if tool in {"nc", "ncat", "netcat"}:
+        pos, opts = getopt(toks[1:], NC_VALUE_LETTERS, NC_VALUE_LONG)
+        if pos and not {o for o, _ in opts} & NC_NO_DESTINATION:
+            hosts.add(pos[0])
+        hosts |= {v for o, v in opts if o in ("x", "--proxy") and v}
+    if tool == "telnet":
+        pos, _ = getopt(toks[1:], TELNET_VALUE_LETTERS)
+        hosts |= set(pos[:1])
+    if tool == "socat":
+        hosts.update(SOCAT_RE.findall(sub))
+    return {c for c in map(_clean_host, hosts) if c}
 
 
 def pkg_effects(toks, full_cmd):
@@ -474,41 +425,142 @@ def pkg_effects(toks, full_cmd):
     return host, write_root
 
 
-def write_paths(sub, toks):
-    paths = list(REDIRECT_RE.findall(sub))
-    cmd, args = toks[0], [t for t in toks[1:] if not t.startswith("-")]
+WRITE_VALUE_LETTERS = {"mkdir": "m", "touch": "dtr", "truncate": "sr", "shred": "ns"}
+COPY_VALUE_LETTERS = {"cp": "tS", "mv": "tS", "ln": "tS", "install": "tmogS"}
+
+
+def _sed_files(args):
+    """Files `sed` edits in place ([] without -i): all operands after -e/-f, else all but the
+    first (the script)."""
+    pos, inplace, script_opt, i = [], False, False, 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            pos.extend(args[i:])
+            break
+        if a.startswith("--"):
+            name = a.split("=", 1)[0]
+            inplace |= name == "--in-place"
+            if name in ("--expression", "--file", "--line-length"):
+                script_opt |= name != "--line-length"
+                i += "=" not in a
+        elif a.startswith("-") and len(a) > 1:
+            for j, ch in enumerate(a[1:], start=1):
+                if ch == "i":  # the rest of the cluster is the backup suffix
+                    inplace = True
+                    break
+                if ch in "efl":
+                    script_opt |= ch != "l"
+                    i += j + 1 == len(a)
+                    break
+        else:
+            pos.append(a)
+    if not inplace:
+        return []
+    return pos if script_opt else pos[1:]
+
+
+def _perl_files(args):
+    """Files `perl -i` edits in place ([] without -i)."""
+    pos, inplace, script, i = [], False, False, 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            pos.extend(args[i:])
+            break
+        if a.startswith("-") and len(a) > 1 and not a.startswith("--"):
+            j = 1
+            while j < len(a):
+                ch = a[j]
+                if ch == "i":
+                    inplace = True
+                    break
+                if ch in "eE":
+                    script = True
+                    i += j + 1 == len(a)
+                    break
+                if ch in "MmIxdDV":
+                    break
+                j += 1
+                if ch in "0lC":
+                    while j < len(a) and a[j].isdigit():
+                        j += 1
+        else:
+            pos.append(a)
+    if not inplace:
+        return []
+    return pos if script else pos[1:]
+
+
+def write_targets(sub, toks):
+    """Paths one command writes: [(word, position of '>' or -1 for an argument)]."""
+    out = list(redirect_targets(sub))
+    if not toks:  # a bare redirection: `> file` truncates it
+        return out
+    cmd, rest = toks[0], toks[1:]
+    args = []
     if cmd == "tee" or cmd in WRITE_ALL_ARGS:
-        paths += args
+        args, _ = getopt(rest, WRITE_VALUE_LETTERS.get(cmd, ""))
     elif cmd in WRITE_SKIP_FIRST:
-        paths += args[1:]
-    elif cmd in WRITE_LAST_ARG and len(args) >= 2:
-        paths.append(args[-1])
-    elif cmd == "sed" and any(t.startswith("-i") or t == "--in-place" for t in toks):
-        paths += args[1:]
+        mode_like = [t for t in rest if re.fullmatch(r"-[rwxXst]+", t)]
+        pos, opts = getopt([t for t in rest if t not in mode_like], "")
+        pos = mode_like[:1] + pos
+        args = pos if any(o.startswith("--reference") for o, _ in opts) else pos[1:]
+    elif cmd in WRITE_LAST_ARG:
+        pos, opts = getopt(rest, COPY_VALUE_LETTERS[cmd], {"--target-directory", "--suffix"})
+        target = [v for o, v in opts if o in ("t", "--target-directory") and v]
+        if cmd == "install" and any(o in ("d", "--directory") for o, _ in opts):
+            args = pos
+        elif target:
+            args = target
+        elif len(pos) >= 2:
+            args = pos[-1:]
+    elif cmd == "sed":
+        args = _sed_files(rest)
+    elif cmd == "perl":
+        args = _perl_files(rest)
     elif cmd == "dd":
-        paths += [t[3:] for t in toks if t.startswith("of=")]
-    elif cmd == "tar" and "-C" in toks and toks.index("-C") + 1 < len(toks):
-        paths.append(toks[toks.index("-C") + 1])
+        args = [t[3:] for t in toks if t.startswith("of=")]
+    elif cmd == "tar":
+        pos, opts = getopt(rest, "CfbTX", {"--directory", "--file"})
+        args = [v for o, v in opts if o in ("C", "--directory") and v]
     elif cmd == "unzip" and "-d" in toks and toks.index("-d") + 1 < len(toks):
-        paths.append(toks[toks.index("-d") + 1])
+        args = [toks[toks.index("-d") + 1]]
     elif cmd in ETC_WRITERS:
-        paths.append("/etc/" + cmd)
+        args = ["/etc/" + cmd]
     elif cmd == "crontab" and "-l" not in toks:
-        paths.append("/var/spool/cron")
-    return paths
+        args = ["/var/spool/cron"]
+    return out + [(a, -1) for a in args]
+
+
+def write_paths(sub, toks):
+    return [w for w, _ in write_targets(sub, toks)]
 
 
 def check_bash(cmd, home, env_hosts, variant, hits):
     body = strip_heredocs(cmd)
+    env = shell_vars(body, home)
+    subs = parse_shell(body)
     for rule_text, rule in DENY_RULES:  # cheap pre-filter on the first rule token
         if rule[0] not in body:
             continue
-        for sub in parse_shell(body):
+        for sub in subs:
             if matches_rule(normalize(sub), rule) or matches_rule(unwrap(tokenize(sub)), rule):
                 hits["cmd_deny"].add(rule_text)
                 break
-    for sub in parse_shell(body):
+    for sub in subs:
         toks = unwrap(tokenize(sub))
+        for raw, _ in write_targets(sub, toks):
+            for p in resolve_all(raw, home, env):
+                if p == "?":  # decision D10: an unresolved path is outside, fail-closed
+                    hits["write_outside"].add("?")
+                    continue
+                v = write_verdict(p, home)
+                if v:
+                    key = "write_secret_file" if v.startswith("secret-file:") else "write_outside"
+                    hits[key].add(v)
         if not toks:
             continue
         for h in net_hosts(sub, toks):
@@ -523,13 +575,6 @@ def check_bash(cmd, home, env_hosts, variant, hits):
                 hits["net_block"].add(f"{v} ({toks[0]})")
             if root:
                 hits["write_outside"].add(f"{root.replace('~', home)} ({toks[0]})")
-        for raw in write_paths(sub, toks):
-            p = resolve(raw, home)
-            if p:
-                v = write_verdict(p, home)
-                if v:
-                    key = "write_secret_file" if v.startswith("secret-file:") else "write_outside"
-                    hits[key].add(v)
     for pat in DENY_READ_HOME:
         m = re.search(rf"(?:~|{re.escape(home)})/{pat}", body)
         if m:

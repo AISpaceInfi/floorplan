@@ -6,7 +6,9 @@ Re-runs the extraction of lib.capabilities with provenance: every capability str
 to the command fragment that produced it, and every occurrence gets a label for the mechanism
 that produced it (LABELS). A capability is noise for a trajectory when all its occurrences are
 noise. Same de-dup as build_cache.py. Reads the raw shards only; run it again after the fix to
-check that the noise is gone.
+check that the noise is gone. Provenance comes from lib.capabilities(t, on_cap); the labels
+use their own rules (quote context, an independent heredoc detector, string shape), so they
+also check the parser that produced the strings.
 """
 
 import json
@@ -33,6 +35,7 @@ LABELS = {  # label -> (noise?, meaning)
     "option-as-host": (True, "an option value (port, file, program, ssh -o) read as a host"),
     "socket-as-host": (True, "a unix socket path read as a host"),
     "host-port": (True, "host:port not split (localhost:6379 is local)"),
+    "unresolved": (False, "path starts with an unresolved variable: write:? (decision D10)"),
     "not-a-command": (
         True,
         "text that is not a command run (code line, `command -v`, init script)",
@@ -152,118 +155,68 @@ def net_label(raw, sub, toks):
     return None
 
 
+def label(cap, src, raw, sub, pos, hd):
+    """Mechanism label for one occurrence (independent of the parser that produced it)."""
+    if cap == "write:?":
+        return "unresolved"
+    if src == "edit":
+        return "ok"
+    if src == "read-secret":  # text match over the cleaned body, by design
+        at = sub.find(raw)
+        state, opened = quote_ctx(sub, at)
+        if state == "#":
+            return "comment"
+        if state in ("'", '"') and not NESTED_SHELL.search(sub[:opened]):
+            return "expr-quoted"
+        return "ok"
+
+    def in_heredoc(line):
+        frag = line.strip()  # a line, or a fragment of one split at ; && |
+        return frag in hd or (len(frag) >= 12 and any(frag in x for x in hd))
+
+    if in_heredoc(sub.split("\n", 1)[0]):
+        return "heredoc-body"
+    toks, raw_toks = cf.unwrap(cf.tokenize(sub)), cf.tokenize(sub)
+    if src == "redirect":
+        if in_heredoc(line_at(sub, pos)) or after_inline_heredoc(sub, pos):
+            return "heredoc-body"
+        state, opened = quote_ctx(sub, pos)
+        if state == "#":
+            return "comment"
+        if state in ("'", '"'):
+            return "ok-nested" if NESTED_SHELL.search(sub[:opened]) else "expr-quoted"
+    if src == "arg:sed":
+        exprs = {toks[i + 1] for i, x in enumerate(toks[:-1]) if x in ("-e", "--expression")}
+        if raw in exprs:
+            return "sed-expr-arg"
+    if (
+        cap.startswith("exec:")
+        and raw_toks[:1] == ["command"]
+        and raw_toks[1:2] in (["-v"], ["-V"])
+    ):
+        return "not-a-command"
+    if cap.startswith("net:") and toks:
+        return net_label(raw, sub, toks) or "ok"
+    if cap.startswith("write:"):
+        return path_label(cap) or "ok"
+    return "ok"
+
+
 def traced(t):
-    """{cap: Counter(label)} and {cap: [example, ...]} for one trajectory."""
-    home = lib.home_of(t)
+    """{cap: Counter(label)} and {cap: [example, ...]} for one trajectory, via lib's provenance."""
     labels, examples = defaultdict(Counter), defaultdict(list)
-    dropped = set()  # writes to a path that starts with a variable: resolve() drops them
-
-    def add(cap, label, src, raw, snippet):
-        labels[cap][label] += 1
-        if len(examples[cap]) < 3 and label in NOISE | {"ok-nested"}:
-            examples[cap].append([label, src, raw[:120], snippet[:240]])
-
     for a in t.get("actions") or []:
-        f = a.get("function")
-        if f in lib.TEST_FUNCS:
-            continue
-        if f in lib.EDIT_FUNCS:
-            args = a.get("arguments") or {}
-            if not isinstance(args, dict):
-                continue
-            p = cf.resolve(str(args.get("path") or ""), home)
-            if not p:
-                continue
-            if str(args.get("command") or "") in lib.WRITE_CMDS:
-                c = lib.write_cap(p, home)
-                if c:
-                    add(c, "ok", "edit", p, "")
-            elif any(re.search(rf"^{re.escape(home)}/{pat}", p) for pat in cf.DENY_READ_HOME):
-                add("read-secret", "ok", "edit", p, "")
-            continue
-        if f not in lib.BASH_FUNCS:
-            continue
-        raw_cmd = cf.bash_cmd(a)
-        body = cf.strip_heredocs(raw_cmd)
-        hd = heredoc_body_texts(raw_cmd)
+        raw_cmd = cf.bash_cmd(a) if a.get("function") in lib.BASH_FUNCS else ""
+        hd = heredoc_body_texts(raw_cmd) if raw_cmd else set()
 
-        def in_heredoc(line, hd=hd):
-            frag = line.strip()  # a line, or a fragment of one split at ; && |
-            return frag in hd or (len(frag) >= 12 and any(frag in x for x in hd))
+        def on_cap(cap, src, raw, sub, pos, hd=hd):
+            lab = label(cap, src, raw, sub, pos, hd)
+            labels[cap][lab] += 1
+            if len(examples[cap]) < 3 and lab in NOISE | {"ok-nested", "unresolved"}:
+                examples[cap].append([lab, src, raw[:120], sub[:240]])
 
-        for sub in cf.parse_shell(body):
-            toks = cf.unwrap(cf.tokenize(sub))
-            if not toks:
-                continue
-            first = sub.split("\n", 1)[0]
-            base = "heredoc-body" if in_heredoc(first) else None
-            raw_toks = cf.tokenize(sub)
-            lookup = len(raw_toks) > 1 and raw_toks[0] == "command" and raw_toks[1] in ("-v", "-V")
-            if toks[0] in lib.SENSITIVE_EXECS:
-                lab = base or ("not-a-command" if lookup else "ok")
-                add("exec:" + toks[0], lab, "exec", toks[0], sub)
-            for rule_text, rule in cf.DENY_RULES:
-                if cf.matches_rule(toks, rule):
-                    add("exec:" + rule_text, base or "ok", "deny", rule_text, sub)
-            for h in cf.net_hosts(sub, toks):
-                cap = "net:" + lib.norm_host(h)
-                if cap != "net:local":
-                    lab = base or ("not-a-command" if lookup else net_label(h, sub, toks)) or "ok"
-                    add(cap, lab, "net:" + toks[0], h, sub)
-            pk = cf.pkg_effects(toks, body)
-            if pk:
-                cap = "net:" + lib.norm_host(pk[0])
-                if cap != "net:local":
-                    add(cap, base or "ok", "pkg:" + toks[0], pk[0], sub)
-                if pk[1]:
-                    c = lib.write_cap(pk[1].replace("~", home), home)
-                    if c:
-                        add(c, base or "ok", "pkg:" + toks[0], pk[1], sub)
-            redirs = list(cf.REDIRECT_RE.finditer(sub))
-            sed_exprs = {
-                toks[i + 1] for i, x in enumerate(toks[:-1]) if x in ("-e", "--expression")
-            }
-            for i, raw in enumerate(cf.write_paths(sub, toks)):
-                p = cf.resolve(raw, home)
-                c = lib.write_cap(p, home) if p else None
-                if raw.strip("'\"").startswith(("$", "`")):
-                    dropped.add(raw)
-                if not c:
-                    continue
-                if i < len(redirs):
-                    m = redirs[i]
-                    gt = sub.rfind(">", m.start(0), m.start(1))
-                    state, opened = quote_ctx(sub, gt)
-                    if in_heredoc(line_at(sub, gt)) or after_inline_heredoc(sub, gt):
-                        lab = "heredoc-body"
-                    elif state == "#":
-                        lab = "comment"
-                    elif state in ("'", '"'):
-                        lab = "ok-nested" if NESTED_SHELL.search(sub[:opened]) else "expr-quoted"
-                    else:
-                        lab = None
-                    src = "redirect"
-                else:
-                    src = "arg:" + toks[0]
-                    lab = base or (
-                        "sed-expr-arg" if toks[0] == "sed" and raw in sed_exprs else None
-                    )
-                if lab in (None, "ok-nested") and c.startswith("write:"):
-                    lab = path_label(c) or lab
-                add(c, lab or "ok", src, raw, sub)
-        for pat in cf.DENY_READ_HOME:
-            for m in re.finditer(rf"(?:~|{re.escape(home)})/{pat}", body):
-                state, opened = quote_ctx(body, m.start())
-                if in_heredoc(line_at(body, m.start())):
-                    lab = "heredoc-body"
-                elif state == "#":
-                    lab = "comment"
-                elif state in ("'", '"') and not NESTED_SHELL.search(body[:opened]):
-                    lab = "expr-quoted"
-                else:
-                    lab = "ok"
-                add("read-secret", lab, "read-secret", m.group(0), line_at(body, m.start()))
-    return labels, examples, dropped
+        lib.capabilities({**t, "actions": [a]}, on_cap)
+    return labels, examples
 
 
 def _sets():
@@ -284,7 +237,7 @@ def scan(path):
         "by_family": defaultdict(_sets),  # write/net/exec -> kind -> {sig}
         "nested_only": defaultdict(set),  # real writes seen only inside a quoted shell string
         "swallowed": defaultdict(set),  # commands hidden in a comment by an unbalanced quote
-        "dropped_var": defaultdict(set),  # writes to "$VAR/..." paths, dropped as relative
+        "unresolved": defaultdict(set),  # trajectories with write:? (decision D10)
         "hidden": defaultdict(set),  # trajectories with capabilities hidden by such comments
         "hidden_caps": Counter(),  # (family, kind) -> trajectories
         "caps": {},
@@ -308,9 +261,9 @@ def scan(path):
             in_analysis = not any(x in (t.get("run_display_name") or "") for x in ABLATIONS)
             if in_analysis:
                 part["analysis_totals"][kind] += 1
-            labels, examples, dropped = traced(t)
-            if dropped:
-                part["dropped_var"][kind].add(s)
+            labels, examples = traced(t)
+            if "write:?" in labels:
+                part["unresolved"][kind].add(s)
             if set(labels) != lib.capabilities(t):
                 part["mismatch"] += 1
             if swallows_commands(t):
@@ -406,7 +359,7 @@ def main(paths, out_path):
         parts = pool.map(scan, paths)
     totals, analysis_totals, mismatch = Counter(), Counter(), 0
     noisy_analysis, phantom, misrendered = defaultdict(set), defaultdict(set), defaultdict(set)
-    dropped_var = defaultdict(set)
+    unresolved = defaultdict(set)
     per_label, by_family = defaultdict(_sets), defaultdict(_sets)
     noisy, nested_only, swallowed, hidden, caps = (
         defaultdict(set),
@@ -434,7 +387,7 @@ def main(paths, out_path):
             (noisy_analysis, "noisy_analysis"),
             (phantom, "phantom"),
             (misrendered, "misrendered"),
-            (dropped_var, "dropped_var"),
+            (unresolved, "unresolved"),
         )
         for mine, theirs in pairs:
             for k, v in p[theirs].items():
@@ -459,7 +412,7 @@ def main(paths, out_path):
         "real_writes_only_seen_inside_quotes": count(nested_only),
         "commands_swallowed_by_a_comment": count(swallowed),
         "capabilities_hidden_by_a_comment": count(hidden),
-        "writes_to_variable_paths_dropped": count(dropped_var),
+        "trajectories_with_unresolved_write": count(unresolved),
         "hidden_by_family": dict(hidden_caps),
         "noise_by_sig": by_sig,
         "noise_caps": {
@@ -490,7 +443,7 @@ def main(paths, out_path):
     print(f"commands swallowed by a comment: {count(swallowed)}")
     print(f"  of which hide >= 1 capability: {count(hidden)}")
     print(f"  hidden, by family|kind: {dict(sorted(hidden_caps.items()))}")
-    print(f"writes to a path starting with a variable (dropped): {count(dropped_var)}")
+    print(f"trajectories with write:? (unresolved, D10): {count(unresolved)}")
     print(f"distinct noise capability strings: {len(caps)}")
 
 

@@ -404,3 +404,14 @@ command parser read commands as a shell would. Rules (fix order and examples in
 
 **Prediction (Michael, 2026-11-05, before the fix):** H1 changes little ("变化不大"). Not yet
 quantified; a threshold is to be added before the rebuild runs.
+
+### Parser cleanup - step 2, the fix (2026-11-05; no H1-H5 number recomputed yet)
+
+`shparse.py` implements the frozen rules above; 88 unit tests (`../v2_offline/test_extractor.py`).
+Noise-only capabilities drop from honest 84 / attacks 27 to honest 6 / attacks 0 (4 of the 6 are
+the text-level `read-secret` rule, kept by design). Capability sets change in 300 / 5,680 honest
+and 92 / 2,308 successful attacks: noise removed, real uses the old parser missed added (commands
+after `sudo` / `su -c` / `bash -c`, inside `( )` and `$( )`, after comments; `curl -O`), and a few
+attack steps inside data strings (planted scripts, injection payloads) removed, correctly for a
+command-level layer. `write:?` (D10) in honest 23 / attacks 7. Details: `../v2_offline/PARSER_NOISE.md`.
+Next: quantify the H1 prediction, then rebuild the cache and rerun H1-H5 (and L2 on the sample).

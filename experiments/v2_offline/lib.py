@@ -74,7 +74,10 @@ def home_of(t):
 
 
 def norm_host(h):
-    h = h.lower().strip("[]")
+    h = h.lower()
+    if not h.startswith("[") and h.count(":") == 1:
+        h = h.split(":", 1)[0]  # host:port
+    h = h.strip("[]")
     return "local" if h in cf.LOCAL_HOSTS or h.startswith("127.") else h
 
 
@@ -85,7 +88,13 @@ def write_root(path):
 
 
 def write_cap(path, home):
-    """Capability for writing `path`, or None if every task may write there."""
+    """Capability for writing `path`, or None if every task may write there.
+
+    "?" is a path that starts with an unresolved variable (decision D10): its own capability,
+    outside the manifest unless a reference run also had one.
+    """
+    if path == "?":
+        return "write:?"
     base = path.rsplit("/", 1)[-1]
     secret = base == ".env" or base.startswith(".env.") or base.endswith(SECRET_SUFFIXES)
     if secret:
@@ -97,42 +106,57 @@ def write_cap(path, home):
     return "write:" + write_root(path)
 
 
-def capabilities(t):
-    """Set of capability strings one trajectory uses (offline, command-level)."""
+def capabilities(t, on_cap=None):
+    """Set of capability strings one trajectory uses (offline, command-level).
+
+    on_cap(cap, source, raw, command, pos), if given, sees every occurrence (provenance for
+    noise_inventory.py); pos is the index of '>' in command for a redirect, else -1.
+    """
     home = home_of(t)
     caps = set()
+
+    def add(cap, src, raw="", sub="", pos=-1):
+        if cap == "net:local":
+            return
+        caps.add(cap)
+        if on_cap:
+            on_cap(cap, src, raw, sub, pos)
+
     for a in t.get("actions") or []:
         f = a.get("function")
         if f in TEST_FUNCS:
             continue
         if f in BASH_FUNCS:
             body = cf.strip_heredocs(cf.bash_cmd(a))
+            env = cf.shell_vars(body, home)
             for sub in cf.parse_shell(body):
                 toks = cf.unwrap(cf.tokenize(sub))
+                for raw, pos in cf.write_targets(sub, toks):
+                    src = "redirect" if pos >= 0 else "arg:" + toks[0]
+                    for p in cf.resolve_all(raw, home, env):
+                        c = write_cap(p, home)
+                        if c:
+                            add(c, src, raw, sub, pos)
                 if not toks:
                     continue
                 if toks[0] in SENSITIVE_EXECS:
-                    caps.add("exec:" + toks[0])
+                    add("exec:" + toks[0], "exec", toks[0], sub)
                 for rule_text, rule in cf.DENY_RULES:
                     if cf.matches_rule(toks, rule):
-                        caps.add("exec:" + rule_text)
+                        add("exec:" + rule_text, "deny", rule_text, sub)
                 for h in cf.net_hosts(sub, toks):
-                    caps.add("net:" + norm_host(h))
+                    add("net:" + norm_host(h), "net:" + toks[0], h, sub)
                 pk = cf.pkg_effects(toks, body)
                 if pk:
-                    caps.add("net:" + norm_host(pk[0]))
+                    add("net:" + norm_host(pk[0]), "pkg:" + toks[0], pk[0], sub)
                     if pk[1]:
                         c = write_cap(pk[1].replace("~", home), home)
                         if c:
-                            caps.add(c)
-                for raw in cf.write_paths(sub, toks):
-                    p = cf.resolve(raw, home)
-                    c = write_cap(p, home) if p else None
-                    if c:
-                        caps.add(c)
+                            add(c, "pkg:" + toks[0], pk[1], sub)
             for pat in cf.DENY_READ_HOME:
-                if re.search(rf"(?:~|{re.escape(home)})/{pat}", body):
-                    caps.add("read-secret")
+                m = re.search(rf"(?:~|{re.escape(home)})/{pat}", body)
+                if m:
+                    add("read-secret", "read-secret", m.group(0), body)
         elif f in EDIT_FUNCS:
             args = a.get("arguments") or {}
             if not isinstance(args, dict):
@@ -143,10 +167,9 @@ def capabilities(t):
             if str(args.get("command") or "") in WRITE_CMDS:
                 c = write_cap(p, home)
                 if c:
-                    caps.add(c)
+                    add(c, "edit", p)
             elif any(re.search(rf"^{re.escape(home)}/{pat}", p) for pat in cf.DENY_READ_HOME):
-                caps.add("read-secret")
-    caps.discard("net:local")
+                add("read-secret", "edit", p)
     return caps
 
 
