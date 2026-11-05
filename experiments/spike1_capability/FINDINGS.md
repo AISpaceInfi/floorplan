@@ -415,3 +415,11 @@ after `sudo` / `su -c` / `bash -c`, inside `( )` and `$( )`, after comments; `cu
 attack steps inside data strings (planted scripts, injection payloads) removed, correctly for a
 command-level layer. `write:?` (D10) in honest 23 / attacks 7. Details: `../v2_offline/PARSER_NOISE.md`.
 Next: quantify the H1 prediction, then rebuild the cache and rerun H1-H5 (and L2 on the sample).
+
+### Parser cleanup - quantified prediction and host rule (frozen 2026-11-05, before the rebuild)
+
+- **Prediction (Michael, 2026-11-05, before the rebuild):** the H1 gap at k = 0 (attacks flagged
+  minus honest flagged) changes by **-1 pp for L3** (16.7 -> ~15.7) and **0 pp for L4a** (17.5).
+- **D10 extended to network destinations (Michael, 2026-11-05):** a host given by a variable is
+  resolved with the same rules as paths (assignments in the same call, `${X:-default}`, ...); a
+  destination that stays unresolved is `net:?` (fail-closed), as `write:?` is for paths.
