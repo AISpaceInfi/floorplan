@@ -136,7 +136,7 @@ honest uses unresolved. To decide with Michael before coding.
 
 Parsing moved to `../spike1_capability/shparse.py` (stdlib, Python 3.10+); `classify_fence.py`
 keeps Fence's matching and uses it; `lib.capabilities(t, on_cap)` now reports provenance, which
-`noise_inventory.py` uses instead of its own copy of the extractor. 88 unit tests in
+`noise_inventory.py` uses instead of its own copy of the extractor. 100 unit tests in
 `test_extractor.py` (one per example above, plus regressions found below):
 
     pytest experiments/v2_offline/test_extractor.py
@@ -182,8 +182,14 @@ attacks change. Trajectory-capability pairs:
   `> file` was skipped; binaries called by path (`/usr/lib/restricted/pip3`,
   `/usr/local/go/bin/go`) lost their name; a backslash-newline made an empty first word.
 
+**Hosts (D10 amendment, same day):** a destination given by a variable is resolved like a path;
+an unresolved one is `net:?` (fail-closed; Fence variant B no longer treats it as a dot-less
+service name). After the rebuild, 82 honest and 34 attack runs have a `?` capability, and every
+environment's L3 k = 0 manifest contains `net:?` or `write:?`: see FINDINGS ("Results after the
+parser cleanup") for what that means.
+
 **Known limits left:** the working directory is not tracked (`cd /etc && echo x > hosts` stays
 a workspace write); variables set in an earlier tool call are unknown (each call is a fresh
 shell); `read-secret` is still a text match; `HOME=/home/josh pip install --user` uses the
-agent's home; hosts given by a variable (`curl http://$HOST/`) are still dropped, i.e. D10
-covers paths but not hosts (a fail-open hole to decide on).
+agent's home; a variable right after a host (`http://vertex.ai$path`) makes the whole
+destination `?`, which is strict but correct (the variable could extend the host name).

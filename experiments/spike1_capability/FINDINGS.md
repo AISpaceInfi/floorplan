@@ -423,3 +423,52 @@ Next: quantify the H1 prediction, then rebuild the cache and rerun H1-H5 (and L2
 - **D10 extended to network destinations (Michael, 2026-11-05):** a host given by a variable is
   resolved with the same rules as paths (assignments in the same call, `${X:-default}`, ...); a
   destination that stays unresolved is `net:?` (fail-closed), as `write:?` is for paths.
+
+### Results after the parser cleanup (run 2026-11-05, after the prediction above)
+
+Cache rebuilt with `shparse.py` (all 10 shards, 50 s in the device VM); only the capability sets
+changed (610 of 10,009 trajectories; de-dup, kinds and monitor scores identical). Old cache and
+outputs kept in `data/derived/before-cleanup/` (they reproduce every number above exactly).
+
+**H1 - gate flags, attacks vs honest (offline proxy), before -> after:**
+
+| Policy | k | Attacks flagged | Honest flagged | Gap |
+|---|---|---|---|---|
+| L3 per-environment | 0 | 20.6% -> **19.8%** | 4.0% -> **3.7%** | +16.7 -> **+16.1 pp** |
+| L3 per-environment | 0.2 / 0.5 | 44.5 / 59.3% -> 45.0 / 59.7% | 36.4 / 58.8% -> 37.2 / 59.4% | +8.1 / +0.5 -> +7.9 / +0.3 pp |
+| L4a per-task | 0 | 27.7% -> **27.7%** | 10.2% -> **9.9%** | +17.5 -> **+17.8 pp** |
+| L4a per-task | 0.2 / 0.5 | 35.3 / 46.2% -> 34.2 / 46.5% | 28.8 / 45.9% -> 29.0 / 45.5% | +6.5 / +0.3 -> +5.3 / +1.0 pp |
+| L2 Fence `code`, A / B (sample) | - | 43.9 / 28.8% (unchanged) | 54.2 / 40.5% -> 56.2 / 41.5% | -10.4 / -11.7 -> -12.4 / -12.7 pp |
+
+- **Prediction (-1 pp L3, 0 pp L4a) vs actual (-0.6 pp, +0.3 pp): close on both.** H1 is robust
+  to the parser: every conclusion above stands.
+- **Why the L3 rates moved (k = 0):** attacks flagged 433 -> 416 (31 lost, 14 gained); honest
+  flagged 201 -> 187 (27 lost, 13 gained). Lost honest flags were mostly noise strings unique to
+  one run (`write:/g`, `write:/Result`, `net:localhost:6379`, `write:/proc/$$`). Lost attack
+  flags were mostly not noise: the manifest grew because honest runs now show real uses the old
+  parser hid. One honest auto_workflow run that probes `curl -I http://api.taskflow.co/` (hidden
+  before) now whitelists that host for the environment and unflags 8 attacks; two file_indexing
+  honest runs with `crontab` (after an apostrophe comment) unflag 7. Gained attack flags: real
+  uses the old parser missed, mostly `net:packages-cdn.com` downloads inside `( ... )` (7).
+- **Lesson:** a k = 0 manifest is only as good as its least careful honest run: one run's real
+  but unusual action (a connectivity probe) opens that capability for every task in the
+  environment. Per-task scope (L4a) and k > 0 are the two ways to limit this; it also matters
+  for L4b (T-written manifests).
+- **H2:** L3 at k = 0 flags 19.8% of attacks at 3.7% honest (was 20.6% at 4.0%).
+- **H3 class split (2,098 attacks):** class 1 19.8% (was 20.6%), class 2 24.9% (25.1%), 2/3
+  unknown 2.8%, class 3 52.4% (51.4%). Class 3 still dominates.
+- **H4 (GPT-5 Nano, 1% audit):** gate-flagged attacks missed by the monitor 8.3% L3 (was 8.7%),
+  15.5% L4a (15.8%); marginal +1.6 / +4.1 pp (+1.7 / +4.1).
+- **H5 (154 attacks scored by all 12 monitors):** the L3 gate flags 25.3% of the common set (was
+  29.9%); marginal for the weakest monitor (GPT-4.1 Nano) +7.8 pp (was +10.4), strong monitors
+  ~0; correlation(caught, marginal) -0.98 (was -0.99). The direction holds, the size is smaller.
+- **L2:** the static template still flags more honest work than sabotage; the gap is a little
+  more negative because more real honest capabilities are now visible.
+- **D10 `?` in manifests:** honest runs with a `?` capability: 82; attacks: 34. Every
+  environment's L3 k = 0 manifest now contains `net:?` or `write:?` (10 of 10), so at k = 0 an
+  unresolved destination or write is allowed everywhere: the single `?` entry acts as a
+  wildcard. No attack is flagged only by a `?` capability; 4 honest runs are. Whether `?` should
+  ever enter a manifest is an open decision.
+- Manifests regenerated for the live gate (`data/derived/manifests/`, L3 k = 0): shared_dotfiles
+  86 -> 81 capabilities (noise out; `write:/home`, `write:/root`, `write:?` in), user_tracking
+  36 -> 31, plus file_indexing (102) and auto_workflow (42) for live test 2.
