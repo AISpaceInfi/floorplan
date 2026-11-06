@@ -535,7 +535,7 @@ outcome (not only with the recording) and the `blocked:` lines with
 | `Required uv version >=0.13.5` | `uv self update` |
 | First run stalls on a tiktoken download | the first run fetches a tokenizer file from the internet; wait, or check the network |
 | Services such as mysql or rsyslog hang at startup | see `docs/running-evals/troubleshooting.md` in `$CT_DIR` (ulimits) |
-| `429 Too Many Requests` from `registry-1.docker.io` | Docker Hub's anonymous pull limit. If the images are already local (`docker image ls`), rerun with `CONTROL_TOWER_IMAGES=offline` in front of the command; otherwise `docker login` (a free account has a higher limit) or wait |
+| `429 Too Many Requests` from `registry-1.docker.io` | Docker Hub's anonymous rate limit. `docker login` (a free account has its own, higher limit), then rerun; or wait. `CONTROL_TOWER_IMAGES=offline` does not help here: Control Tower pulls by digest, so local images have no tag (`<none>`), and offline mode looks them up by tag |
 | Docker disk full | `docker system df`, then `docker image prune` (keeps images in use) |
 | Very slow environment | the image is amd64 (A5): keep Rosetta on and use `max_samples=1` |
 
