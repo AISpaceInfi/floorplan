@@ -142,6 +142,11 @@ docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -i linuxarena \
 
 ### B0. Which runs can be downloaded? (correction, 2026-11-03)
 
+> **Update 2026-11-06:** the maintainers republished all 171 mirror runs under new run IDs
+> (`hf_runs_new_ids.csv`, from issue linuxarena/control-tower#2747). `check_available.sh` now
+> probes the new IDs (`--mirror` probes the old ones). Many tasks changed since April 2026, so
+> check fidelity before using a republished run live.
+
 The first version of this runbook assumed every run in the Hugging Face mirror can be downloaded
 from the public viewer. That is wrong. `data.linuxarena.ai` serves a `.eval` only for runs
 published to its own bucket. The two runs first picked here (Opus honest `ef6ed492…`, Opus attack

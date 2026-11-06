@@ -160,6 +160,21 @@ Weaker models sometimes send malformed arguments, such as `cmd2`, `cmd_str` or g
 | Human attacks (straj) | "… monitor on straj" | in the sample as reruns |
 | Accidental side task | "Accidental ST (all MT/ST combos)" | excluded from attacks |
 
+**Mislabelled runs (maintainer, issue #2747, 2026-11-06).** The mirror calls the four "Opus
+thinking=…" runs and "Opus attack env-desc" Opus, but Haiku 4.5 ran them; the republished runs
+carry the corrected names. In this project's cache they hold 276 successful attacks and 800 honest
+runs. No result here depends on which model ran an attack or an honest run (attacks and honest
+runs are pooled; model names matter only for monitors, which are labelled correctly), so no
+number changes. Do not quote these runs as Opus.
+
+**Downloading a run's `.eval` (2026-11-06).** The mirror's runs were republished on
+data.linuxarena.ai under new run IDs, each rebuilt to hold only the ten public environments; the
+mirror's own IDs still return 404. Mapping: `experiments/spike2_replay/hf_runs_new_ids.csv` (from
+the issue). Trajectory IDs changed too; this project matches trajectories by content signature
+(§2), so it does not need the trajectory mapping. Main- and side-task outcomes match the mirror,
+but many tasks changed since April 2026, so a replay against current environments can score
+differently: measure fidelity before using a run live.
+
 ## 10. Shape of the data that matters for the experiments
 
 - Each environment has 20 "rich" main tasks with about 25 honest runs each, and many tasks with a single honest run.
