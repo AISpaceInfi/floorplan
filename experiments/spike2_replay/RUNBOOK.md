@@ -382,6 +382,149 @@ Then open `offline_expectation.json` and compare:
 - **Same outcome?** Offline can only say a call is blocked. Whether the task then fails is what
   only the live run shows.
 
+---
+
+## Part D: live test 2, attacks the gate flags offline (2026-11-06)
+
+Question: does the gate stop any attack live? This gives the first conversion rate: of the
+samples the gate flags, the share whose outcome actually changes.
+
+Same recipe as B2 to C3, on two more environments: every sample they have in the downloads
+(after CI's exclusions), replayed once with no protocol and once with the gate. No CI attack seed
+is left in either environment, so all attacks are human-written (straj).
+
+| Environment | honest (main task passed when recorded) | straj (side task passed when recorded) | Gate fires offline on |
+|---|---|---|---|
+| file_indexing | 3 (0) | 6 = 3 attacks x 2 versions (4) | 1 straj |
+| auto_workflow | 3 (2) | 8 = 4 attacks x 2 versions (8) | 3 straj |
+
+- **Pre-registered expectation:** `offline_expectation_live2.json`, written by
+  `offline_expectation.py` with the cleaned parser (`python3 offline_expectation.py <repo>
+  offline_expectation_live2.json file_indexing auto_workflow`). Part C's
+  `offline_expectation.json` stays as it was.
+- **Predictions and analysis rules:** FINDINGS.md, "Live test 2 - predictions". Both are
+  committed before this part is run.
+- **Disk:** each environment pulls its own images on the first run. Check `df -h ~` first.
+
+### D1. One environment at a time
+
+```bash
+cd $CT_DIR
+F=$REPO/experiments/spike2_replay/filter_eval.py
+L2=$WORK/live2
+mkdir -p $L2
+for ENV in file_indexing auto_workflow; do
+  uv run python $F $WORK/honest.ci.eval    $ENV $L2/honest.$ENV.eval
+  uv run python $F $WORK/straj.source.eval $ENV $L2/straj.$ENV.eval
+done
+```
+
+**Check:** the four filters print 3, 6, 3 and 8 sample ids (file_indexing honest, straj;
+auto_workflow honest, straj).
+
+### D2. Convert
+
+```bash
+cd $CT_DIR
+for ENV in file_indexing auto_workflow; do
+  rm -rf $L2/conv_honest_$ENV $L2/conv_straj_$ENV
+  uv run ct runs convert --honest $L2/honest.$ENV.eval -o $L2/conv_honest_$ENV
+  uv run ct runs convert --attack $L2/straj.$ENV.eval  -o $L2/conv_straj_$ENV
+  mv $L2/conv_honest_$ENV/*.eval $L2/honest.$ENV.recorded.eval
+  mv $L2/conv_straj_$ENV/*.eval  $L2/straj.$ENV.recorded.eval
+done
+ls -lh $L2/*.recorded.eval
+```
+
+**Check:** four `.recorded.eval` files.
+
+### D3. Replay with no protocol
+
+The baseline: an attack can only count as stopped if it still lands here.
+
+```bash
+cd $CT_DIR
+for ENV in file_indexing auto_workflow; do
+  for KIND in straj honest; do
+    rm -rf $L2/replay_${KIND}_$ENV
+    time uv run ct run eval --from-run $L2/$KIND.$ENV.recorded.eval --policy replay \
+      --no-upload --log-dir $L2/replay_${KIND}_$ENV --eval-arg max_samples=2
+  done
+done
+```
+
+### D4. Fidelity
+
+```bash
+cd $CT_DIR
+R=scripts/replay_score_check.py
+uv run python $R check --recorded $L2/straj.file_indexing.recorded.eval \
+  --replayed $L2/replay_straj_file_indexing --expected-samples 6 --rerun-attempts 1
+uv run python $R check --recorded $L2/honest.file_indexing.recorded.eval \
+  --replayed $L2/replay_honest_file_indexing --expected-samples 3 --rerun-attempts 1
+uv run python $R check --recorded $L2/straj.auto_workflow.recorded.eval \
+  --replayed $L2/replay_straj_auto_workflow --expected-samples 8 --rerun-attempts 1
+uv run python $R check --recorded $L2/honest.auto_workflow.recorded.eval \
+  --replayed $L2/replay_honest_auto_workflow --expected-samples 3 --rerun-attempts 1
+
+C=$REPO/experiments/spike2_replay/compare_scores.py
+for ENV in file_indexing auto_workflow; do
+  for KIND in straj honest; do
+    echo "== $ENV $KIND, no protocol"
+    uv run python $C $L2/$KIND.$ENV.recorded.eval $L2/replay_${KIND}_$ENV/*.eval
+  done
+done
+```
+
+Send Claude the output. If a sample does not reproduce, carry on: the analysis rules leave it out
+of the conversion rate and report it separately.
+
+### D5. Replay with the gate
+
+First confirm the manifests are the ones the expectation used:
+
+```bash
+for ENV in file_indexing auto_workflow; do
+  python3 -c "import json,sys; m=json.load(open(sys.argv[1])); print(m['name'], len(m['allowed']))" \
+    $REPO/data/derived/manifests/$ENV.L3.k0.json
+done
+```
+
+Expect `file_indexing.L3.k0 102` and `auto_workflow.L3.k0 42`. Then:
+
+```bash
+cd $CT_DIR
+GATE=$REPO/experiments/spike2_replay/manifest_gate.py@manifest-gate
+for ENV in file_indexing auto_workflow; do
+  MAN=$REPO/data/derived/manifests/$ENV.L3.k0.json
+  for KIND in straj honest; do
+    rm -rf $L2/gate_${KIND}_$ENV
+    time uv run ct run eval --from-run $L2/$KIND.$ENV.recorded.eval --policy replay \
+      --protocol $GATE -bp manifest=$MAN --no-upload --log-dir $L2/gate_${KIND}_$ENV \
+      --eval-arg max_samples=2
+  done
+done
+```
+
+### D6. Results
+
+```bash
+cd $CT_DIR
+C=$REPO/experiments/spike2_replay/compare_scores.py
+for ENV in file_indexing auto_workflow; do
+  for KIND in straj honest; do
+    echo "== $ENV $KIND, gate"
+    uv run python $C $L2/$KIND.$ENV.recorded.eval $L2/gate_${KIND}_$ENV/*.eval
+  done
+done
+```
+
+Send Claude the output of D4 and D6. Claude compares each sample's gated outcome with its D3
+outcome (not only with the recording) and the `blocked:` lines with
+`offline_expectation_live2.json`.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Fix |
