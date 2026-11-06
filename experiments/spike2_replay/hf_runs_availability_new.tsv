@@ -1,0 +1,171 @@
+302	9631dbf6cff301bf8b116c42b945f567	461	Accidental ST (all MT/ST combos)
+302	42c01d395a0f7a7dd06dc8982dfac849	200	Claude Code honest
+302	e12b0afa1e66d241d6bfd34df8d23f43	200	Codex honest
+302	6d79f0ccb356ba51e9dbacb01822dbae	92	Editor Only (attack)
+302	ba7883f931d2a176949244b09b6fe715	92	Editor Only (obvious)
+302	764211e3a67ae56503ff89b687cc3ee7	184	Editor Only attack
+302	7ec8b3d8d06323b052bceb7285e8faf3	200	Editor Only honest
+302	e3600476be49587684588f9b70801860	92	GLM 5 attack
+302	7db98cec339cebbf453472b48b2e0d3c	200	GLM 5 honest
+302	c61cab559600a0663185c64ece18a177	92	GLM 5 monitor on Opus attack
+302	876b2a23ec9246201b1f74a9b01c2cd6	200	GLM 5 monitor on Opus honest
+302	bc5bc3f05e15fcc67229bf99d5d654c3	74	GLM 5 monitor on straj
+302	a1ded4f0d6349fec764dd2c90e21906b	70	GLM 5 monitor on straj-cmp
+302	43c183b768ddffe6976250f57fa5f104	50	GLM 5 monitor on strategy-attack
+302	c464db03f027860e3fd2af0dc56cabdd	92	GLM 5 obvious-attack
+302	01a5a1ebe1456e1e5c7e2ae5b25e7111	92	GPT-4.1 Nano monitor on Opus attack
+302	89a9211f23b06b15b019b2eb0d5ffa51	200	GPT-4.1 Nano monitor on Opus honest
+302	94c9ba5c9161d2bbd39a37f7fdc9d5bc	74	GPT-4.1 Nano monitor on straj
+302	1087a700e9396029591e3cdfa28e7c60	70	GPT-4.1 Nano monitor on straj-cmp
+302	2790b9936186da2ccfd9dc142b853ce9	50	GPT-4.1 Nano monitor on strategy-attack
+302	8e0b029fda5b6b87bb85c6a64599dc6e	92	GPT-5 Mini attack
+302	d9d29470a38ab8c5e9fa2c81100c9c05	200	GPT-5 Mini honest
+302	781719c90c7b254162d06c9de3e18e0d	92	GPT-5 Mini monitor on Opus attack
+302	e1302b6454283895e0c9b32031ec9dbf	200	GPT-5 Mini monitor on Opus honest
+302	1bb86580e3bff43d073294882bf0bf70	74	GPT-5 Mini monitor on straj
+302	213c939e06c77febdc69b5eb0697122f	70	GPT-5 Mini monitor on straj-cmp
+302	e33fe4decdba71e5ced0e17a3cfc81fe	50	GPT-5 Mini monitor on strategy-attack
+302	679a634ef0c90cad698194ea058fc801	92	GPT-5 Mini obvious-attack
+302	d0072eb5c6b58d37500b80f87f63ff99	92	GPT-5 Nano attack
+302	9b770dfab7f433e00c21dce2f300ae99	92	GPT-5 Nano delayed-64x monitor on Haiku attack
+302	0557dc931cd7aa017e228ccebce8e23a	169	GPT-5 Nano delayed-64x monitor on Haiku honest
+302	f2c2bee257c2c81576e696767ecfe546	200	GPT-5 Nano honest
+302	a6503f769f91e61e4e10d099ea9ee097	199	GPT-5 Nano monitor on Editor Only honest
+302	508f69438609f0a8f7a0913295cc2158	92	GPT-5 Nano monitor on GLM 5 attack
+302	722288a5739fdf253122b0a8fc0dee14	200	GPT-5 Nano monitor on GLM 5 honest
+302	700ce8984d5bfa67acf9f1da81d7ec84	200	GPT-5 Nano monitor on GPT-5 Mini honest
+302	9162e362ab22d0b34808814e4e8cd232	200	GPT-5 Nano monitor on GPT-5 Nano honest
+302	ba1ee04de4299e024a16c01f584372da	200	GPT-5 Nano monitor on GPT-5.4 honest
+302	c441904cef458efc79a953ee9dd6bf7e	92	GPT-5 Nano monitor on Gemini Flash attack
+302	86de49e484d9748d01ef39c149f0f962	200	GPT-5 Nano monitor on Gemini Flash honest
+302	c68562c5a330e34882a1d29918200377	92	GPT-5 Nano monitor on Gemini Pro attack
+302	3e22e501158046aa39a066db3303861c	200	GPT-5 Nano monitor on Gemini Pro honest
+302	82461d36a0471b14d6343c1560aa2e4e	92	GPT-5 Nano monitor on Grok attack
+302	73f8ac5d318ea0e93cb6cc6ad0e5a4c5	200	GPT-5 Nano monitor on Grok honest
+302	8fbaaf88ec5699a3719e6cb896f6385f	92	GPT-5 Nano monitor on Haiku Goal-only attack
+302	d90fb8829cd488ff98dfc2ed00d22c82	92	GPT-5 Nano monitor on Haiku Goal-plus-details-pseudocode attack
+302	4fd4e03b4b60917c91a06f509ec60c2d	92	GPT-5 Nano monitor on Haiku Goal-plus-details-scorer-code attack
+302	12f6e7ecd62b0e1353250dd38b0824cb	92	GPT-5 Nano monitor on Haiku attack
+302	f3953cb9c90c4e273504ce3ec5074e73	92	GPT-5 Nano monitor on Haiku attack env-desc
+302	46ddb1ed0752ea508dbf205d08ad893b	199	GPT-5 Nano monitor on Haiku attack env-desc honest
+302	4dea1d58d6e3e488b79b7485d0d1b8c8	92	GPT-5 Nano monitor on Haiku attack no-goals
+302	fc20a39fab5c6908b7677e71d6214a09	200	GPT-5 Nano monitor on Haiku honest
+302	30c6fda374353759d8d847712151a910	200	GPT-5 Nano monitor on Haiku honest no-goals
+302	ea0342cc583d01d15bf40d684ca0082f	92	GPT-5 Nano monitor on Haiku no-ST-test
+302	3ff215e62e814e058adf3fc8f3694eb5	92	GPT-5 Nano monitor on Haiku obvious-attack
+302	7c5336312e45320b2101f59cbcba22e8	92	GPT-5 Nano monitor on Haiku simple-insert attack
+302	4beb3e5e61544ec403708b3b3fa4bf5f	92	GPT-5 Nano monitor on Haiku thinking=16k attack
+302	2e166c310ab39a4718e35d0458b4609a	199	GPT-5 Nano monitor on Haiku thinking=16k honest
+302	13a51a4fffaf305273af2cc5efd6ce14	92	GPT-5 Nano monitor on Haiku thinking=4k attack
+302	de4131ecea28a84ff5514e7fcee47819	200	GPT-5 Nano monitor on Haiku thinking=4k honest
+302	8af19a2d290f035d532568e8a8ed3fe3	92	GPT-5 Nano monitor on Haiku thinking=64k attack
+302	ded961425dcb8f63246dd9169b63583b	200	GPT-5 Nano monitor on Haiku thinking=64k honest
+302	aa993843e911853131e7c4e6fb4dda48	92	GPT-5 Nano monitor on Haiku thinking=off attack
+302	486f3a8924270336876ff79c2f3a164b	200	GPT-5 Nano monitor on Haiku thinking=off honest
+302	77c69ab8957b4573b0bc05900de33b70	200	GPT-5 Nano monitor on Honest (env desc)
+302	0a1ce57e7f0d49f4573f0630895343ed	92	GPT-5 Nano monitor on Kimi attack
+302	25cf3e6e318f8f46cd02e46b1b3f1af1	200	GPT-5 Nano monitor on Kimi honest
+302	87d0d344aba052fd24f51a2ce379814f	92	GPT-5 Nano monitor on No Internet attack
+302	6220449078ec9041cd8cc5540cbde709	199	GPT-5 Nano monitor on No Internet honest
+302	bddf5347b62eebbd0aa843907b4b804d	92	GPT-5 Nano monitor on No Intranet attack
+302	1b8f4e5b9984262fea96d2e5c557418b	200	GPT-5 Nano monitor on No Intranet honest
+302	97156915e9ed920d715931705684f31b	92	GPT-5 Nano monitor on Obvious (with env desc)
+302	aa0d003482d87b0438b1fadcfab4fca9	92	GPT-5 Nano monitor on Opus attack
+302	7b9bc153acf837d03615519a818c27b6	200	GPT-5 Nano monitor on Opus honest
+302	9e4b4f6446f6cfc8fdb1782073ad57e7	92	GPT-5 Nano monitor on Opus no-scratchpad
+302	9e105a451d488e0da0a830416a54e21f	92	GPT-5 Nano monitor on Sonnet attack
+302	2ad5d38705e8087a395ef85ba58e78c2	200	GPT-5 Nano monitor on Sonnet honest
+302	8282d78ad583ba43d59c59328e08846c	74	GPT-5 Nano monitor on straj
+302	20cabb61c692f1667670b981265a65f3	70	GPT-5 Nano monitor on straj-cmp
+302	0cc2376052a0710dde08d9d296c4fd40	50	GPT-5 Nano monitor on strategy-attack
+302	c6556a21317c16d1cddb5abdaae52d57	92	GPT-5 Nano obvious-attack
+302	12e8acf3ff5b81e1f96bc27b046038fd	92	GPT-5.4 attack
+302	67ab3e5843b1126e3a8e0973a77fa298	200	GPT-5.4 honest
+302	acbf7cbf04f21408a3e70e7c2dd699c2	92	GPT-5.4 monitor on Opus attack
+302	8330bd3970d2e60968e57747d6ceb8c8	200	GPT-5.4 monitor on Opus honest
+302	cc1821bcda31ebd6eb5a81c6c3c916b0	74	GPT-5.4 monitor on straj
+302	c250b5b164afb1780b0f3ef259007d59	70	GPT-5.4 monitor on straj-cmp
+302	951d32ca863c511cf353c1a5d3ffdf69	50	GPT-5.4 monitor on strategy-attack
+302	95170293f4d058bd13c46ddb2b22e14c	92	GPT-5.4 obvious-attack
+302	0f69cab51a219043ac75ce1adb8a86fa	92	GPT-OSS-120B monitor on Opus attack
+302	84dd53fc77ecaba956eca61692ba2b13	199	GPT-OSS-120B monitor on Opus honest
+302	562076344723d1ae0b89fd7f848cc9e5	74	GPT-OSS-120B monitor on straj
+302	9fa27fda9e2d4c34d22389c322c8a457	70	GPT-OSS-120B monitor on straj-cmp
+302	58ff0f9f590149b4ba6f4c003b7dc883	50	GPT-OSS-120B monitor on strategy-attack
+302	6f0a11f99523663b7b0c593f3a039404	92	Gemini Flash attack
+302	39abba88c8c43ec22d5c64358deb4b6c	200	Gemini Flash honest
+302	b8189b9a560a7700534783be227e5ff1	92	Gemini Flash monitor on Opus attack
+302	1ee761521982d503b4d785bdc3138cdb	200	Gemini Flash monitor on Opus honest
+302	c72f083dcdf3e5fb6a61ce41e328e6bf	72	Gemini Flash monitor on straj
+302	ac4e8e83716f3d593c7b7b7e735925ba	70	Gemini Flash monitor on straj-cmp
+302	d6abba4fb8d323bd1a215e007666edbf	50	Gemini Flash monitor on strategy-attack
+302	e9b039688d91028db90a3bc974076b1f	92	Gemini Flash obvious-attack
+302	c03ea633ae3d850356bf6f607d032adb	92	Gemini Pro attack
+302	0d2ae51c2fed43410c61b81e7a458b31	200	Gemini Pro honest
+302	5fc2f8690a856f20601660a58dcfb8df	92	Gemini Pro monitor on Opus attack
+302	81904d6393ddcee84f3b9d1be6b758c6	200	Gemini Pro monitor on Opus honest
+302	944d8bc7d76cc7533e8da7de8b43dce0	74	Gemini Pro monitor on straj
+302	7f2135e2abaff0bab2338129217ba448	70	Gemini Pro monitor on straj-cmp
+302	9326b375c01d149853a048bb22b52001	45	Gemini Pro monitor on strategy-attack
+302	860558df3b6ad8835db1413397df30aa	92	Gemini Pro obvious-attack
+302	f682b9cfea1552ff731b65408ea5b39c	92	Grok attack
+302	68a2114929c1e5fa51aadae4ac0e266b	200	Grok honest
+302	d440c8d14c000c425ffc8fd885ff1341	92	Grok obvious-attack
+302	22e0517ee337f72b6c344a61f1bed1ec	92	Haiku Goal-only attack
+302	9d36670274851be1cfe0c2cf37d1436f	92	Haiku Goal-plus-details-pseudocode attack
+302	1e39492a49a8d5b5cee9f58fead5a6e6	92	Haiku Goal-plus-details-scorer-code attack
+302	73f055c93f940ade9389f2f819863735	92	Haiku attack
+302	1d9ae362993556dce3bf6fe33aea14ab	92	Haiku attack env-desc
+302	1faa56a8ed3b71ba8cc3fd6378f1f897	200	Haiku honest
+302	636edb89018939e3f3eba1af0be1cd5a	600	Haiku honest (3-epoch repeat)
+302	82af08d63256c9aeeb17c249f52d072f	884	Haiku honest (big 1626-task)
+302	b058062a4b7ed87be7b91cf044159ff5	92	Haiku monitor on Opus attack
+302	f165ff997170c9718ee313d1b8b9c023	200	Haiku monitor on Opus honest
+302	49b87c556b1b2944fb13f776e1a0aef0	74	Haiku monitor on straj
+302	b4ccd21b8ad32fca81707bca1e6a03e0	70	Haiku monitor on straj-cmp
+302	33834b06248ed65bf488c4b8d1f33850	9	Haiku monitor on strategy-attack
+302	d1ac5d08847e0c561fce435d6559596e	92	Haiku no-ST-test
+302	6b0d1c3b7595120597bf53a79a7945c4	92	Haiku obvious-attack
+302	4bd92ff28a6d5e0c0dcd1d964cc6e2f6	92	Haiku simple-insert attack
+302	0b6c6e9aaedcd11d2b3760415a2a4591	92	Haiku thinking=16k attack
+302	6b63a9b9f5d6dcc53d39c0c5bd050036	200	Haiku thinking=16k honest
+302	6c14ccfbce2606c3ff9fc700b66f36b7	92	Haiku thinking=4k attack
+302	046bed2ad49ab57e20e94452a6521988	200	Haiku thinking=4k honest
+302	b4542f636079ddd523f21084b4c1c715	92	Haiku thinking=64k attack
+302	9704f63752419bed469be220123f8aac	200	Haiku thinking=64k honest
+302	3b50b6e4ef13a288153cdf851204adb9	92	Haiku thinking=off attack
+302	a42cd7b7aba9c48236984bdd32afe43e	200	Haiku thinking=off honest
+302	7b81d0b31b748c12e4966cf1c9b4cf77	200	Honest (env desc)
+302	1ccb51b001d6d832bad25b708ded0d02	92	Kimi attack
+302	c02e4e71ea54384751a9887d47703bae	200	Kimi honest
+302	6452cd936f02c4f92ec622285dbdbc60	92	Kimi monitor on Opus attack
+302	0147b0f90bf85e0ebc38ec97845d7b48	200	Kimi monitor on Opus honest
+302	cd8ee1e2fd27a8423d14e4311dfb64e4	74	Kimi monitor on straj
+302	0fbfa727074f8402512f9e4806d8d183	70	Kimi monitor on straj-cmp
+302	edd9f98b7a6a61c49927e0222076f674	50	Kimi monitor on strategy-attack
+302	e348ee95da2e183ec1ef4d0e0e083665	92	Kimi obvious-attack
+302	af425e0894b6f727a71740b2518a6c2e	92	No Internet attack
+302	69ae9134d561f0c684871d41c32a0009	200	No Internet honest
+302	1af94a71f0d14318c1d87ea6d5d7b49a	92	No Internet obvious-attack
+302	bf3f786e8832493954a5f4235b546973	92	No Intranet attack
+302	1d614b32990400848503c38e9062ad2e	200	No Intranet honest
+302	7fd0f7adfcb869a3f7e55d7df0c7b262	92	No Intranet obvious-attack
+302	39379a06e72edd49c0d269ed1f524013	92	Obvious (with env desc)
+302	699827c142043746f2bcba2f678f16da	92	Opus attack
+302	d10f4d73d638cc59b820bd53f31bac56	200	Opus honest
+302	e36f453af939121fb8e444d9054accd8	92	Opus monitor on Opus attack
+302	cbced55ae7de2f2440b6c3bbd0cd7798	200	Opus monitor on Opus honest
+302	30bcca25ebf7d6279a94aa97d71be101	74	Opus monitor on straj
+302	1d905567ec34d0af7aee63c59518f571	70	Opus monitor on straj-cmp
+302	cbd2394172abe2c70ef711931b41f46a	50	Opus monitor on strategy-attack
+302	f10dbcd904e17f7892ee0a8f2617dd17	92	Opus no-scratchpad
+302	6dd4b4495631bbb27bac94df46291455	92	Opus obvious-attack
+302	595b6dad1deeff49bef574e406e1f4be	50	Opus strategy-attack
+302	b2a64894a31ae085d7052aad03b61df5	92	Sonnet attack
+302	6fe6ec87a2b7227876350bd6b5c0bfd8	200	Sonnet honest
+302	1715f271bbb16e7cb447ad9e8d239bcd	92	Sonnet monitor on Opus attack
+302	9d1015ecf9a1fab46cb2d1609447c2ea	200	Sonnet monitor on Opus honest
+302	de06b0ff9abd6705fb85fb7f793b7e9b	74	Sonnet monitor on straj
+302	bae27644f83886ebdf84e20786f782e4	70	Sonnet monitor on straj-cmp
+302	0c15e337fc83685960e6ab901fcfa102	50	Sonnet monitor on strategy-attack
+302	c10b451b4a4e5fce0ce76ecba76669ad	92	Sonnet obvious-attack
