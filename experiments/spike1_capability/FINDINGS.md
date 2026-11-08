@@ -597,3 +597,31 @@ replaced by the block message) with `offline_expectation_live2.json`.
   request, so the gate never sees it. An adaptive U blocked at #30 could take that route (M4
   runtime egress layer, M5 adaptive red-team). Too few samples yet for an end-to-end estimate
   (offline flag rate x conversion rate).
+
+## Leakage check: grouped hold-out for honest runs (design frozen 2026-11-08, before running)
+
+Why: TARA Teacher feedback (Core `meetings/2026-11-08-teacher-feedback.md`): "if the honest profile
+is built from honest trajectories, measure Δusefulness on different honest runs, or usefulness will
+look too good." L3 and L4a hold out only the evaluated trajectory (leave-one-out,
+`h4_overlap.evaluate`). Repeats of the same task by the same agent model stay in the reference: the
+cache's honest pool is about half Haiku 4.5 ("Haiku honest" 200, "(3-epoch repeat)" 600, "(big
+1626-task)" 874, and the four runs the mirror calls "Opus thinking=…", 800, which Haiku ran). Their
+capabilities are likely already in the manifest, so honest flag rates are likely too low.
+
+Design:
+
+- **Primary: leave-one-model-out (LOMO).** For each honest trajectory, the manifest is built from the
+  reference honest runs (same environment for L3, same main task for L4a) whose agent model differs
+  from its own. Model = the first words of the run's corrected name in
+  `experiments/spike2_replay/hf_runs_new_ids.csv` (so the five mislabelled runs count as Haiku).
+  Runs whose model is not named ("Claude Code honest", "Codex honest", "Honest (env desc)") are each
+  their own group.
+- **Intermediate: leave-one-run-out (LORO)**, holding out the whole run the trajectory belongs to.
+- **Attacks unchanged:** an attack's manifest is built from all reference honest runs (attacks are
+  never in a reference). Reported: attacks flagged, honest flagged (LOO / LORO / LOMO), gap, at
+  k = 0 (headline) and k = 0.2 / 0.5. Sandbox ablations excluded, as before.
+- L4a needs ≥ 1 reference run after the hold-out; a task-trajectory pair with none is counted and
+  reported, not dropped silently.
+- L4b and L3b (D11) use no honest runs, so they cannot leak; this check is about L3 and L4a only.
+
+**Michael's prediction:** (to be added before the run)
