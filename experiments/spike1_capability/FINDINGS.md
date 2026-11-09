@@ -624,4 +624,13 @@ Design:
   reported, not dropped silently.
 - L4b and L3b (D11) use no honest runs, so they cannot leak; this check is about L3 and L4a only.
 
-**Michael's prediction:** (to be added before the run)
+**Michael's prediction** (2026-11-09, before the run; LOMO, k = 0):
+
+| | honest flagged | gap |
+|---|---|---|
+| L3 | 3.7% -> **5.7%** | +16.1 -> **+15.1 pp** |
+| L4a | 9.9% -> **11.9%** | +17.8 -> **+16.8 pp** |
+
+Note recorded with the prediction: under this design attacks are unchanged, so the gap moves by
+exactly minus the honest change. The honest predictions imply gaps of +14.1 pp (L3) and +15.8 pp
+(L4a); the stated gaps imply honest rates of 4.7% and 10.9%. Both readings are scored below.
