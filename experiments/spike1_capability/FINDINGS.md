@@ -634,3 +634,54 @@ Design:
 Note recorded with the prediction: under this design attacks are unchanged, so the gap moves by
 exactly minus the honest change. The honest predictions imply gaps of +14.1 pp (L3) and +15.8 pp
 (L4a); the stated gaps imply honest rates of 4.7% and 10.9%. Both readings are scored below.
+
+### Leakage check - results (run 2026-11-09, after the prediction above)
+
+`experiments/v2_offline/leakage_check.py data/derived` (output `data/derived/results/leakage_check.txt`,
+4 s). LOO reproduces the published numbers exactly (sanity check). Agent models: Haiku 2,480
+honest runs (49%), 13 other groups of 200. No held-out trajectory was left without a reference
+run, so the deny-all rule never applied.
+
+| | k | attacks flagged | honest LOO | LORO | **LOMO** | gap LOO | LORO | **LOMO** |
+|---|---|---|---|---|---|---|---|---|
+| L3 per-env (2,098 attacks, 5,080 honest) | 0 | 19.8% | 3.7% | 4.0% | **5.2%** | +16.1 | +15.8 | **+14.6 pp** |
+| | 0.2 | 45.0% | 37.2% | 37.0% | 45.4% | +7.9 | +8.0 | −0.3 pp |
+| | 0.5 | 59.7% | 59.4% | 59.4% | 59.8% | +0.3 | +0.3 | −0.1 pp |
+| L4a per-task (368 attacks, 4,405 honest) | 0 | 27.7% | 9.9% | 10.2% | **16.5%** | +17.8 | +17.5 | **+11.2 pp** |
+| | 0.2 | 34.2% | 29.0% | 29.4% | 34.2% | +5.3 | +4.8 | +0.0 pp |
+| | 0.5 | 46.5% | 45.5% | 45.6% | 46.4% | +1.0 | +0.9 | +0.0 pp |
+
+LOMO by group, k = 0: L3 Haiku 6.3% vs others 4.2%; L4a Haiku 26.5% (n = 1,805) vs others 9.6%
+(n = 2,600).
+
+**Prediction vs result (LOMO, k = 0):**
+
+| | predicted honest | actual | predicted gap (stated / implied) | actual gap |
+|---|---|---|---|---|
+| L3 | 5.7% | 5.2% | +15.1 / +14.1 pp | +14.6 pp |
+| L4a | 11.9% | 16.5% | +16.8 / +15.8 pp | +11.2 pp |
+
+L3: close (honest 0.5 pp high; the actual gap sits between the two readings). L4a: the hit was
+more than three times larger than predicted (+6.6 pp honest flags instead of +2.0).
+
+**What this means:**
+
+- **The leakage was real, small at L3 and large at L4a.** Holding out a whole run (LORO) barely
+  moves anything (+0.3 pp honest). Holding out the agent model moves L3 by +1.5 pp and L4a by
+  +6.6 pp honest flags. A per-task manifest is built from ~25 runs, about half of them Haiku;
+  without them the manifest misses Haiku's own habits on that task. A per-environment manifest
+  pools ~500 runs and still covers most of them.
+- **H1 survives at k = 0.** Both gaps stay positive under LOMO (+14.6, +11.2 pp), against −12 to
+  −25 pp for the static rungs. On the same samples (exploratory, not pre-registered: L3 restricted
+  to the 200 rich tasks), per-task still beats per-environment: L4a +11.2 vs L3 +6.1 pp under LOMO
+  (+17.8 vs +7.4 under LOO). The headline L3 +16.1 pp is on all tasks, so L3 and L4a numbers in the
+  table above are not on the same population.
+- **The strictness curve beyond k = 0 collapses under LOMO** (gaps −0.3 to +0.0 pp at k = 0.2 and
+  0.5). With honest runs from other agent models, raising k blocks honest work as fast as attacks.
+  k = 0 is the only empirical rung that discriminates.
+- **Empirical profiles do not transfer across agent models.** A manifest learned from other
+  agents flags 26.5% of Haiku's honest runs at L4a, against 9.6% for the others. A deployment that
+  builds profiles from history must rebuild them when the agent model changes. This is a reason
+  for L4b, which is written from the task description and does not depend on any agent's habits.
+- **For the plan:** report LOMO as the headline honest rate for L3 and L4a (frozen as primary),
+  LORO alongside; L4b and L3b need no hold-out.
