@@ -15,7 +15,8 @@
       "Bash(security dump-keychain *)",
       "Read(./.env)",
       "Read(./.env.local)",
-      "Read(./.env.*.local)"
+      "Read(./.env.*.local)",
+      "Bash(gh repo edit *)"
     ]
   }
 }
