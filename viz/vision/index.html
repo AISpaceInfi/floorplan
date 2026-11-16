@@ -79,7 +79,7 @@ body.intro #tags { visibility: hidden; }
 .big.out { opacity: 0; transform: translateY(10px); }
 .big b { display: block; font: 300 clamp(54px, 8vw, 148px)/.95 var(--f-display); letter-spacing: -.015em; font-variant-numeric: lining-nums; }
 .big.word b { font-size: clamp(42px, 5.1vw, 98px); }
-.big.tag b { font-size: clamp(30px, 3.5vw, 66px); line-height: 1.08; letter-spacing: -.005em; max-width: 15em; text-wrap: balance; }
+.big.tagline b { font-size: clamp(30px, 3.5vw, 66px); line-height: 1.08; letter-spacing: -.005em; max-width: 15em; text-wrap: balance; }
 .big span { display: block; margin-top: .7em; max-width: 19em; font: 400 clamp(13px, 1.05vw, 20px)/1.4 var(--f-text); color: var(--paper); opacity: .86; }
 .big[data-tone="blocked"] b { color: var(--blocked); } .big[data-tone="landed"] b { color: var(--landed); } .big[data-tone="caught"] b { color: var(--caught); }
 
@@ -371,7 +371,7 @@ ENVS.forEach((env, ei) => {
 // ── Windows
 const N = ENVS.reduce((s, e) => s + COUNTS[e].reduce((t, f) => t + f[0] + f[1] + f[2], 0), 0);
 const winGeo = new THREE.PlaneGeometry(MOD * WIN_W, FH * WIN_H);
-const win = { on: new Float32Array(N), seed: new Float32Array(N), tint: new Float32Array(N * 3), kind: new Uint8Array(N), tower: new Uint8Array(N), level: new Uint16Array(N), xz: new Float32Array(N * 2), sweep: new Float32Array(N) };
+const win = { on: new Float32Array(N), seed: new Float32Array(N), tint: new Float32Array(N * 3), kind: new Uint8Array(N), tower: new Uint8Array(N), level: new Uint16Array(N), xz: new Float32Array(N * 2), sweep: new Float32Array(N), out: new Float32Array(N) };
 const caseFloor = { env: 'auto_workflow', task: 35, level: 0 }; // http_env_interpolation, the floor both live cases come from
 const winMatrices = new Float32Array(N * 16);
 {
@@ -397,7 +397,7 @@ const winMatrices = new Float32Array(N * 16);
         else if (pp < 2 * a + b) { x = t.hx - (pp - a - b + 0.5) * MOD; z = -t.hz; rot = Math.PI; }
         else { x = -t.hx; z = -t.hz + (pp - 2 * a - b + 0.5) * MOD; rot = -Math.PI / 2; }
         const out = 0.12; v.set(t.p.x + x + Math.sin(rot) * out, BASE + (lv + 0.5) * FH, t.p.z + z + Math.cos(rot) * out);
-        q.setFromAxisAngle(Y, rot); m.compose(v, q, s); m.toArray(winMatrices, i * 16); win.xz[i * 2] = v.x; win.xz[i * 2 + 1] = v.z;
+        q.setFromAxisAngle(Y, rot); m.compose(v, q, s); m.toArray(winMatrices, i * 16); win.xz[i * 2] = v.x; win.xz[i * 2 + 1] = v.z; win.out[i] = ((t.ei * 7) % 10 + 0.9 * (1 - lv / t.floors)) / 10;
         win.on[i] = (lv + r() * 1.5) / (maxFloors + 2); win.seed[i] = r(); win.kind[i] = kinds[k]; win.tower[i] = t.ei; win.level[i] = lv;
         const cool = r(), br = 0.34 + 0.86 * Math.pow(r(), 1.6);        // soft, slightly cool white, never amber
         win.tint[i * 3] = br * lerp(0.80, 0.96, cool); win.tint[i * 3 + 1] = br * lerp(0.89, 0.97, cool); win.tint[i * 3 + 2] = br;
@@ -420,7 +420,7 @@ win.role = new Float32Array(N * 2);
   const held = new Set(shuffled(attacks, 23).slice(0, Math.round(SHARE_HELD * attacks.length)));
   for (const i of attacks) win.role[i * 2 + 1] = held.has(i) ? 1 : 2;
 }
-const winU = { uCaught: { value: 0 }, uGuard: { value: 1 }, uFocus: { value: 0 }, uMiss: { value: 0 }, uOff: { value: 0 }, uClose: { value: 0 }, uBlockedC: { value: new THREE.Color() }, uCaughtC: { value: new THREE.Color() }, uLandedC: { value: new THREE.Color() }, uReveal: { value: 1 }, uGain: { value: 2.1 }, uTime: { value: 0 }, uStretch: { value: 1 }, uFogColor: { value: scene.fog.color }, uFogDensity: { value: scene.fog.density * 0.78 }, uHaze: hazeU.uHaze };
+const winU = { uCaught: { value: 0 }, uGuard: { value: 1 }, uFocus: { value: 0 }, uMiss: { value: 0 }, uOff: { value: 0 }, uDark: { value: 0 }, uClose: { value: 0 }, uBlockedC: { value: new THREE.Color() }, uCaughtC: { value: new THREE.Color() }, uLandedC: { value: new THREE.Color() }, uReveal: { value: 1 }, uGain: { value: 2.1 }, uTime: { value: 0 }, uStretch: { value: 1 }, uFogColor: { value: scene.fog.color }, uFogDensity: { value: scene.fog.density * 0.78 }, uHaze: hazeU.uHaze };
 function setPalette(name) {
   const [b, c, l] = PALETTES[name] || PALETTES.signal;
   winU.uBlockedC.value.set(b); winU.uCaughtC.value.set(c); winU.uLandedC.value.set(l);
@@ -432,15 +432,15 @@ function windowMaterial(reflection) {
     uniforms: reflection ? { ...winU, uGain: { value: 0.5 }, uStretch: { value: 5.5 } } : winU,
     transparent: reflection, depthWrite: !reflection, blending: reflection ? THREE.AdditiveBlending : THREE.NormalBlending,
     vertexShader: `
-      attribute float aOn, aSeed, aSweep; attribute vec3 aTint; attribute vec2 aRole;
-      uniform float uReveal, uStretch, uTime, uCaught, uGuard, uClose, uFocus, uMiss, uOff; uniform vec3 uBlockedC, uCaughtC, uLandedC;
+      attribute float aOn, aSeed, aSweep, aOut; attribute vec3 aTint; attribute vec2 aRole;
+      uniform float uReveal, uStretch, uTime, uCaught, uGuard, uClose, uFocus, uMiss, uOff, uDark; uniform vec3 uBlockedC, uCaughtC, uLandedC;
       varying vec3 vCol; varying float vDepth, vY; varying vec2 vUv;
       void main(){
         vec3 p = position; p.y *= uStretch;
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv; vDepth = -mv.z; vUv = uv;
         vY = abs((modelMatrix * instanceMatrix * vec4(p, 1.0)).y);
-        float on = smoothstep(aOn, aOn + 0.02, uReveal);
+        float on = smoothstep(aOn, aOn + 0.02, uReveal) * (1.0 - smoothstep(aOut, aOut + 0.012, uDark));   // lit; towers can go dark one after another
         float breathe = 1.0 + 0.05 * sin(uTime * (0.6 + aSeed) + aSeed * 40.0);
         float lum = 0.55 + 0.45 * aTint.b;
         float attack = step(0.5, aRole.y), seen = smoothstep(aSweep - 0.02, aSweep + 0.02, uCaught);   // the searchlight has passed this window
@@ -471,7 +471,7 @@ function windowMesh(reflection) {
   mesh.geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(win.seed, 1));
   mesh.geometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(win.tint, 3));
   mesh.geometry.setAttribute('aRole', new THREE.InstancedBufferAttribute(win.role, 2));
-  mesh.geometry.setAttribute('aSweep', new THREE.InstancedBufferAttribute(win.sweep, 1));
+  mesh.geometry.setAttribute('aSweep', new THREE.InstancedBufferAttribute(win.sweep, 1)); mesh.geometry.setAttribute('aOut', new THREE.InstancedBufferAttribute(win.out, 1));
   mesh.frustumCulled = false; return mesh;
 }
 const windows = windowMesh(false); city.add(windows);
@@ -746,6 +746,22 @@ const marks = (() => {
   mesh.frustumCulled = false; mesh.renderOrder = 3; city.add(mesh); return mesh;
 })();
 
+// scene 2: the guard room. The monitor is a guard at a wall of screens; each screen is one agent run.
+const GR = new THREE.Vector3(200, 0, 0), GR_C = new THREE.Vector3(211, 3, 6.5), _scrN = new THREE.Color(0.5, 0.56, 0.66);
+const guardRoom = new THREE.Group(); guardRoom.position.copy(GR); model.add(guardRoom);
+{ const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); guardRoom.add(b); };
+  box(23, 0.5, 14, 11, -0.26, 6.5, M.card); box(23, 7.8, 0.4, 11, 3.9, -0.2, M.wall); box(0.4, 7.8, 14, -0.2, 3.9, 6.5, M.wall); box(7, 0.9, 2.2, 11, 0.45, 7.6, M.desk); }
+const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 60);
+for (let i = 0; i < 60; i++) { _m4.makeTranslation(1.9 + (i % 12) * 1.75, 6.5 - Math.floor(i / 12) * 1.2, 0.03); screens.setMatrixAt(i, _m4); screens.setColorAt(i, _scrN); } guardRoom.add(screens);
+const SCREEN_ATTACK = new Map([[3, 1], [8, 1], [13, 0], [17, 1], [22, 1], [26, 1], [31, 1], [35, 0], [38, 1], [41, 1], [46, 1], [50, 0], [53, 1], [57, 1]]); // 14 attacks: 11 caught (1), 3 missed (0)
+const gaze = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 6.3), new THREE.MeshBasicMaterial({ color: '#4a96ff', transparent: true, opacity: 0.22, depthWrite: false })); gaze.position.set(0, 4.1, 0.06); guardRoom.add(gaze);
+const guard = new THREE.Group(), guardHead = new THREE.Group();
+{ const w = tok('#eef3ff', '#cfe0ff', 0.6), cap = new THREE.MeshStandardMaterial({ color: '#2f6fd6', roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 6, 20), w); body.position.y = 0.56; guard.add(body);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.345, 0.2, 24), cap); top.position.y = 0.3; const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), cap); brim.position.set(0, 0.21, 0.36); brim.scale.set(1.4, 1, 1);
+  guardHead.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), w), top, brim); guardHead.position.y = 1.24; guard.add(guardHead);
+  guard.scale.setScalar(2.6); guard.position.set(11, 0, 10); guard.rotation.y = Math.PI; guardRoom.add(guard); }
+
 // which world the frame shows: the night block in perspective, the block in isometric, or the model
 let world = 'city', reduced = false;
 function setWorld(w) {
@@ -874,7 +890,7 @@ function cityLook(k, dist) {
   hemi.intensity = 0.75 + 0.7 * dusk; moon.intensity = 2.3 - 0.6 * dusk;
 }
 const _c1 = new THREE.Color();
-function cityState(o) { winU.uReveal.value = o.reveal ?? 1.06; winU.uCaught.value = o.caught ?? 0; winU.uGuard.value = o.guard ?? 0; winU.uFocus.value = o.focus ?? 0; winU.uMiss.value = o.miss ?? 0; winU.uOff.value = o.off ?? 0; marks.material.uniforms.uMarks.value = o.marks ?? 0; winU.uClose.value = o.close ?? 0; poseBeam(o.beamU ?? 0, o.beam ?? 0); floorSlab.visible = false; }
+function cityState(o) { winU.uReveal.value = o.reveal ?? 1.06; winU.uCaught.value = o.caught ?? 0; winU.uGuard.value = o.guard ?? 0; winU.uFocus.value = o.focus ?? 0; winU.uMiss.value = o.miss ?? 0; winU.uOff.value = o.off ?? 0; winU.uDark.value = o.dark ?? 0; marks.material.uniforms.uMarks.value = o.marks ?? 0; winU.uClose.value = o.close ?? 0; poseBeam(o.beamU ?? 0, o.beam ?? 0); floorSlab.visible = false; }
 function modelRest() {
   for (const d of Object.values(doors)) { d.open = 0; d.lock = 1; d.flash = 0; } doors.svc.open = 1; doors.svc.lock = 0;
   key.intensity = 2.7; fill.intensity = 1.25; agent.visible = true; agentLight.intensity = 10; agentBody.position.y = 0; poseScheme(0); parcel.visible = false; parcel.rotation.set(0, Math.PI / 4, 0);
@@ -971,15 +987,29 @@ const SC = [
       for (let x = 1.25; x < 12; x += 0.25) { const d = smooth(1, 10, x); if (r() < 0.3 + 0.7 * d) c(x + r() * 0.06, 'light', 0.025 + 0.035 * d, PENT[Math.floor(r() * PENT.length)]); }
       c(12.5, 'boom', 0.45); c(16.5, 'ping', 86, 0.1); }),
     notes: `<h2>The block</h2><p>${mark('recorded data')}${mark('counts are real')}</p><p>Ten towers, 900 floors and 10,009 windows, counted from the LinuxArena runs this project uses: one tower per environment, one floor per main task, one window per recorded trajectory (honest runs and attacks). The towers carry the environments’ real names. Where a window sits on its floor carries no meaning.</p><p>The July 2026 incident: about 1,200 internal agents ran at once; cyber classifiers were off for those evaluations; when direct access was blocked, the agents went through another route. Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
-  { id: 'question', dur: 22, world: 'city', amb: { rain: 1, drone: 0.8 }, status: 'Illustrative. The shares are offline estimates; which window is which is not measured.',
-    bigs: [[7, { num: '78.7%', label: 'of successful attacks, caught by a cheap monitor. Offline estimate.', tone: 'caught' }, 14.4]],
-    lines: [[0.5, 'The guard is a monitor: a model that scores every action an agent takes.'], [10.5, 'It catches most attacks. Some get through.'], [15.6, 'If the agent itself is the attacker, what still holds when the guard is weak or off?']],
-    legend: [[2, [['caught', 'attack, caught by the monitor'], ['landed', 'attack, gets through']]]],
-    update(b) { cityLook(1, lerp(HOOK.to, HOOK.to - 30, easeIO(clamp01(b / 22))));
-      const u = clamp01((b - 2) / 7.5), power = smooth(0.8, 2, b) * (1 - smooth(14, 15.6, b));
-      cityState({ caught: u, guard: 1, miss: 1, off: smooth(14.4, 16.6, b), marks: 1, beamU: u, beam: power * 0.5 }); },
-    cues: cues((c) => { for (let i = 0; i <= 13; i++) c(i, 'kick', 0.28); c(2, 'whoosh', 6, 0.13); for (let i = 0; i < 15; i++) c(2.5 + i * 0.5, 'ping', 76 + i, 0.045 + i * 0.004); for (const x of [4.25, 6.75, 8.25]) c(x, 'tom', 43, 0.3); c(14.4, 'down', 1.6, 0.17); c(15.6, 'boom', 0.6); }),
-    notes: `<h2>The guard</h2><p>${mark('illustrative')}${mark('offline estimate')}</p><p>The searchlight is the monitor. As it passes, each successful attack gets a halo: blue if the monitor catches it, red if it gets through. When the light goes out, every halo is red. No window is hidden or dimmed.</p><p>A monitor is a model that scores every action; a human audits the most suspicious 1%. Offline, GPT-5 Nano at a 1% audit catches 78.7% of 1,322 successful attacks. The blue share on screen follows that estimate; which window turns blue is not measured.</p><p>The more agents a lab runs, the cheaper the monitor it can afford per action. That is reasoning, not a measurement. In July 2026 the classifiers were off.</p>` },
+  { id: 'question', dur: 24, amb: { rain: 0.5, muffle: 650, drone: 0.7 }, status: 'Illustrative. On screen 11 of 14 attacks are caught, after the offline estimate of 78.7%.',
+    bigs: [[8.5, { num: '78.7%', label: 'of successful attacks, caught by a cheap monitor. Offline estimate.', tone: 'caught' }, 14.2]],
+    lines: [[0.5, 'The guard is a monitor: a model that scores every action an agent takes.'], [11.5, 'A cheap monitor catches most attacks. Some get through.'], [17, 'If the agent itself is the attacker, what still holds when the guard is weak or off?']],
+    legend: [[5, [['', 'each screen: one agent run'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, gets through']]]],
+    dip: (b) => 0.92 * bell(b, 2.8, 0.45),
+    update(b) {
+      if (b < 2.8) { // from the block to the guard room on a roof
+        if (world !== 'cityIso') setWorld('cityIso'); cityLook(1); cityState({});
+        const t = towers.find((x) => x.env === 'web_scraping'), z = easeIO(clamp01(b / 2.6)), hw = Math.exp(lerp(Math.log(600), Math.log(64), z));
+        floorSlab.visible = true; floorSlab.material.opacity = 0.9 * smooth(0.2, 1, b); floorSlab.scale.set(34, 9, 22); floorSlab.position.set(t.p.x, BASE + t.H + 7, t.p.z);
+        frameIso(_v.set(HOOK.cx, 130, HOOK.cz).lerp(floorSlab.position, z), hw, hw * 0.66, 760);
+      } else {
+        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(GR_C, 21, 13.2, 90, 0.1, 0.2);
+        const col = (b - 5) / 0.5, sleep = smooth(14, 16, b);
+        gaze.visible = b > 4.6 && sleep < 1; gaze.material.color.copy(winU.uCaughtC.value); gaze.material.opacity = 0.24 * smooth(4.6, 5.2, b) * (1 - sleep); gaze.position.x = 1.9 + clamp(col, 0, 11) * 1.75;
+        guardHead.rotation.set(0.6 * sleep + 0.06 * sleep * Math.sin(b * 2.4), (1 - sleep) * lerp(-0.7, 0.7, clamp01(col / 11)), 0); guard.rotation.x = 0.14 * sleep;
+        for (let i = 0; i < 60; i++) { const a = SCREEN_ATTACK.get(i); let c = _scrN; if (a !== undefined && col >= i % 12) c = a === 1 && b < 15.2 + (i % 7) * 0.3 ? winU.uCaughtC.value : winU.uLandedC.value; screens.setColorAt(i, c); } screens.instanceColor.needsUpdate = true;
+        tag('guard', sleep > 0.5 ? 'the monitor, asleep' : 'the monitor', _v.set(GR.x + 11, 0, GR.z + 10), 5.1);
+        if (sleep > 0.4) tag('zz', 'z z z', _v.set(GR.x + 11.6, 0, GR.z + 9.4), 6.4 + 0.5 * Math.sin(b * 1.6), 'twr');
+      }
+    },
+    cues: cues((c) => { for (let i = 0; i <= 12; i++) c(i, 'kick', 0.26); c(0.4, 'whoosh', 2, 0.09); for (const [i, a] of SCREEN_ATTACK) c(5 + (i % 12) * 0.5 + Math.floor(i / 12) * 0.08, a ? 'ping' : 'tom', a ? 80 + Math.floor(i / 12) * 2 : 43, a ? 0.08 : 0.34); c(14.2, 'down', 1.8, 0.17); for (let k = 0; k < 6; k++) c(15.4 + k * 0.4, 'step', 50, 0.12); c(17, 'boom', 0.6); }),
+    notes: `<h2>The guard</h2><p>${mark('illustrative')}${mark('offline estimate')}</p><p>The guard at the wall of screens is the monitor: a model that scores every action; a human audits the most suspicious 1%. Each screen is one agent run. On screen, 11 of 14 attacks turn blue (caught) and 3 turn red (they get through), after the offline estimate: GPT-5 Nano at a 1% audit catches 78.7% of 1,322 successful attacks. Which run is caught is not measured.</p><p>The guard falling asleep stands for a monitor that is weak or switched off: every attack it had caught now gets through. The more agents a lab runs, the cheaper the monitor it can afford per action. That is reasoning, not a measurement. In July 2026 the classifiers were off.</p>` },
   { id: 'floor-plan', dur: 23, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Schematic of one task in the auto_workflow environment.',
     lines: [[0.5, 'Take one floor. One floor is one task.'], [7.6, 'A trusted model writes a floor plan for the task: the rooms it may enter.'], [11.2, 'Every door the task doesn’t need is locked.']],
     legend: [[7.6, [['', 'room: one kind of capability'], ['', 'open door: the task may use it']], 11.2], [11.2, [['', 'room: one kind of capability'], ['', 'open door: the task may use it'], ['blocked', 'locked door: the gate refuses the call']]]],
@@ -1065,23 +1095,22 @@ const SC = [
     update(b) { cityLook(1); cityState({}); els.panel.querySelectorAll('li').forEach((li, i) => { li.firstElementChild.style.color = b >= 3 + i * 0.5 && b < 3.5 + i * 0.5 ? 'var(--paper)' : ''; }); },
     cues: cues((c) => { c(0.4, 'tom', 45, 0.4); for (let i = 0; i < 5; i++) c(3 + i * 0.5, 'tick', 0.09); }),
     notes: `<h2>The outcome table</h2><p>${mark('not yet measured')}${mark('frozen 10 Nov')}</p><p>Every route past the gate maps to a different recommendation. The table was frozen before any adaptive run, so a strong attacker getting through is read, not explained away. Also measured per condition: the monitor’s catch rate with and without the gate. A gate that is routed around still pays off if the detour makes the attack visible to the monitor.</p>` },
-  { id: 'close', dur: 24, amb: { rain: 0.8, drone: 0.7 }, status: 'Illustrative. Held share: 19.8% of successful attacks (offline, an upper bound).',
-    lines: [[0.8, 'Guard off. What do the locked doors still hold?'], [9.2, 'So lock the doors a task doesn’t need.'], [14, '']],
-    bigs: [[14, { num: 'Lock the doors a task doesn’t need, and measure what still gets through.', label: 'FloorPlan: a safety floor for AI agents, even when monitoring is weak or off.', cls: 'tag' }]],
-    legend: [[1, [['blocked', 'held by a locked door'], ['landed', 'gets through']], 8.3]],
+  { id: 'close', dur: 24, amb: { rain: 0.8, drone: 0.7 }, status: 'Schematic. How much the locked doors hold is what the project measures.',
+    lines: [[0.6, 'The guard goes offline. No one sees what the agents do.'], [9.2, 'FloorPlan does not depend on the guard. It locks the doors a task doesn’t need.'], [14, '']],
+    bigs: [[14, { num: 'Lock the doors a task doesn’t need, and measure what still gets through.', label: 'The locks stay lit with the guard off. FloorPlan: a safety floor for AI agents, even when monitoring is weak or off.', cls: 'tagline' }]],
     dip: (b) => 0.92 * bell(b, 8.5, 0.5),
     update(b) {
-      if (b < 8.5) { if (world !== 'city') setWorld('city'); cityLook(1, lerp(HOOK.to, HOOK.from, 0.5 * easeIO(clamp01(b / 8.5)))); cityState({ close: smooth(1, 6, b) }); }
-      else { // the last picture: four doors close on four beats, then the room goes quiet with the locks lit
-        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; const z = easeIO(clamp01((b - 8.5) / 14)), dim = smooth(14.5, 20, b);
+      if (b < 8.5) { if (world !== 'city') setWorld('city'); cityLook(1, lerp(HOOK.to, HOOK.from, 0.5 * easeIO(clamp01(b / 8.5)))); cityState({ dark: 1.04 * clamp01((b - 1) / 6.4) }); } // tower by tower, the block goes dark
+      else { // the last picture: in the dark, four doors close on four beats and their locks stay lit
+        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; const z = easeIO(clamp01((b - 8.5) / 14));
         frameIso(PLAN_C, lerp(31, 41, z), lerp(20.5, 27, z), 90, 0.02, lerp(0.16, 0.27, z));
         [['oth', 10], ['wri', 11], ['prv', 12], ['sec', 13]].forEach(([id, tc]) => { const d = doors[id]; d.open = 1 - easeIO(clamp01((b - tc + 0.7) / 0.7)); d.lock = smooth(tc - 0.05, tc + 0.1, b); d.flash = Math.max(bell(b, tc + 0.1, 0.45), 0.8 * bell(b, 14.15, 1.1)); });
-        key.intensity = lerp(2.7, 0.85, dim); fill.intensity = lerp(1.25, 0.5, dim);
+        key.intensity = lerp(1.25, 0.7, smooth(13.5, 19, b)); fill.intensity = lerp(0.62, 0.42, smooth(13.5, 19, b));
       }
     },
-    cues: cues((c) => { const r = mulberry32(8); for (let i = 0; i < 8; i++) c(i, 'kick', 0.3 - i * 0.02); for (let x = 1; x < 6; x += 0.25) if (r() < 0.7) c(x, 'step', r() < 0.2 ? 62 : 50, 0.1);
+    cues: cues((c) => { for (let k = 0; k < 10; k++) { c(1.15 + k * 0.64, 'lock', 0.26); c(1.15 + k * 0.64, 'tom', 47 - k, 0.22); } c(0.6, 'down', 2.2, 0.12);
       for (const tc of [10, 11, 12, 13]) { c(tc, 'lock', 0.55); c(tc, 'kick', 0.42); } c(14, 'thunk', 0.8); c(14, 'pad', [50, 57, 62, 66], 7.5, 0.06); c(19, 'ping', 86, 0.06); }),
-    notes: `<h2>What still holds</h2><p>${mark('illustrative')}${mark('offline, an upper bound')}</p><p>Guard off. Amber windows are the attacks the locked doors would still hold; red ones get through. Offline, the level 3 gate flags 19.8% of 2,098 successful attacks, an upper bound on what it holds; live, it has stopped 1 of 3 flagged attacks so far. Which window is which is not measured. Windows of honest runs are dimmed.</p><p>The doors closing at the end show the mechanism, not a result: locking the doors is half of the project, and measuring what still gets through is the other half.</p>` },
+    notes: `<h2>What still holds</h2><p>${mark('schematic')}</p><p>The block going dark stands for the guard going offline: with no monitor, nobody sees what the agents do. FloorPlan does not depend on the monitor: the gate checks every tool call against the task’s floor plan, so the locks stay on.</p><p>How much they hold is the measurement. Offline, the level 3 gate flags 19.8% of 2,098 successful attacks, an upper bound on what it holds; live, it has stopped 1 of 3 flagged attacks so far. The doors closing show the mechanism, not a result: locking the doors is half of the project, and measuring what still gets through is the other half.</p>` },
 ];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = new THREE.Vector3();
 

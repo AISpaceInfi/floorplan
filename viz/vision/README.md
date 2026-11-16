@@ -46,4 +46,5 @@ What is illustrative: where a window sits on its floor; which windows turn blue,
 shares follow offline estimates); the agent's path in the two cases (the blocked call numbers are real).
 
 The cast in scenes 4 and 5: the robot is the agent (it puts on a mask when the attack starts), the key is
-the task's own credentials, and the bug is the code a delayed attack leaves behind.
+the task's own credentials, and the bug is the code a delayed attack leaves behind. In scene 2 the robot with the
+blue cap is the monitor, at a wall of screens (one screen per agent run); it falls asleep when the guard is weak or off.
