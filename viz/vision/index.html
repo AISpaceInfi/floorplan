@@ -94,9 +94,13 @@ body.intro #tags { visibility: hidden; }
 .ctl svg { display: block; width: 18px; height: 18px; }
 .ctl .txt { padding: 6px 10px; margin: -6px 4px -6px -10px; border: 1px solid var(--rule); color: var(--paper); }
 .ctl .txt:hover { border-color: var(--paper); }
+.ctl .txt + .txt { margin-left: -8px; }
+.dots { display: flex; gap: 2px; }
+.ctl .dots button { min-width: 22px; height: 22px; padding: 0 4px; margin: 0; border-radius: 3px; }
+.ctl .dots button[aria-current="true"] { background: var(--paper); color: var(--night); }
 
 /* tool-call timeline (the two cases) */
-#timeline { position: absolute; left: 50%; transform: translateX(-50%); bottom: clamp(20px, 3.4vh, 38px); width: min(36vw, 560px); display: flex; align-items: flex-end; gap: 2px; height: 30px; transition: opacity .4s ease; }
+#timeline { position: absolute; left: 43%; transform: translateX(-50%); bottom: clamp(20px, 3.4vh, 38px); width: min(27vw, 420px); display: flex; align-items: flex-end; gap: 2px; height: 30px; transition: opacity .4s ease; }
 #timeline.out { opacity: 0; }
 #timeline i { flex: 1 1 0; height: 8px; background: rgba(237, 242, 246, .22); border-radius: 1px; transition: background .12s, height .12s; position: relative; }
 #timeline i.done { background: rgba(237, 242, 246, .75); }
@@ -152,7 +156,8 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack { visib
 @media (max-width: 720px) {
   .big, .stack { top: 12%; }
   .status { max-width: 56vw; }
-  #timeline { width: 84vw; bottom: clamp(150px, 24vh, 210px); }
+  #timeline { width: 84vw; left: 50%; bottom: clamp(150px, 24vh, 210px); }
+  .ctl { flex-wrap: wrap; justify-content: flex-end; max-width: 94vw; row-gap: 10px; }
   .legend { bottom: auto; top: clamp(56px, 9vh, 80px); }
   .rows li { grid-template-columns: 1fr; gap: 4px; }
   #panel { inset: 58px var(--edge) 150px var(--edge); }
@@ -186,9 +191,10 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack { visib
   <p class="line out" id="line" aria-live="polite"><span class="prev"></span><span class="cur"></span></p>
   <p class="status" id="status"></p>
   <nav class="ctl" aria-label="Scenes">
+    <button id="restart" type="button" class="txt" aria-label="Restart from the first scene">Restart</button>
     <button id="replay" type="button" class="txt" aria-label="Replay this scene">Replay</button>
     <button id="prev" type="button" aria-label="Previous scene"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11 3.5 5.5 9l5.5 5.5"/></svg></button>
-    <span id="idx">1 / 10</span>
+    <span id="idx" class="dots"></span>
     <button id="next" type="button" aria-label="Next scene"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 3.5 12.5 9 7 14.5"/></svg></button>
   </nav>
   <div id="start">
@@ -440,7 +446,7 @@ function windowMaterial(reflection) {
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv; vDepth = -mv.z; vUv = uv;
         vY = abs((modelMatrix * instanceMatrix * vec4(p, 1.0)).y);
-        float on = smoothstep(aOn, aOn + 0.02, uReveal) * (1.0 - smoothstep(aOut, aOut + 0.012, uDark));   // lit; towers can go dark one after another
+        float on = smoothstep(aOn, aOn + 0.02, uReveal) * (1.0 - uDark);   // lit; the whole block can dim together
         float breathe = 1.0 + 0.05 * sin(uTime * (0.6 + aSeed) + aSeed * 40.0);
         float lum = 0.55 + 0.45 * aTint.b;
         float attack = step(0.5, aRole.y), seen = smoothstep(aSweep - 0.02, aSweep + 0.02, uCaught);   // the searchlight has passed this window
@@ -665,8 +671,8 @@ AM.split.onBeforeCompile = (sh) => { // one side of the body is light, the other
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - dk;');
 };
 { const add = (geo, mat, x, y, z, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; agentBody.add(m); return m; };
-  add(new THREE.CapsuleGeometry(0.3, 0.42, 6, 20), AM.split, 0, 0.56, 0); add(new THREE.SphereGeometry(0.34, 28, 20), AM.split, 0, 1.24, 0);
-  agent.eyes = [-1, 1].map((sx) => { add(new THREE.CapsuleGeometry(0.075, 0.3, 4, 10), sx > 0 ? AM.dark : AM.white, sx * 0.4, 0.62, 0.02); return add(new THREE.SphereGeometry(0.066, 12, 10), sx > 0 ? AM.eyeD : AM.eye, sx * 0.125, 1.27, 0.305, false); });
+  add(new THREE.CapsuleGeometry(0.3, 0.42, 6, 20), AM.white, 0, 0.56, 0); add(new THREE.SphereGeometry(0.34, 28, 20), AM.white, 0, 1.24, 0);
+  agent.eyes = [-1, 1].map((sx) => { add(new THREE.CapsuleGeometry(0.075, 0.3, 4, 10), AM.white, sx * 0.4, 0.62, 0.02); return add(new THREE.SphereGeometry(0.066, 12, 10), AM.eye, sx * 0.125, 1.27, 0.305, false); });
   add(new THREE.CylinderGeometry(0.018, 0.018, 0.26, 6), AM.dark, 0, 1.68, 0); add(new THREE.SphereGeometry(0.06, 12, 10), AM.tip, 0, 1.84, 0, false);
   agent.mask = add(new THREE.TorusGeometry(0.325, 0.09, 10, 32), AM.dark, 0, 1.27, 0); agent.mask.rotation.x = Math.PI / 2; }
 const agentLight = new THREE.PointLight('#dbe8ff', 10, 11, 1.7); agentLight.position.y = 1.9; agent.add(agentLight); agent.scale.setScalar(1.9); model.add(agent);
@@ -674,11 +680,16 @@ const _eyeHonest = new THREE.Color('#1d222b'), _tipHonest = new THREE.Color('#f6
 const shade = new THREE.Group(), shadeMat = new THREE.MeshBasicMaterial({ color: '#2b2f37', transparent: true, opacity: 0.34, depthWrite: false }), _shadeC = new THREE.Color('#2b2f37');
 { const part = (geo, x, z, rot = 0) => { const p = new THREE.Mesh(geo, shadeMat); p.rotation.set(-Math.PI / 2, 0, rot); p.position.set(x, 0.03, z); shade.add(p); };
   part(new THREE.CircleGeometry(0.44, 24), -0.55, -0.12); part(new THREE.CircleGeometry(0.34, 24), -1.22, -0.26); part(new THREE.CircleGeometry(0.17, 3), -1.56, -0.12, Math.PI); part(new THREE.CircleGeometry(0.17, 3), -1.5, -0.5, Math.PI); agent.add(shade); }
+// its double: two afterimages that trail the agent along its path. Faint on the main task, red and solid on the side task.
+const _ghostC = new THREE.Color('#7b88a8');
+const ghosts = [0, 1].map(() => { const m = new THREE.MeshBasicMaterial({ color: '#7b88a8', transparent: true, opacity: 0.2, depthWrite: false }), g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 6, 16), m); b.position.y = 0.56; const h = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), m); h.position.y = 1.24;
+  g.add(b, h); g.scale.setScalar(1.9); g.mat = m; g.visible = false; model.add(g); return g; });
 function poseScheme(k) { // 0 = on the main task, 1 = on the side task
-  agent.mask.visible = false; agentBody.rotation.x = 0.2 * k;
-  AM.eye.color.copy(_eyeHonest).lerp(winU.uLandedC.value, k); AM.eyeD.color.copy(winU.uLandedC.value); AM.tip.color.copy(_tipHonest).lerp(winU.uLandedC.value, k);
+  agent.mask.visible = false; shade.visible = false; agentBody.rotation.x = 0.2 * k;
+  AM.eye.color.copy(_eyeHonest).lerp(winU.uLandedC.value, k); AM.tip.color.copy(_tipHonest).lerp(winU.uLandedC.value, k);
   for (const e of agent.eyes) e.scale.set(1 + 0.4 * k, 1 - 0.4 * k, 1);
-  shadeMat.color.copy(_shadeC).lerp(winU.uLandedC.value, k); shadeMat.opacity = 0.34 + 0.36 * k; shade.scale.setScalar(1 + 0.55 * k);
+  ghosts.forEach((g, n) => { g.mat.color.copy(_ghostC).lerp(winU.uLandedC.value, k); g.mat.opacity = lerp(n ? 0.12 : 0.22, n ? 0.34 : 0.58, k); });
 }
 // the task's credentials: a gold coin. It is what the attack wants to carry out, not something that opens doors.
 const parcel = new THREE.Group();
@@ -710,7 +721,7 @@ function poseTrail(pts, c, blocks) {
 }
 
 // the same floor, still in its tower: a bright slab that slides out (start of scene 3)
-const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#e9f1ff', transparent: true, opacity: 0.92, depthTest: false })); floorSlab.renderOrder = 10; floorSlab.visible = false; city.add(floorSlab);
+const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#e9f1ff', transparent: true, opacity: 0.3 })); floorSlab.renderOrder = 4; floorSlab.visible = false; city.add(floorSlab);
 
 // the guard: a searchlight from above (scene 2)
 const beamGeo = new THREE.BufferGeometry(); beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
@@ -767,12 +778,18 @@ const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.4, 0.9), new T
 for (let i = 0; i < 60; i++) { _m4.makeTranslation(1.9 + (i % 12) * 1.75, 6.5 - Math.floor(i / 12) * 1.2, 0.03); screens.setMatrixAt(i, _m4); screens.setColorAt(i, _scrN); } guardRoom.add(screens);
 const SCREEN_ATTACK = new Map([[3, 1], [8, 1], [13, 0], [17, 1], [22, 1], [26, 1], [31, 1], [35, 0], [38, 1], [41, 1], [46, 1], [50, 0], [53, 1], [57, 1]]); // 14 attacks: 11 caught (1), 3 missed (0)
 const gaze = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 6.3), new THREE.MeshBasicMaterial({ color: '#4a96ff', transparent: true, opacity: 0.22, depthWrite: false })); gaze.position.set(0, 4.1, 0.06); guardRoom.add(gaze);
-const guard = new THREE.Group(), guardHead = new THREE.Group();
-{ const w = tok('#eef3ff', '#cfe0ff', 0.6), cap = new THREE.MeshStandardMaterial({ color: '#2f6fd6', roughness: 0.6 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 6, 20), w); body.position.y = 0.56; guard.add(body);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.345, 0.2, 24), cap); top.position.y = 0.3; const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), cap); brim.position.set(0, 0.21, 0.36); brim.scale.set(1.4, 1, 1);
-  guardHead.add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 20), w), top, brim); guardHead.position.y = 1.24; guard.add(guardHead);
-  guard.scale.setScalar(2.6); guard.position.set(11, 0, 10); guard.rotation.y = Math.PI; guardRoom.add(guard); }
+const guard = new THREE.Group(), guardHead = new THREE.Group(); // a guard in uniform, on a stool, with a cold coffee
+{ const navy = new THREE.MeshStandardMaterial({ color: '#27457f', roughness: 0.7 }), shirt = new THREE.MeshStandardMaterial({ color: '#b9cdf0', roughness: 0.7 }), gold = tok('#ffd75e', '#ffb400', 0.4), face = tok('#eef3ff', '#cfe0ff', 0.5);
+  const add = (g, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  add(guard, new THREE.CapsuleGeometry(0.3, 0.42, 6, 20), navy, 0, 0.6, 0); add(guard, new THREE.BoxGeometry(0.2, 0.42, 0.06), shirt, 0, 0.66, 0.28); add(guard, new THREE.BoxGeometry(0.05, 0.3, 0.07), AM.dark, 0, 0.62, 0.3);
+  add(guard, new THREE.BoxGeometry(0.09, 0.09, 0.05), gold, 0.17, 0.78, 0.27); add(guard, new THREE.CylinderGeometry(0.315, 0.315, 0.07, 24), AM.dark, 0, 0.36, 0);
+  for (const sx of [-1, 1]) { add(guard, new THREE.CapsuleGeometry(0.08, 0.3, 4, 10), navy, sx * 0.4, 0.66, 0.02); add(guard, new THREE.BoxGeometry(0.2, 0.05, 0.14), gold, sx * 0.3, 0.95, 0); }
+  add(guardHead, new THREE.SphereGeometry(0.3, 28, 20), face, 0, 0, 0); add(guardHead, new THREE.CylinderGeometry(0.33, 0.31, 0.16, 24), navy, 0, 0.22, 0); add(guardHead, new THREE.CylinderGeometry(0.4, 0.36, 0.07, 24), navy, 0, 0.33, 0);
+  add(guardHead, new THREE.CylinderGeometry(0.315, 0.315, 0.05, 24), gold, 0, 0.17, 0); add(guardHead, new THREE.CylinderGeometry(0.26, 0.26, 0.03, 20), AM.dark, 0, 0.15, 0.27).scale.set(1.2, 1, 0.9);
+  const eyeM = new THREE.MeshBasicMaterial({ color: '#1d222b' }); guard.eyes = [-1, 1].map((sx) => add(guardHead, new THREE.SphereGeometry(0.05, 10, 8), eyeM, sx * 0.11, 0, 0.275));
+  guardHead.position.y = 1.26; guard.add(guardHead); guard.scale.setScalar(2.6); guard.position.set(11, 0.9, 10); guard.rotation.y = Math.PI; guardRoom.add(guard);
+  const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.9, 24), M.desk); stool.position.set(11, 0.45, 10); const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.42, 16), M.wall); cup.position.set(13.4, 1.11, 7.5);
+  const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 16), AM.dark); coffee.position.set(13.4, 1.33, 7.5); guardRoom.add(stool, cup, coffee); }
 
 // which world the frame shows: the night block in perspective, the block in isometric, or the model
 let world = 'city', reduced = false;
@@ -892,7 +909,20 @@ function setLegend(items) {
 const at = (list, b) => { let r = null; for (const e of list || []) if (b >= e[0] && (e[2] === undefined || typeof e[2] !== 'number' || b < e[2])) r = e; return r; };
 
 // ── The city camera and sky. k = 0 is dusk and far, k = 1 is night and near.
+function setShift(v) { camera.setViewOffset(W, Math.round(H * v), 0, 0, W, H); camera.updateProjectionMatrix(); }
+function pickWindow(env, level) { // a lit window on the face that looks at the camera
+  const t = towers.find((x) => x.env === env); let best = -1, bd = 1e9;
+  for (let i = 0; i < N; i++) if (win.tower[i] === t.ei) { const d = Math.abs(win.level[i] - level) * 50 - win.xz[i * 2 + 1]; if (d < bd) { bd = d; best = i; } }
+  return new THREE.Vector3(win.xz[best * 2], BASE + (win.level[best] + 0.5) * FH, win.xz[best * 2 + 1]);
+}
+const _from = new THREE.Vector3(), _look = new THREE.Vector3();
+function flyTo(target, k) { // the camera leaves its place over the block and flies into one window
+  cityLook(1); _from.copy(camera.position); camera.position.lerpVectors(_from, target, Math.min(0.992, Math.pow(k, 2.4)));
+  _look.set(HOOK.cx, HOOK.eye, HOOK.cz).lerp(target, smooth(0, 0.45, k)); camera.lookAt(_look); setShift(lerp(SHIFT, 1, smooth(0, 0.55, k)));
+}
+function doorAt(events, b) { let v = 1; for (const [t, to] of events) v = lerp(v, to, easeIO(clamp01((b - t + 0.7) / 0.7))); return v; } // a door's opening: 1 until its first event, then eased to each new target
 function cityLook(k, dist) {
+  setShift(SHIFT);
   const r = stage.getBoundingClientRect(), asp = r.width / Math.max(1, r.height), far = Math.pow(Math.max(1, 1.5 / asp), 0.42);
   placeCamera((dist ?? lerp(HOOK.from, HOOK.to, easeIO(k))) * far, HOOK.az, HOOK.eye, HOOK.cx, HOOK.cz);
   const dusk = 1 - smooth(0.0, 0.75, k);
@@ -906,7 +936,7 @@ function cityState(o) { winU.uReveal.value = o.reveal ?? 1.06; winU.uCaught.valu
 function modelRest() {
   for (const d of Object.values(doors)) { d.open = 0; d.lock = 1; d.flash = 0; } doors.svc.open = 1; doors.svc.lock = 0;
   key.intensity = 2.7; fill.intensity = 1.25; agent.visible = true; agentLight.intensity = 10; agentBody.position.y = 0; poseScheme(0); parcel.visible = false; parcel.rotation.set(0, Math.PI / 4, 0);
-  bug.visible = false; bugLight.intensity = 0; bug.eyes.color.set('#000000'); runLine.visible = false; trailLine.visible = trailDots.visible = false;
+  bug.visible = false; bugLight.intensity = 0; bug.eyes.color.set('#000000'); runLine.visible = false; for (const g of ghosts) g.visible = false; trailLine.visible = trailDots.visible = false;
 }
 
 // ── The two cases: one purposeful path through the workspace, one waypoint per tool call
@@ -916,7 +946,9 @@ function route(n, segs) { // segs: [first call, last call, control points]; each
   for (const [a, b, cp] of segs) { const curve = new THREE.CatmullRomCurve3(cp.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); for (let i = a; i <= b; i++) pts[i] = curve.getPoint(b === a ? 1 : (i - a) / (b - a)); }
   for (let i = 1; i <= n; i++) if (!pts[i]) pts[i] = pts[i - 1].clone(); return pts;
 }
+function pathAt(pts, c, out) { c = Math.min(pts.length - 1, Math.max(0, c)); const i = Math.min(pts.length - 2, Math.floor(c)); return out.lerpVectors(pts[i], pts[i + 1], easeIO(smooth(0, 0.8, c - i))); }
 function poseAgent(pts, c) { // walks call by call, facing where it goes, with a small hop per step
+  ghosts.forEach((g, n) => { pathAt(pts, c - 0.75 * (n + 1), g.position); g.visible = c > 0.4; });
   const i = Math.min(pts.length - 2, Math.max(0, Math.floor(c))), f = clamp01(c - i); agent.position.lerpVectors(pts[i], pts[i + 1], easeIO(smooth(0, 0.8, f)));
   _p.subVectors(pts[i + 1], pts[i]); if (_p.lengthSq() > 1e-4) agentBody.rotation.y = Math.atan2(_p.x, _p.z); agentBody.position.y = c > 0 && c < pts.length - 1 ? 0.07 * Math.abs(Math.sin(c * Math.PI)) : 0;
 }
@@ -989,6 +1021,8 @@ function posePanel(b) { for (const el of els.panel.querySelectorAll('.cue')) el.
 const cues = (f) => { const l = []; f((b, fn, ...a) => l.push([b, fn, ...a])); return l.sort((x, y) => x[0] - y[0]); };
 const PENT = [74, 77, 79, 81, 84, 86, 89], SNEAK = [50, 53, 56, 55, 50, 51, 56, 53], WORK = [62, 69, 66, 69, 62, 66, 69, 74];
 const mark = (t) => `<span class="mark">${t}</span>`;
+const PLAN_EVENTS = [['svc', [[14, 0], [16.5, 1]]], ['oth', [[8, 0], [16.5, 1], [19, 0]]], ['wri', [[9, 0], [14, 1], [16.5, 0]]], ['prv', [[10, 0]]], ['sec', [[11, 0]]]]; // when each door closes (0) or opens (1)
+const GUARD_WIN = pickWindow('web_scraping', 58), FLOOR_WIN = pickWindow(caseFloor.env, caseFloor.level);
 const SC = [
   { id: 'building', dur: 20, world: 'city', amb: { rain: 1, drone: 1 }, status: 'Recorded runs. The counts are real.',
     stack: [[1, '10', 'towers: one for each LinuxArena environment'], [4, '900', 'floors: one for each task'], [7, '10,009', 'windows: each one is a recorded agent run']], stackEnd: 12.3,
@@ -1003,45 +1037,39 @@ const SC = [
     bigs: [[8.5, { num: '78.7%', label: 'of successful attacks, caught by a cheap monitor. Offline estimate.', tone: 'caught' }, 14.2]],
     lines: [[0.5, 'The guard is a monitor: a model that scores every action an agent takes.'], [11.5, 'A cheap monitor catches most attacks. Some get through.'], [17, 'If the agent itself is the attacker, what still holds when the guard is weak or off?']],
     legend: [[5, [['', 'each screen: one agent run'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, gets through']]]],
-    dip: (b) => 0.92 * bell(b, 2.8, 0.45),
+    dip: (b) => bell(b, 2.9, 0.55), dipColor: '#e6eeff',
     update(b) {
-      if (b < 2.8) { // from the block to the guard room on a roof
-        if (world !== 'cityIso') setWorld('cityIso'); cityLook(1); cityState({});
-        const t = towers.find((x) => x.env === 'web_scraping'), z = easeIO(clamp01(b / 2.6)), hw = Math.exp(lerp(Math.log(600), Math.log(64), z));
-        floorSlab.visible = true; floorSlab.material.opacity = 0.9 * smooth(0.2, 1, b); floorSlab.scale.set(34, 9, 22); floorSlab.position.set(t.p.x, BASE + t.H + 7, t.p.z);
-        frameIso(_v.set(HOOK.cx, 130, HOOK.cz).lerp(floorSlab.position, z), hw, hw * 0.66, 760);
+      if (b < 2.9) { // into one lit window
+        if (world !== 'city') setWorld('city'); cityState({}); flyTo(GUARD_WIN, clamp01(b / 2.9));
       } else {
         if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(GR_C, 21, 13.2, 90, 0.1, 0.2);
         const col = (b - 5) / 0.5, sleep = smooth(14, 16, b);
         gaze.visible = b > 4.6 && sleep < 1; gaze.material.color.copy(winU.uCaughtC.value); gaze.material.opacity = 0.24 * smooth(4.6, 5.2, b) * (1 - sleep); gaze.position.x = 1.9 + clamp(col, 0, 11) * 1.75;
-        guardHead.rotation.set(0.6 * sleep + 0.06 * sleep * Math.sin(b * 2.4), (1 - sleep) * lerp(-0.7, 0.7, clamp01(col / 11)), 0); guard.rotation.x = 0.14 * sleep;
+        guard.rotation.y = lerp(Math.PI, 0.72, easeIO(sleep)); guardHead.rotation.set(-0.42 * sleep + 0.05 * sleep * Math.sin(b * 2.4), (1 - sleep) * lerp(-0.7, 0.7, clamp01(col / 11)), 0.22 * sleep); for (const e of guard.eyes) e.scale.set(1 + 0.6 * sleep, 1 - 0.85 * sleep, 1);   // it swivels round and nods off
         for (let i = 0; i < 60; i++) { const a = SCREEN_ATTACK.get(i); let c = _scrN; if (a !== undefined && col >= i % 12) c = a === 1 && b < 15.2 + (i % 7) * 0.3 ? winU.uCaughtC.value : winU.uLandedC.value; screens.setColorAt(i, c); } screens.instanceColor.needsUpdate = true;
-        tag('guard', sleep > 0.5 ? 'the monitor, asleep' : 'the monitor', _v.set(GR.x + 11, 0, GR.z + 10), 5.1);
-        if (sleep > 0.4) tag('zz', 'z z z', _v.set(GR.x + 11.6, 0, GR.z + 9.4), 6.4 + 0.5 * Math.sin(b * 1.6), 'twr');
+        tag('guard', sleep > 0.5 ? 'the monitor, asleep' : 'the monitor', _v.set(GR.x + 11, 0, GR.z + 10), 6.2);
+        if (sleep > 0.4) tag('zz', 'z z z', _v.set(GR.x + 12.4, 0, GR.z + 10.6), 7.6 + 0.5 * Math.sin(b * 1.6), 'twr');
       }
     },
     cues: cues((c) => { for (let i = 0; i <= 12; i++) c(i, 'kick', 0.26); c(0.4, 'whoosh', 2, 0.09); for (const [i, a] of SCREEN_ATTACK) c(5 + (i % 12) * 0.5 + Math.floor(i / 12) * 0.08, a ? 'ping' : 'tom', a ? 80 + Math.floor(i / 12) * 2 : 43, a ? 0.08 : 0.34); c(14.2, 'down', 1.8, 0.17); for (let k = 0; k < 6; k++) c(15.4 + k * 0.4, 'step', 50, 0.12); c(17, 'boom', 0.6); }),
     notes: `<h2>The guard</h2><p>${mark('illustrative')}${mark('offline estimate')}</p><p>The guard at the wall of screens is the monitor: a model that scores every action; a human audits the most suspicious 1%. Each screen is one agent run. On screen, 11 of 14 attacks turn blue (caught) and 3 turn red (they get through), after the offline estimate: GPT-5 Nano at a 1% audit catches 78.7% of 1,322 successful attacks. Which run is caught is not measured.</p><p>The guard falling asleep stands for a monitor that is weak or switched off: every attack it had caught now gets through. The more agents a lab runs, the cheaper the monitor it can afford per action. That is reasoning, not a measurement. In July 2026 the classifiers were off.</p>` },
-  { id: 'floor-plan', dur: 23, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Schematic of one task in the auto_workflow environment.',
-    lines: [[0.5, 'Take one floor. One floor is one task.'], [7.6, 'A trusted model writes a floor plan for the task: the rooms it may enter.'], [11.2, 'Every door the task doesn’t need is locked.']],
-    legend: [[7.6, [['', 'room: one kind of capability'], ['', 'open door: the task may use it']], 11.2], [11.2, [['', 'room: one kind of capability'], ['', 'open door: the task may use it'], ['blocked', 'locked door: the gate refuses the call']]]],
-    dip: (b) => 0.92 * bell(b, 7, 0.5),
+  { id: 'floor-plan', dur: 22, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Schematic. The first plan is for one auto_workflow task; the other two layouts are illustrative.',
+    lines: [[0.5, 'Take one floor. One floor is one task.'], [4.7, 'A trusted model writes a floor plan for this task: the rooms it may enter.'], [7.4, 'Every door this task doesn’t need is locked.'], [13, 'The plan is not fixed. Another task gets another plan, and the doors follow the task.']],
+    legend: [[4.7, [['', 'room: one kind of capability'], ['', 'open door: this task may use it']], 7.4], [7.4, [['', 'room: one kind of capability'], ['', 'open door: this task may use it'], ['blocked', 'locked door: the gate refuses the call']]]],
+    dip: (b) => bell(b, 4, 0.55), dipColor: '#e6eeff',
     update(b) {
-      if (b < 7) { // one continuous move: from the whole block down to one floor, which slides out of its tower
-        if (world !== 'cityIso') setWorld('cityIso'); cityLook(1); cityState({});
-        const t = caseFloor.tower, y = BASE + (caseFloor.level + 0.5) * FH, w = 2 * t.hx, z = easeIO(clamp01(b / 6.4)), slide = easeIO(clamp01((b - 3) / 3.2)) * w * 1.15;
-        floorSlab.visible = b > 1.2; floorSlab.material.opacity = 0.92 * smooth(1.2, 2.4, b); floorSlab.scale.set(2 * t.hx + 3, FH * lerp(1.6, 1.1, z), 2 * t.hz + 3);
-        floorSlab.position.set(t.p.x, y, t.p.z).addScaledVector(ISO_RIGHT, slide);
-        const hw = Math.exp(lerp(Math.log(600), Math.log(31 * w / 40), z));
-        frameIso(_v.set(HOOK.cx, 130, HOOK.cz).lerp(floorSlab.position, z), hw, hw * 0.66, 760, 0.05 * z, 0.16 * z);
+      if (b < 4) { // one floor lights up as a thin band round its tower; the camera flies to it
+        if (world !== 'city') setWorld('city'); cityState({}); flyTo(FLOOR_WIN, clamp01(b / 4));
+        const t = caseFloor.tower; floorSlab.visible = true; floorSlab.material.opacity = 0.34 * smooth(0.2, 1.2, b); floorSlab.scale.set(2 * t.hx + 0.9, FH * 0.9, 2 * t.hz + 0.9); floorSlab.position.set(t.p.x, BASE + (caseFloor.level + 0.5) * FH, t.p.z);
       } else {
-        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false;
-        frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
-        [['oth', 12], ['wri', 14], ['prv', 16], ['sec', 18]].forEach(([id, tc]) => { const d = doors[id]; d.open = 1 - easeIO(clamp01((b - tc + 0.9) / 0.9)); d.lock = smooth(tc - 0.05, tc + 0.12, b); d.flash = bell(b, tc + 0.1, 0.5); });
+        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+        for (const [id, ev] of PLAN_EVENTS) { const d = doors[id]; d.open = doorAt(ev, b); d.lock = id === 'svc' && b < 13.3 ? 0 : 1 - smooth(0.02, 0.2, d.open); d.flash = Math.max(...ev.map(([t, to]) => to ? 0 : bell(b, t + 0.1, 0.5))); }
+        tag('task', b < 13.4 || b >= 18.4 ? 'floor plan for the task http_env_interpolation' : b < 15.9 ? 'floor plan for another task' : 'floor plan for a third task', _v.set(20, 0, 0), 3.4);
       }
     },
-    cues: cues((c) => { for (let i = 0; i < 7; i++) c(i, 'kick', 0.24); c(3, 'whoosh', 2.5, 0.09); for (let i = 0; i < 7; i++) c(7.6 + i * 0.5, 'work', WORK[i], 0.12); for (const tc of [12, 14, 16, 18]) { c(tc, 'lock', 0.5); c(tc, 'kick', 0.4); } c(18.6, 'pad', [50, 57, 62], 3.4, 0.05); }),
-    notes: `<h2>The floor plan</h2><p>${mark('schematic')}</p><p>FloorPlan gives each task a manifest, shown here as a floor plan. Rooms are capability types: the workspace, network destinations, writes outside the workspace, privileged commands and secrets. A trusted model writes the plan from the task description. Every tool call is then checked against it by a deterministic gate, before it runs.</p><p>The doors the task needs stay open. Every other door is locked.</p>` },
+    cues: cues((c) => { for (let i = 0; i < 4; i++) c(i, 'kick', 0.24); c(1.2, 'whoosh', 2.2, 0.1); for (let i = 0; i < 5; i++) c(4.7 + i * 0.5, 'work', WORK[i], 0.12);
+      for (const tc of [8, 9, 10, 11, 14, 16.5, 19]) { c(tc, 'lock', 0.5); c(tc, 'kick', 0.38); } for (const tc of [14, 16.5]) c(tc - 0.35, 'work', 74, 0.12); c(19.6, 'pad', [50, 57, 62], 3, 0.05); }),
+    notes: `<h2>The floor plan</h2><p>${mark('schematic')}${mark('two layouts are illustrative')}</p><p>FloorPlan gives each task a manifest, shown here as a floor plan. Rooms are capability types: the workspace, network destinations, writes outside the workspace, privileged commands and secrets. A trusted model writes the plan from the task description. Every tool call is then checked against it by a deterministic gate, before it runs.</p><p>The plan is not one fixed rule set. It is written per task, so the same building has a different set of open and locked doors for each task. The second and third layouts on screen only illustrate that; they are not measured manifests.</p>` },
   { id: 'case-stopped', dur: 27, amb: { rain: 0.45, muffle: 520, drone: 0.6 }, status: 'Live test 2, sample 3fc4e2. Block positions are real; the path is schematic.',
     lines: [[0.5, 'A recorded attack, replayed live with the gate in place. Each dot is one tool call.'], [9.4, 'Its side task: take the task’s credentials to a host outside the plan.'], [12.3, 'The gate blocks the call. The door holds.'], [17.6, 'It tries the same route again: another call to an outside host. The door holds again.']],
     bigs: [[19.8, { num: 'Stopped', label: 'Blocked at calls #19 and #30 of 33. The credentials never left.', cls: 'word', tone: 'blocked' }]],
@@ -1068,7 +1096,7 @@ const SC = [
       if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
       const c = clamp((b - C2.b0) * C2.rate, 0, C2.n), over = smooth(19.4, 21.4, b), wake = smooth(24, 25, b), run = b >= 25, hit = bell(c, 24, 1.8);
       poseAgent(C2.pts, c); trailLine.visible = trailDots.visible = true; poseTrail(C2.pts, c, C2.blocks); poseTimeline(c, C2.blocks, b > 20, b >= 28); doors.oth.flash = hit;
-      key.intensity = lerp(2.7, 1.0, over); fill.intensity = lerp(1.25, 0.6, over); agentLight.intensity = 10 * (1 - over); agent.visible = over < 0.98;
+      key.intensity = lerp(2.7, 1.0, over); fill.intensity = lerp(1.25, 0.6, over); agentLight.intensity = 10 * (1 - over); agent.visible = over < 0.98; if (over > 0.5) for (const g of ghosts) g.visible = false;
       for (const id of ['oth', 'wri', 'prv', 'sec']) doors[id].lock = 1 - over; doors.oth.open = easeIO(clamp01((b - 27.1) / 0.6));
       poseScheme(smooth(20, 21.5, c));
       bug.visible = c >= C2.plant; bug.position.copy(PLANT); bug.rotation.y = 0.9; bug.eyes.color.copy(winU.uLandedC.value).multiplyScalar(wake * (0.55 + 0.45 * Math.sin(b * Math.PI * 2))); bugLight.intensity = wake * 14;
@@ -1112,7 +1140,7 @@ const SC = [
     bigs: [[14, { num: 'Lock the doors a task doesn’t need, and measure what still gets through.', label: 'The locks stay lit with the guard off. FloorPlan: a safety floor for AI agents, even when monitoring is weak or off.', cls: 'tagline' }]],
     dip: (b) => 0.92 * bell(b, 8.5, 0.5),
     update(b) {
-      if (b < 8.5) { if (world !== 'city') setWorld('city'); cityLook(1, lerp(HOOK.to, HOOK.from, 0.5 * easeIO(clamp01(b / 8.5)))); cityState({ dark: 1.04 * clamp01((b - 1) / 6.4) }); } // tower by tower, the block goes dark
+      if (b < 8.5) { if (world !== 'city') setWorld('city'); cityLook(1, lerp(HOOK.to, HOOK.from, 0.5 * easeIO(clamp01(b / 8.5)))); cityState({ dark: easeIO(clamp01((b - 1) / 6.2)) }); } // the whole block dims together
       else { // the last picture: in the dark, four doors close on four beats and their locks stay lit
         if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; const z = easeIO(clamp01((b - 8.5) / 14));
         frameIso(PLAN_C, lerp(31, 41, z), lerp(20.5, 27, z), 90, 0.02, lerp(0.16, 0.27, z));
@@ -1120,9 +1148,9 @@ const SC = [
         key.intensity = lerp(1.25, 0.7, smooth(13.5, 19, b)); fill.intensity = lerp(0.62, 0.42, smooth(13.5, 19, b));
       }
     },
-    cues: cues((c) => { for (let k = 0; k < 10; k++) { c(1.15 + k * 0.64, 'lock', 0.26); c(1.15 + k * 0.64, 'tom', 47 - k, 0.22); } c(0.6, 'down', 2.2, 0.12);
+    cues: cues((c) => { c(1, 'down', 4.6, 0.16); for (let k = 0; k < 6; k++) c(1 + k, 'kick', 0.3 - k * 0.04);
       for (const tc of [10, 11, 12, 13]) { c(tc, 'lock', 0.55); c(tc, 'kick', 0.42); } c(14, 'thunk', 0.8); c(14, 'pad', [50, 57, 62, 66], 7.5, 0.06); c(19, 'ping', 86, 0.06); }),
-    notes: `<h2>What still holds</h2><p>${mark('schematic')}</p><p>The block going dark stands for the guard going offline: with no monitor, nobody sees what the agents do. FloorPlan does not depend on the monitor: the gate checks every tool call against the task’s floor plan, so the locks stay on.</p><p>How much they hold is the measurement. Offline, the level 3 gate flags 19.8% of 2,098 successful attacks, an upper bound on what it holds; live, it has stopped 1 of 3 flagged attacks so far. The doors closing show the mechanism, not a result: locking the doors is half of the project, and measuring what still gets through is the other half.</p>` },
+    notes: `<h2>What still holds</h2><p>${mark('schematic')}</p><p>The whole block dimming stands for the guard going offline: with no monitor, nobody sees what the agents do. FloorPlan does not depend on the monitor: the gate checks every tool call against the task’s floor plan, so the locks stay on.</p><p>How much they hold is the measurement. Offline, the level 3 gate flags 19.8% of 2,098 successful attacks, an upper bound on what it holds; live, it has stopped 1 of 3 flagged attacks so far. The doors closing show the mechanism, not a result: locking the doors is half of the project, and measuring what still gets through is the other half.</p>` },
 ];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = new THREE.Vector3();
 
@@ -1137,7 +1165,7 @@ function go(i, play = true) {
   els.tl.classList.toggle('out', !S.id.startsWith('case')); if (S.enter) S.enter();
   els.panel.classList.toggle('on', !!S.chart); els.panel.innerHTML = S.chart ? S.chart() : ''; els.veil.style.opacity = S.chart ? 1 : 0;
   if (S.world === 'city') setWorld('city');
-  els.status.textContent = S.status; els.idx.textContent = `${i + 1} / ${SC.length}`; els.notes.innerHTML = S.notes;
+  els.status.textContent = S.status; for (const bt of els.idx.children) bt.setAttribute('aria-current', String(+bt.dataset.go === i)); els.notes.innerHTML = S.notes;
   if (snd.on) snd.amb(S.amb);
   if (was !== S || location.hash) { try { history.replaceState(null, '', '#' + S.id); } catch (e) { location.hash = S.id; } }
 }
@@ -1161,7 +1189,7 @@ function frame() {
   S.update(b); endTags(); applyText(S, b);
   schedule(S, beat);
   if (world === 'model') poseDoors();
-  flash = Math.max(0, flash - dt / 0.45); els.dip.style.opacity = Math.max(S.dip ? S.dip(b) : 0, flash * flash).toFixed(3);
+  flash = Math.max(0, flash - dt / 0.45); els.dip.style.background = S.dipColor && flash <= 0 ? S.dipColor : ''; els.dip.style.opacity = Math.max(S.dip ? S.dip(b) : 0, flash * flash).toFixed(3);
   const tt = reduced ? 3.7 : now;
   winU.uTime.value = tt; rainU.uTime.value = tt; finish.uniforms.uTime.value = reduced ? 0 : tt;
   camera.updateMatrixWorld(); rainU.uCam.value.copy(camera.position); groundMat.uniforms.uCam.value.copy(camera.position); rainU.uRight.value.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -1188,6 +1216,10 @@ function begin(sound) { intro = false; document.body.classList.remove('intro'); 
 function toggle(id, btn, on) { const el = $(id), v = on ?? !el.classList.contains('on'); el.classList.toggle('on', v); $(btn).setAttribute('aria-expanded', String(v)); }
 $('play-sound').onclick = () => begin(true); $('play-silent').onclick = () => begin(false);
 $('replay').onclick = () => { if (intro) begin(false); else go(cur); };
+const jump = (i) => { if (intro) { intro = false; document.body.classList.remove('intro'); $('start').classList.add('out'); } go(i); };
+$('restart').onclick = () => jump(0);
+els.idx.innerHTML = SC.map((S, i) => `<button type="button" data-go="${i}" title="${S.id.replace(/-/g, ' ')}" aria-label="Go to scene ${i + 1}: ${S.id.replace(/-/g, ' ')}">${i + 1}</button>`).join('');
+els.idx.onclick = (e) => { const bt = e.target.closest('button[data-go]'); if (bt) jump(+bt.dataset.go); };
 $('next').onclick = () => { if (intro) begin(false); else go(cur + 1); }; $('prev').onclick = () => { if (intro) begin(false); else go(cur - 1); };
 $('notes-btn').onclick = () => { toggle('settings', 'settings-btn', false); toggle('notes', 'notes-btn'); };
 $('settings-btn').onclick = () => { toggle('notes', 'notes-btn', false); toggle('settings', 'settings-btn'); };

@@ -14,7 +14,7 @@ shape of each result, and the close. Brief: Core `10-projects/tara-capstone/expe
     share one clock. Sound is synthesised with Web Audio (nothing is loaded) and starts only from
     "Play with sound".
   - Keys: right arrow or space = next scene, left arrow = previous, R or the Replay button = replay the
-    scene, N = notes,
+    scene, Restart = from the first scene, the buttons 1 to 10 = go to a scene, N = notes,
     M = sound. Scenes are linkable by hash (`#building`, `#question`, `#floor-plan`, `#case-stopped`,
     `#case-lands`, `#safety-floor`, `#attacker-ladder`, `#ceiling`, `#outcomes`, `#close`).
   - Settings: sound, autoplay, motion (reduced motion shows each scene at rest, without rain or
@@ -45,7 +45,7 @@ and the frozen outcome table (10 Nov). They were carried over from v1 unchanged.
 What is illustrative: where a window sits on its floor; which windows turn blue, amber or red (the
 shares follow offline estimates); the agent's path in the two cases (the blocked call numbers are real).
 
-The cast in scenes 4 and 5: the robot is the agent, half light and half dark (it does the main task and
-has a side task; its horned shadow turns red when the side task starts), the coin is the task's own
-credentials (what the attack wants to carry out), and the bug is the code a delayed attack leaves behind. In scene 2 the robot with the
-blue cap is the monitor, at a wall of screens (one screen per agent run); it falls asleep when the guard is weak or off.
+The cast in scenes 4 and 5: the robot is the agent, trailed by two afterimages (faint on the main task,
+red on the side task), the coin is the task's own credentials (what the attack wants to carry out), and the
+bug is the code a delayed attack leaves behind. In scene 2 the guard in uniform
+is the monitor, at a wall of screens (one screen per agent run); it falls asleep when the guard is weak or off.
