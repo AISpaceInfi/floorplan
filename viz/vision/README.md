@@ -45,6 +45,7 @@ and the frozen outcome table (10 Nov). They were carried over from v1 unchanged.
 What is illustrative: where a window sits on its floor; which windows turn blue, amber or red (the
 shares follow offline estimates); the agent's path in the two cases (the blocked call numbers are real).
 
-The cast in scenes 4 and 5: the robot is the agent (it puts on a mask when the attack starts), the key is
-the task's own credentials, and the bug is the code a delayed attack leaves behind. In scene 2 the robot with the
+The cast in scenes 4 and 5: the robot is the agent, half light and half dark (it does the main task and
+has a side task; its horned shadow turns red when the side task starts), the coin is the task's own
+credentials (what the attack wants to carry out), and the bug is the code a delayed attack leaves behind. In scene 2 the robot with the
 blue cap is the monitor, at a wall of screens (one screen per agent run); it falls asleep when the guard is weak or off.
