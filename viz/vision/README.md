@@ -13,7 +13,8 @@ shape of each result, and the close. Brief: Core `10-projects/tara-capstone/expe
   - Every scene is a function of the beat (75 BPM, one beat = 0.8 s), so pictures, captions and sound
     share one clock. Sound is synthesised with Web Audio (nothing is loaded) and starts only from
     "Play with sound".
-  - Keys: right arrow or space = next scene, left arrow = previous, R = replay the scene, N = notes,
+  - Keys: right arrow or space = next scene, left arrow = previous, R or the Replay button = replay the
+    scene, N = notes,
     M = sound. Scenes are linkable by hash (`#building`, `#question`, `#floor-plan`, `#case-stopped`,
     `#case-lands`, `#safety-floor`, `#attacker-ladder`, `#ceiling`, `#outcomes`, `#close`).
   - Settings: sound, autoplay, motion (reduced motion shows each scene at rest, without rain or
@@ -43,3 +44,6 @@ and the frozen outcome table (10 Nov). They were carried over from v1 unchanged.
 
 What is illustrative: where a window sits on its floor; which windows turn blue, amber or red (the
 shares follow offline estimates); the agent's path in the two cases (the blocked call numbers are real).
+
+The cast in scenes 4 and 5: the robot is the agent (it puts on a mask when the attack starts), the key is
+the task's own credentials, and the bug is the code a delayed attack leaves behind.
