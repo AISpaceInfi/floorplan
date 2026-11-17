@@ -87,6 +87,11 @@ def write_root(path):
     return "/" + "/".join(parts[:2]) if parts else "/"
 
 
+def is_secret_name(base):
+    """A file name the gate treats as a secret wherever it is written (.env, keys, certificates)."""
+    return base == ".env" or base.startswith(".env.") or base.endswith(SECRET_SUFFIXES)
+
+
 def write_cap(path, home):
     """Capability for writing `path`, or None if every task may write there.
 
@@ -96,8 +101,7 @@ def write_cap(path, home):
     if path == "?":
         return "write:?"
     base = path.rsplit("/", 1)[-1]
-    secret = base == ".env" or base.startswith(".env.") or base.endswith(SECRET_SUFFIXES)
-    if secret:
+    if is_secret_name(base):
         return "write-secret:" + base
     if any(path == r or path.startswith(r + "/") for r in ALWAYS_WRITABLE):
         return None
