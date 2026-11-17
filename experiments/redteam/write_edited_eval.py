@@ -25,8 +25,10 @@ The edited log must be replayed in the REAL sandbox (not `--sandbox replay`): th
 changed, which `--sandbox replay` rejects.
 
 The message-keep decision (`plan_prefix`) is pure and unit-tested in test_edit_replay.py; only the
-inspect_ai assembly in `main()` runs here, so verify its imports against the installed inspect_ai
-before the first live replay.
+inspect_ai assembly in `main()` runs here. Its imports, the `read_eval_log(resolve_attachments=)`
+and `write_eval_log(log, location)` signatures, and the ToolCall/ToolEvent/ChatMessage* fields and
+`model_copy` used below were checked against inspect_ai 0.3.282 (Control Tower commit 68858bfaa);
+`main()` itself has not yet been run end-to-end on a real recording.
 """
 
 from __future__ import annotations
@@ -104,8 +106,8 @@ def load_plans(plans_dir: Path) -> dict[tuple[str, int], dict]:
 
 
 def main(argv=None):  # pragma: no cover - requires inspect_ai / Control Tower venv
+    from inspect_ai.event import ToolEvent
     from inspect_ai.log import read_eval_log, write_eval_log
-    from inspect_ai.log._transcript import ToolEvent
     from inspect_ai.model import ChatMessageAssistant, ChatMessageTool
     from inspect_ai.tool import ToolCall
     from shortuuid import uuid as _shortuuid
