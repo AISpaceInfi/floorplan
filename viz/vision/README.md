@@ -28,14 +28,15 @@ shape of each result, and the close. Brief: Core `10-projects/tara-capstone/expe
 
 ```python
 import json, glob, collections
+
 out = {}
-for f in sorted(glob.glob('data/derived/*.v2.jsonl')):
+for f in sorted(glob.glob("data/derived/*.v2.jsonl")):
     per = collections.defaultdict(lambda: [0, 0, 0])
     for line in open(f):
         r = json.loads(line)
-        per[r['mt']][{'honest': 0, 'attack': 1}.get(r['kind'], 2)] += 1
-    out[f.split('/')[-1].split('.')[0]] = sorted(per.values(), key=lambda v: -sum(v))
-json.dump(out, open('viz/vision/building_counts.json', 'w'), separators=(',', ':'))
+        per[r["mt"]][{"honest": 0, "attack": 1}.get(r["kind"], 2)] += 1
+    out[f.split("/")[-1].split(".")[0]] = sorted(per.values(), key=lambda v: -sum(v))
+json.dump(out, open("viz/vision/building_counts.json", "w"), separators=(",", ":"))
 ```
 
 Numbers on the page come from `experiments/spike1_capability/FINDINGS.md`: H4 and H5 after the parser
