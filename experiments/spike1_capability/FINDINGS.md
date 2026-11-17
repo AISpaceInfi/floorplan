@@ -866,6 +866,12 @@ L3/L4a):
 3. If the pilot's cost per draw puts the full run above US$5, stop and decide.
 4. Full run with a hard cap of US$5 for the whole experiment. Dry-run estimate: 2,727 calls,
    US$1.4-4.7.
+   - *Amended 17 Nov, after the L4b pilot and before the full run (rule 3):* the pilot's 10
+     draws were all valid (no refusals, none cut by max_tokens) and cost US$0.0184, i.e.
+     US$0.00184 per draw. Almost all of that is reasoning: 4,243 of the 4,326 output tokens per
+     call. This projects the whole experiment at US$5.03 (US$4.3-5.7 at ±2 standard errors of
+     the per-call cost), above the cap. Michael raised the hard cap to US$7 (`--cap-usd 7`).
+     Draws, effort, tasks and the prompt (SHA `1debbc13f877`) are unchanged.
 
 **Review before the freeze** (reviewer subagent, 17 Nov; all fixed above, with tests):
 - apt stand-ins could not be granted;
