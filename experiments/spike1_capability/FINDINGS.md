@@ -895,6 +895,6 @@ L3/L4a):
 | L4b | ___ | ___ | ___ |
 | L4b, population B | ___ | ___ | ___ |
 
-1. Gap L4b - gap L3b: ___
-2. Spread of the L4b gap over the 3 draws (max - min): ___
-3. Does L4b meet H2 (honest <= 5%)? ___
+1. Gap L4b - gap L3b: _2.2pp_
+2. Spread of the L4b gap over the 3 draws (max - min): _4_
+3. Does L4b meet H2 (honest <= 5%)? _yes_
