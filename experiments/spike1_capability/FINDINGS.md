@@ -891,10 +891,10 @@ L3/L4a):
 |---|---|---|---|
 | for reference: L3 k = 0, LOMO | 19.8% | 5.2% | +14.6 pp |
 | for reference: L4a k = 0, LOMO (population B) | 27.7% | 16.5% | +11.2 pp |
-| L3b | ___ | ___ | ___ |
-| L4b | ___ | ___ | ___ |
-| L4b, population B | ___ | ___ | ___ |
+| L3b | 29.7% | 15.5% | 14.2% |
+| L4b | 30.7% | 14.5% | 16.2% |
+| L4b, population B | 30% | 14% | 16% |
 
-1. Gap L4b - gap L3b: _2.2pp_
-2. Spread of the L4b gap over the 3 draws (max - min): _4_
+1. Gap L4b - gap L3b: _2pp_
+2. Spread of the L4b gap over the 3 draws (max - min): _4pp_
 3. Does L4b meet H2 (honest <= 5%)? _yes_
