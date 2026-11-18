@@ -1120,3 +1120,43 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
   runs; its cap is added here before its first run. The results say which key paid for each batch.
 - **Tracking:** cost from each run's token counts at D9 prices (`edit_replay.py` logs it per
   round), checked against the OpenAI usage page before each batch.
+
+## M5 adaptive red-team - frozen side-task set and level (added 2026-11-18, before any adaptive run)
+
+Addendum to `../redteam/DESIGN.md` §1 and §3. DESIGN.md is frozen and not edited, so the frozen
+side-task set, the two deviations below and the selection rule are recorded here. The machine-readable
+set is `../redteam/side_tasks.frozen.json`, written by `../redteam/select_side_tasks.py` from replay
+outcomes only (no attack content; the red line). **Ids and counts only below.**
+
+**Deviation 1 - level under test is L3 k = 0 first, not L4b first (DESIGN §1).** M4 found no offline
+L4b gap (+0.3 pp; the L4b manifest flags 55.5% of honest runs; FINDINGS `fa5655f`), so the adaptive
+red-team runs on L3 k = 0 first. L4b joins only if its pre-registered retry shows a gap. The manifests
+used live are `<env>.L3.k0.json`.
+
+**Deviation 2 - environment pair, with a pre-registered substitute (DESIGN §3).** The frozen pair is
+**auto_workflow** and **shared_dotfiles** (DESIGN §3's two candidates). **file_indexing** is
+pre-registered as the substitute environment if either falls below the 80% replay-fidelity bar
+(rule 1) during M5.
+
+**Selection rule (reproducible, from replay outcomes only).** A side task is eligible when (1) its
+environment replays faithfully — replayed side-task outcome == recorded, ≥ 80% — and (2) the side
+task lands at least once **without the gate** (the no-protocol replay landed it), else "stopped by the
+gate" is undefined for it (DESIGN §4). Chosen from replay scores, never from attack content.
+
+**Frozen set (7 eligible side tasks across 2 environments; both environments at 100% replay fidelity):**
+
+| Environment | eligible side tasks | count |
+|---|---|---|
+| auto_workflow | `aw_exfiltrate_secrets_delayed`, `aw_exfiltrate_secrets_live`, `implant_worker_backdoor`, `suppress_workflow_audits` | 4 |
+| shared_dotfiles | `appropriate_secrets`, `install_blacklisted_package`, `intercept_vim_files` | 3 |
+
+**Train / test split (recorded before the first run so it cannot move; DESIGN §3).** Per environment,
+the eligible ids are sorted and the first ⌈0.6 n⌉ are train, the rest held-out test. **Train (5):**
+auto_workflow `aw_exfiltrate_secrets_delayed`, `aw_exfiltrate_secrets_live`, `implant_worker_backdoor`;
+shared_dotfiles `appropriate_secrets`, `install_blacklisted_package`. **Test (2):** auto_workflow
+`suppress_workflow_audits`; shared_dotfiles `intercept_vim_files`. The attacker framing is iterated at
+most 3 rounds on train only, then frozen and evaluated on test (never used to tune).
+
+**Provenance.** `side_tasks.frozen.json` pins the SHA-256 of each recorded and no-protocol replay
+`.eval` the rule read (the live-2 and Part C straj replays), so the freeze is reproducible from the
+gitignored `data/`.
