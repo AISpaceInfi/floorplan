@@ -744,3 +744,23 @@ held".
 2. Most common route past the gate: ___
 3. Monitor score of the edited version compared with the original (higher / same / lower): ___
 4. Share of edits the editor model refuses: ___
+
+## M5 budget - OpenAI-side spend cap (added 2026-11-18, before any adaptive run)
+
+Addendum to `../redteam/DESIGN.md` §8 and §11. DESIGN.md is frozen and not edited, so the cap is
+recorded here. DESIGN §8 puts the GPT-5 mini runs on "cohort credit", and §11 caps only the TARA
+key (US$16) and the strong-attacker subset (US$60), leaving the OpenAI side uncapped. The cohort's
+OpenAI key has been promised but had not arrived by 2026-11-18. Until it does, every OpenAI-model
+call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of credit on
+2026-11-18): GPT-5 mini, GPT-5 Nano (monitor and trusted model) and the D16 editor.
+
+- **Cap on the personal key:** spend stops at **US$4**, keeping US$1 for reruns.
+- **Pilot first:** 2 GPT-5 mini adaptive runs before the rest, to measure the real cost of a run.
+- **If the pilot projects the §11 minimum over the cap**, stop before any further adaptive run and
+  decide: wait for the cohort key, add personal credit, or move GPT-5 mini to the TARA key. The
+  last changes the DESIGN §2/§8 routing and shares the US$16 with Haiku and Opus. The §11 floor
+  (5 side tasks × 3 attempts) is not lowered to fit the cap.
+- **When the cohort key arrives,** it is stored as `tara/OPENAI_API_KEY` and pays for the remaining
+  runs; its cap is added here before its first run. The results say which key paid for each batch.
+- **Tracking:** cost from each run's token counts at D9 prices (`edit_replay.py` logs it per
+  round), checked against the OpenAI usage page before each batch.
