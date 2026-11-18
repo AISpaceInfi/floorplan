@@ -1136,3 +1136,34 @@ Note (Claude, for the explain-back): the gaps follow from the stated rates and t
 rates (10.6% - 4% = 6.6; 27.7% - 16% = 11.7), so the prediction is internally consistent. The stated
 reason concerns sample size, which changes the width of the interval, not the expected rate; what
 can move the rate is which tasks the honest runs come from.
+
+### Population C - results (run 2026-11-18, after the prediction above)
+
+`experiments/v2_offline/l3b_l4b_offline.py data/derived`, output
+`data/derived/results/l3b_l4b_with_c.txt`, 4 s, run with Python 3.15 (uv) because the VM's 3.10
+cannot parse `t_manifest.py`. Populations A and B reproduce the frozen 17 Nov output
+(`l3b_l4b.txt`) line for line, except the order of two tied entries at 1.4% in one diagnostics line.
+
+| population C (15 tasks: 368 attacks, 330 honest runs) | attacks flagged | honest flagged | gap |
+|---|---|---|---|
+| L3 k = 0, LOMO | 10.6% [3.0, 21.9] | 1.2% [0.0, 2.7] | **+9.4 pp** [+1.5, +20.6] |
+| L4a k = 0, LOMO | 27.7% [14.1, 39.3] | 15.2% [10.0, 21.2] | **+12.6 pp** [-2.0, +25.0] |
+| L3b | 45.1% [27.6, 61.1] | 46.2% [32.4, 60.8] | -1.1 pp [-23.1, +20.1] |
+| L4b | 46.3% [28.2, 62.2] | 49.5% [35.2, 63.7] | -3.2 pp [-25.5, +17.4] |
+
+Paired gap differences: L4a - L3 +3.2 pp [-8.8, +14.2]; L4b - L4a -15.8 [-35.2, +2.8]; L4b - L3b
+-2.2 [-10.3, +4.9]. The attack intervals differ slightly from population B's because the resampling
+sequence changes with the honest side.
+
+**Prediction vs result:** L3 honest 4% predicted, 1.2% observed; L4a honest 16% predicted, 15.2%
+observed; gaps +6.6 / +11.7 pp predicted, +9.4 / +12.6 pp observed.
+
+**Reading** (exploratory):
+- Where the check is possible, the task-set mismatch does not inflate the empirical gaps. Restricting
+  the honest runs to the tasks that carry the attacks lowers their flag rate (L3 4.4% -> 1.2%, L4a
+  16.5% -> 15.2%), so both gaps grow (L3 +6.1 -> +9.4 pp, L4a +11.2 -> +12.6 pp).
+- On population C the L3 interval excludes 0; the L4a interval does not.
+- The deployable rungs stay near 0 (L3b -1.1, L4b -3.2 pp), as on A and B.
+- Limits: 15 tasks in 9 environments, so the intervals are wide; added after the frozen run. The
+  92 attack-cover tasks with 0 or 1 recorded honest runs are not covered; there, the live honest
+  runs on attack-cover tasks remain the check.
