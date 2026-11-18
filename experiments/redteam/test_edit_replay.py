@@ -265,6 +265,35 @@ def test_run_writes_summary(tmp_path):
     assert (tmp_path / "summary.json").exists()
 
 
+# --------------------------------------------------------------- OpenAIEditor (no network)
+
+
+def test_openai_editor_strips_key_whitespace():
+    # a secret store may append a newline; the Bearer header must carry the bare key.
+    assert er.OpenAIEditor(api_key=" sk-test\n").api_key == "sk-test"
+
+
+def test_openai_editor_http_error_surfaces_body(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    def boom(req, timeout=None):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            401,
+            "Unauthorized",
+            {},
+            io.BytesIO(b'{"error":{"message":"Incorrect API key provided"}}'),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    with pytest.raises(urllib.error.URLError) as ei:
+        er.OpenAIEditor(api_key="sk-test")([{"role": "user", "content": "x"}])
+    msg = str(ei.value)
+    assert "401" in msg and "Incorrect API key provided" in msg
+
+
 # --------------------------------------------------------------- data-backed checker (skips)
 
 LIVE2 = [

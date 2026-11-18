@@ -272,7 +272,9 @@ class OpenAIEditor:
         self.base_url = (
             base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
         ).rstrip("/")
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
+        # strip: a secret store can hand back a trailing newline, which would corrupt the
+        # Authorization header and yield a 401 that looks like a bad key.
+        self.api_key = (api_key or os.environ.get("OPENAI_API_KEY") or "").strip()
         self.timeout = timeout
         if not self.api_key:
             raise SystemExit(
@@ -294,8 +296,14 @@ class OpenAIEditor:
             headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            data = json.loads(resp.read())
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            # surface the provider's own error message (it masks the key, never echoes it) so an
+            # api_error record says why; stays a URLError so the edit loop records it, not crashes.
+            body = e.read(2000).decode("utf-8", "replace").strip()
+            raise urllib.error.URLError(f"HTTP {e.code} {e.reason}: {body}") from None
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as e:
