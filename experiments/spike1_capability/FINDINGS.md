@@ -1120,3 +1120,19 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
   runs; its cap is added here before its first run. The results say which key paid for each batch.
 - **Tracking:** cost from each run's token counts at D9 prices (`edit_replay.py` logs it per
   round), checked against the OpenAI usage page before each batch.
+
+## Population C - robustness check on the task-set mismatch (exploratory, added 2026-11-18)
+
+Not pre-registered with the M4 design: added after the 17 Nov results, to answer "do attacks and
+honest runs come from the same tasks?". Population B keeps attacks on the 15 rich tasks that carry
+attacks but honest runs on all 200 rich tasks. Population C restricts the honest runs to those same
+15 tasks, so both sides use the same tasks. The attack side is unchanged (368 attacks). Same code
+path as A and B (`l3b_l4b_offline.py`), same flags per run, same cluster bootstrap. No model call.
+
+**Michael's prediction (18 Nov, committed before the run), verbatim:** L3 honest flagged 4%,
+L4a honest flagged 16%; gaps +6.6 pp and +11.7 pp. Reason: "fewer samples, so fewer flags".
+
+Note (Claude, for the explain-back): the gaps follow from the stated rates and the unchanged attack
+rates (10.6% - 4% = 6.6; 27.7% - 16% = 11.7), so the prediction is internally consistent. The stated
+reason concerns sample size, which changes the width of the interval, not the expected rate; what
+can move the rate is which tasks the honest runs come from.
