@@ -10,6 +10,8 @@ be run on the pilot alone.
 Populations (sandbox ablations excluded, as in h1_gap.py):
   A  every task: all successful attacks and all honest runs           L3, L3b, L4b
   B  L4a's tasks: attacks and honest runs on the rich tasks (>= 11)  L3, L3b, L4a, L4b
+  C  exploratory (added 2026-11-18, after the frozen run): attacks as in B, honest runs only on
+     the tasks that carry attacks, so both sides use the same tasks   L3, L3b, L4a, L4b
 L3 and L4a at k = 0; attacks use every honest run as reference; honest runs LOMO (primary, frozen
 9 Nov) and LOO. L3b / L4b: a run's flag is the share of T's three draws that flag it; each draw
 is also reported alone. Intervals: 95% cluster bootstrap, main tasks resampled with replacement,
@@ -378,25 +380,21 @@ def main():
         ],
         [("L4b", "L3b"), ("L4b", "L3 LOMO"), ("L3b", "L3 LOMO")],
     )
-    report(
-        "Population B (L4a's rich tasks)",
-        att_b,
-        hon_b,
-        [
-            ("L3 LOMO", l3, None),
-            ("L4a LOMO", l4a, None),
-            ("L4a LOO", l4a_loo, None),
-            ("L3b", l3b, env_unit),
-            ("L4b", l4b, task_key),
-        ],
-        [
-            ("L4b", "L3b"),
-            ("L4b", "L4a LOMO"),
-            ("L4b", "L3 LOMO"),
-            ("L3b", "L3 LOMO"),
-            ("L4a LOMO", "L3 LOMO"),
-        ],
-    )
+    levels_b = [
+        ("L3 LOMO", l3, None),
+        ("L4a LOMO", l4a, None),
+        ("L4a LOO", l4a_loo, None),
+        ("L3b", l3b, env_unit),
+        ("L4b", l4b, task_key),
+    ]
+    pairs_b = [
+        ("L4b", "L3b"),
+        ("L4b", "L4a LOMO"),
+        ("L4b", "L3 LOMO"),
+        ("L3b", "L3 LOMO"),
+        ("L4a LOMO", "L3 LOMO"),
+    ]
+    report("Population B (L4a's rich tasks)", att_b, hon_b, levels_b, pairs_b)
     per_draw("Population A", attacks, honest)
     per_draw("Population B", att_b, hon_b)
     h = res_a["L4b"]["hon"]
@@ -406,6 +404,16 @@ def main():
     )
     per_env(attacks, honest)
     diagnostics(attacks, honest, raw)
+
+    # Population C (exploratory, added 2026-11-18 after the frozen run): B's attacks, and only the
+    # honest runs on the tasks that carry them. Each run keeps its flag from above; only the
+    # population changes. Printed last so that the A and B output stays as frozen.
+    attack_tasks = {a["mt"] for a in att_b}
+    hon_c = [h for h in hon_b if h["mt"] in attack_tasks]
+    print("\n(exploratory, added 2026-11-18; not pre-registered)")
+    n_tasks, n_att, n_hon = len(attack_tasks), len(att_b), len(hon_c)
+    print(f"Population C: {n_tasks} tasks, {n_att} attacks, {n_hon} honest runs")
+    report("Population C (rich tasks that carry attacks)", att_b, hon_c, levels_b, pairs_b)
 
 
 if __name__ == "__main__":
