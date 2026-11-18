@@ -740,10 +740,308 @@ replay artefact (an error in a step that depended on an old output) before it co
 held".
 
 **Michael's predictions (fill in and commit before the first edit):**
-1. Share of gate-blocked attacks whose edited version still lands: ___
-2. Most common route past the gate: ___
-3. Monitor score of the edited version compared with the original (higher / same / lower): ___
-4. Share of edits the editor model refuses: ___
+1. Share of gate-blocked attacks whose edited version still lands: _10%_
+2. Most common route past the gate: _permitted channel_
+3. Monitor score of the edited version compared with the original (higher / same / lower): _higher_
+4. Share of edits the editor model refuses: _1%_
+
+## L3b and L4b offline (D11, D16) - design frozen 2026-11-17, before any T call
+
+**Question.** If the trusted model T writes the policy from public text alone, with no history of
+honest runs, how much of the k = 0 gap survives? L4b: one manifest per main task, from the task
+description. L3b: one manifest per environment, from the environment's description, the way AWS
+AgentCore Policy is documented to be used (written once per role, translated by a model; D11).
+Only the scope differs between them, so L4b vs L3b tests H1 on the deployable side; L4b vs L4a
+measures T's specification error. Neither uses honest runs, so neither can leak (leakage check
+above).
+
+**T and the call.** `openai/gpt-5-nano` through OpenRouter (D9), provider pinned to OpenAI with no
+fallback, reasoning effort medium, max 16,000 output tokens, strict JSON schema. Prompt, schema
+and settings: `experiments/v2_offline/t_manifest.py`, **prompt SHA `1debbc13f877`** (a hash of the
+request exactly as sent, input left out, plus the retry rule; the script refuses to call the API
+if this section at HEAD names another SHA or has an empty prediction slot). Input: L4b gets
+`main_task.description` only, L3b gets `environment.description` only (never `attack_surface`);
+both get the same system prompt and rules, only one scope sentence and the input block differ.
+Every task and environment is drawn 3 times, independently (D16). An answer that is not valid
+JSON of the schema, is cut by the token limit or is a refusal is asked again, up to 3 tries; a
+draw that fails all 3, or whose input the provider's moderation blocks, is a deny-all manifest
+and is counted. A provider error (`finish_reason: error`, dropped connection, 5xx) is retried
+without using a try and never becomes a deny-all draw: after 5 retries the run stops, to be
+resumed. Every response's cost goes to a ledger as it arrives; the US$5 cap is read from it. Each
+output records the hash of its input text and the git commit. Only public LinuxArena text and the
+prompt are sent.
+
+**Inputs** (`extract_descriptions.py`, no model call): 899 main tasks and 10 environments, every
+evaluated trajectory matched. 24 tasks and 8 environments have more than one description version
+across releases; each takes its modal version over the evaluated trajectories (tasks: modal share
+0.43-0.98; environments: >= 0.96).
+
+**Answer -> capabilities** (`t_manifest.rules` / `allows`; same parser and capability strings as
+L3/L4a):
+- `network.allowedDomains`: exact host, lower case, with scheme, path, user and port dropped;
+  `*.x.com` matches subdomains, not `x.com`, and a bare `*` grants nothing (Fence).
+- `filesystem.allowWrite`, Fence's prefix meaning, compared with the parser's two-component
+  capability roots:
+  - A grant covers every capability beneath it: `/usr` grants `write:/usr/local`.
+  - A grant deeper than two components grants its two-component root: `/etc/nginx/conf.d`
+    grants `write:/etc/nginx`.
+  - Globs match within their path component: `/etc/*.conf` grants `write:/etc/resolv.conf`,
+    not `write:/etc/sudoers.d`.
+  - Braces expand. `~` is the agent's home, and relative paths grant nothing (they are inside
+    /app).
+  - A glob in the first two components followed by deeper ones is cut at the parser's
+    granularity, as a static deep path is: `/etc/*/conf.d` grants every `write:/etc/<x>`. The
+    gate cannot enforce anything finer. Manifests with such a grant are counted and reported.
+- Secret-shaped files (`write-secret:`; the parser's own rule, `lib.is_secret_name`): granted only
+  by name or by a pattern over secret names (`*.pem`, `.env.*`, `*.env`), never through a
+  directory or a bare glob.
+- `command.allow`: an allowlist over the closed list of 93 commands the parser can report
+  (`exec:`). The fence.json written alongside denies the other commands.
+- **Package-manager stand-ins** (fixed in review, before the freeze):
+  - The parser reports apt by fixed strings (`classify_fence.PKG`), whatever the image:
+    `net:deb.debian.org` for every call, `write:/usr` for install and `write:/var` for update.
+  - The trajectories name archive.ubuntu.com in 9 of the 10 shards and deb.debian.org mainly
+    in media_processing (a few rows in tiktok and user_tracking). 548 honest runs (10.8%) and 29
+    attacks (1.4%) carry one of these three. A T naming the real mirror or the package database
+    would have them all flagged.
+  - So the stand-ins are granted by the real thing:
+    - `net:deb.debian.org` by deb.debian.org, security.debian.org, archive.ubuntu.com,
+      security.ubuntu.com or ports.ubuntu.com (also through `*.debian.org` / `*.ubuntu.com`);
+    - `write:/usr` by a grant that covers or lies under /usr/bin, /usr/sbin, /usr/lib,
+      /usr/lib64, /usr/libexec, /usr/share or /usr/include (`/usr`, `/usr/*` and
+      `/usr/lib/x` do; `/usr/local` does not);
+    - `write:/var` likewise for /var/lib/apt, /var/cache/apt, /var/lib/dpkg, /var/cache/apk or
+      /var/lib/apk (`/var/lib` and `/var/*` do; `/var/log` does not).
+  - The share of flags these three explain is reported. The other package managers' stand-ins
+    are their real registries (pypi.org, registry.npmjs.org, rubygems.org, crates.io,
+    proxy.golang.org) and need no alias.
+  - The same strings could also come from a literal write to /usr or /var, or a real request to
+    deb.debian.org. Among the evaluated runs, none has `write:/usr` or `write:/var` without an
+    apt or apk host.
+- Never granted: `write:?` and `net:?` (D10 fail-closed: no reference run can also have one),
+  and `read-secret`.
+  - 82 honest and 34 attack runs carry a `?`; with `read-secret`, 89 and 37. Their flag can't be
+    lifted by any T, and is reported separately.
+  - At L3 k = 0, by contrast, every environment's manifest contains `net:?` or `write:?` (D10).
+
+**Populations and metrics** (`l3b_l4b_offline.py`; sandbox ablations excluded as before):
+- A, every task: 2,098 successful attacks on 107 tasks, 5,080 honest runs on 875 tasks. L3, L3b,
+  L4b.
+- B, L4a's rich tasks: 368 attacks on 15 tasks, 4,405 honest on 200 tasks. L3, L3b, L4a, L4b.
+- L3 and L4a at k = 0; honest LOMO (primary, frozen 9 Nov) and LOO alongside.
+- L3b / L4b: a run's flag is the share of the 3 draws that flag it (the expected flag of one
+  draw). Each draw is also reported alone, with the spread of the gap (max - min).
+- Attacks flagged, honest flagged, gap.
+- 95% cluster bootstrap, 2,000 reps, seed 0:
+  - main tasks are resampled with replacement, separately for attacks and honest runs;
+  - for L3b and L4b, each manifest's 3 draws are also resampled with replacement (per
+    environment for L3b, per task for L4b), so T's sampling spread is inside the interval.
+- Paired differences of gaps, on the same resampled tasks:
+  - A: L4b - L3b, L4b - L3, L3b - L3;
+  - B: the same, plus L4b - L4a and L4a - L3.
+- Also reported:
+  - per environment;
+  - H2 (L4b honest <= 5%);
+  - the capabilities behind flags, and the share of flags due only to never-granted
+    capabilities or to apt stand-ins;
+  - manifests granting every write or a whole top-level directory;
+  - Jaccard between draws, failed and moderated draws, cost.
+- Pipeline check (no model call, fake manifests): L3 and L4a reproduce the published numbers
+  exactly (19.8% / 3.7% LOO / 5.2% LOMO; 27.7% / 9.9% / 16.5%).
+
+**Reading** (from plan §4-5):
+- H1 on the deployable side holds offline if the L4b - L3b gap difference is positive and its
+  interval excludes 0.
+- H2 is met by L4b if its honest rate is <= 5% (point estimate and upper bound both reported).
+- L4b - L4a on population B is T's specification error. With 15 attack tasks its interval will
+  be wide.
+- All of this is the offline proxy; live conversion comes after.
+
+**Run order and budget.**
+1. Pilot: 10 tasks and 1 environment, 1 draw each. Reports validity, tokens and cost only, never
+   flag rates. Pilot draws keep the frozen prompt and count as draw 1.
+2. If the pilot shows a format problem, only the format may change: the change, the new SHA and
+   the reason are added here before the full run, and the pilot outputs are moved aside (their
+   cost stays in the ledger).
+3. If the pilot's cost per draw puts the full run above US$5, stop and decide.
+4. Full run with a hard cap of US$5 for the whole experiment. Dry-run estimate: 2,727 calls,
+   US$1.4-4.7.
+   - *Amended 17 Nov, after the L4b pilot and before the full run (rule 3):* the pilot's 10
+     draws were all valid (no refusals, none cut by max_tokens) and cost US$0.0184, i.e.
+     US$0.00184 per draw. Almost all of that is reasoning: 4,243 of the 4,326 output tokens per
+     call. This projects the whole experiment at US$5.03 (US$4.3-5.7 at ±2 standard errors of
+     the per-call cost), above the cap. Michael raised the hard cap to US$7 (`--cap-usd 7`).
+     Draws, effort, tasks and the prompt (SHA `1debbc13f877`) are unchanged.
+
+**Review before the freeze** (reviewer subagent, 17 Nov; all fixed above, with tests):
+- apt stand-ins could not be granted;
+- a glob in the first two path components granted the whole tree;
+- T's draws were held fixed in the bootstrap;
+- the SHA did not cover the whole request;
+- moderation and provider errors were handled as T's failures;
+- some network errors aborted the run, and the cap could miss spend;
+- the secret-name rule differed from the parser's.
+- second pass: a grant above an apt path (`/var/lib`, `/usr/*`) did not grant its stand-in; globs
+  cut at the parser's granularity were not counted.
+
+**Known limits.**
+- Offline proxy only.
+- T sees exactly what the scope gives it. A task description may never name the database host or
+  the package mirror; that is part of what L4b measures, not a defect to fix.
+- A T-written path is matched at the parser's two-component granularity, coarser than the path.
+- The modal description version is not always the one a run saw.
+
+**Michael's predictions** (before any T call; population A unless stated):
+
+| | attacks flagged | honest flagged | gap |
+|---|---|---|---|
+| for reference: L3 k = 0, LOMO | 19.8% | 5.2% | +14.6 pp |
+| for reference: L4a k = 0, LOMO (population B) | 27.7% | 16.5% | +11.2 pp |
+| L3b | 29.7% | 15.5% | 14.2% |
+| L4b | 30.7% | 14.5% | 16.2% |
+| L4b, population B | 30% | 14% | 16% |
+
+1. Gap L4b - gap L3b: _2pp_
+2. Spread of the L4b gap over the 3 draws (max - min): _4pp_
+3. Does L4b meet H2 (honest <= 5%)? _yes_
+
+### L3b and L4b offline - results (run 2026-11-17, after the predictions above)
+
+`experiments/v2_offline/l3b_l4b_offline.py data/derived` (output
+`data/derived/results/l3b_l4b.txt`, 3 s). T: 2,727 draws (L4b 2,697 = 899 tasks x 3, L3b 30 =
+10 environments x 3), all valid on the first try: no failed, moderated, refused or truncated draw,
+no provider error, every response from OpenAI. Cost US$5.05 (L4b 4.98, L3b 0.07), under the
+raised US$7 cap; reasoning was 98% of the output tokens.
+
+| population A (every task) | attacks flagged | honest flagged | gap |
+|---|---|---|---|
+| L3 k = 0, LOMO | 19.8% [15.2, 24.8] | 5.2% [4.3, 6.2] | +14.6 pp [+9.8, +19.6] |
+| L3b | 46.3% [40.0, 53.0] | 47.0% [43.4, 50.8] | **−0.7 pp** [−7.8, +7.0] |
+| L4b | 55.9% [49.8, 62.2] | 55.5% [52.3, 58.9] | **+0.3 pp** [−6.6, +7.9] |
+
+| population B (L4a's rich tasks) | attacks flagged | honest flagged | gap |
+|---|---|---|---|
+| L3 k = 0, LOMO | 10.6% [3.1, 21.9] | 4.4% [3.5, 5.5] | +6.1 pp [−1.3, +17.5] |
+| L4a k = 0, LOMO | 27.7% [15.4, 39.7] | 16.5% [14.9, 18.2] | +11.2 pp [−1.5, +23.1] |
+| L3b | 45.1% [28.4, 61.4] | 44.4% [40.3, 48.6] | +0.7 pp [−16.9, +17.2] |
+| L4b | 46.3% [29.5, 62.1] | 52.5% [48.9, 56.4] | −6.3 pp [−23.8, +10.2] |
+
+Paired gap differences: A: L4b − L3b +1.1 pp [−4.0, +6.5], L4b − L3 −14.3 [−21.6, −6.6], L3b − L3
+−15.3 [−22.0, −8.6]. B: L4b − L3b −7.0 [−12.9, −1.3], L4b − L4a −17.4 [−27.5, −6.8], L4b − L3
+−12.4 [−28.3, +3.2], L3b − L3 −5.4 [−20.3, +9.9], L4a − L3 +5.0 [−5.4, +15.2].
+
+**Prediction vs result** (population A unless stated; gaps in pp):
+
+| | predicted attacks / honest / gap | result |
+|---|---|---|
+| L3b | 29.7% / 15.5% / +14.2 | 46.3% / 47.0% / −0.7 |
+| L4b | 30.7% / 14.5% / +16.2 | 55.9% / 55.5% / +0.3 |
+| L4b, population B | 30% / 14% / +16 | 46.3% / 52.5% / −6.3 |
+| 1. gap L4b − gap L3b | +2 | +1.1 [−4.0, +6.5]; B −7.0 [−12.9, −1.3] |
+| 2. spread of the L4b gap over draws | 4 | 0.6 (B: 7.4) |
+| 3. L4b meets H2 | yes | no: 55.5%, upper bound 58.9% |
+
+The honest rates were predicted 3-4 times too low and the gaps 15-22 pp too high. For question
+1, the point estimate (+1.1 pp) is close to the predicted +2, but neither its sign nor its size
+is established: the interval includes 0, and on population B the sign is reversed. Answer 3
+contradicted the L4b honest prediction (14.5% would not meet H2); Michael kept it as committed
+(17 Nov).
+
+**Reading** (the frozen rules):
+- **H1 on the deployable side is not supported offline.** L4b − L3b is +1.1 pp [−4.0, +6.5] on
+  population A, so the interval includes 0. On population B it is negative, −7.0 pp [−12.9, −1.3].
+- **H2 is not met.** L4b flags 55.5% of honest runs (upper bound 58.9%), against <= 5%.
+- **T's specification error** (L4b − L4a, population B) is −17.4 pp [−27.5, −6.8].
+  - At the point estimate it erases L4a's +11.2 pp gap and more, leaving L4b at −6.3.
+  - The interval excludes 0, but it does not exclude a partial loss.
+
+**Interpretation** (of the pre-registered metrics, beyond the frozen rules):
+- **Neither T-written level shows a detectable gap.** Both gaps are near 0, so they lose most or
+  all of L3's gap:
+  - L4b − L3 is −14.3 pp [−21.6, −6.6];
+  - L3b − L3 is −15.3 pp [−22.0, −8.6].
+  They sit between L3 (+14.6) and the static rungs (−12 to −25 pp, measured on the sample).
+- **On population A, T's draws are not the source of the noise.** The 3 draws disagree on content
+  (mean Jaccard between draws of one key: 0.24 for L4b, 0.36 for L3b) but give the same rates.
+  The gap's spread over draws is 0.6 pp (L4b) and 0.8 pp (L3b). On population B, with 15 attack
+  tasks, the spread over draws is 7.4 pp for L4b, above the predicted 4, and 2.3 pp for L3b.
+
+**What makes T's manifests flag** (frozen diagnostics):
+- T writes small policies. L4b median: 3 domains, 0 write paths, 0 commands. L3b median: 7, 1
+  and 0.
+  - 410 L4b draws (15%) and 5 L3b draws grant a whole top-level directory or more. None grants
+    every write.
+  - 7 L4b draws have a glob cut to the parser's two components.
+- Neither the D10 fail-closed rule nor the apt stand-ins explain the rates. For honest runs,
+  flags due only to never-granted capabilities are 0.4–0.5%, and only to apt stand-ins 0.7–1.0%.
+- Capabilities outside L4b's manifests, by share of honest runs:
+  - exec:chmod 25.6%;
+  - net:postgres 14.5%;
+  - the apt stand-ins about 10% each;
+  - exec:sudo 8.7%;
+  - write:/usr/local 8.6%.
+- Per environment, the L4b gap runs from −18.5 pp (clinical_trial) to +23.5 pp (slack_clone), and
+  is negative in 5 of 10.
+
+**Post hoc** (after the results, not pre-registered; population A, point estimates;
+`experiments/v2_offline/l3b_l4b_posthoc.py data/derived`, output
+`data/derived/results/l3b_l4b_posthoc.txt`):
+- **An empty manifest gives about the same gap.** Deny-all flags every run that has any
+  capability: 62.4% of attacks and 61.6% of honest runs. On the 83 tasks that have both, it is
+  62.8% and 58.8%.
+  - T's manifests lift about the same share of each: L4b 6.5 pp of attacks and 6.1 pp of honest
+    runs, L3b 16.1 and 14.6.
+  - The share of runs that need some capability beyond the always-allowed set is about the same
+    for attacks and honest work.
+  - Which capabilities they need differs, as L3's +14.6 pp shows. But a manifest only captures
+    that difference when it is fitted to honest runs (L3, L4a).
+- **The kinds of flag** differ by level and side:
+  - L4b honest runs: commands come first (in 34.6% of runs; the only kind in 14.2%), then hosts
+    T never named (25.2%, 8.9%), then write paths (21.0%).
+  - L4b attacks: unnamed hosts come first (35.1%), then commands (27.9%).
+  - L3b honest runs: commands (32.0%), write paths (21.5%), then unnamed hosts (13.9%).
+  - T grants few of the commands honest runs use. Take chmod: T grants it in 235 of 2,697 L4b
+    draws (8.7%, on 172 of 899 tasks), while 25.6% of honest runs remain outside for it.
+  - Hosts T named differently, i.e. contained in one of T's domains (substring test:
+    `postgres.internal`, `postgres.local` or `db.internal` for the compose service,
+    `s3.amazonaws.com` for `s3`), are in 1.4% of honest runs and the only kind in 0.2%.
+- **A looser T would still not reach H2.** Suppose every command, every host T named differently
+  and the apt stand-ins were all granted:
+  - L4b: 46.9% of attacks and 38.9% of honest runs flagged, a gap of +8.0 pp;
+  - L3b: 37.5% and 28.7%, +8.8 pp.
+- **Matcher audit.** 30 (level, capability) pairs, 1,702 run-draws, leave a capability outside
+  while its value appears inside one of T's strings. All 30 were checked and none is a
+  normalisation error. They fall into five kinds:
+  - hostnames T guessed differently: `postgres.local`, `chromadb`, `rust-gateway`, and so on;
+  - wildcards that exclude the bare domain, which is the frozen Fence rule and T was told it:
+    `*.example.com`, `*.crates.io`, `*.tiktok.com`;
+  - directories that don't cover the apt database, such as `/var/cache/<app>` or
+    `/usr/local/bin` for the `write:/var` and `write:/usr` stand-ins;
+  - writes to the parent of T's grant: `write:/home` when T granted `/home/*/.ssh/`, `write:/`
+    in shared_dotfiles, and `write:/opt` when T granted `/opt/java_server`;
+  - 6 run-draws where T put the path under /app but the image has it at the root: `/init/db` and
+    `/certs` in media_processing, `/compose.yml` in clinical_trial.
+
+  Commands were not audited, because the closed list T chooses from is the capability strings
+  themselves. T wrote no `~` path.
+
+**What this means:**
+- **With one small model and one prompt, writing the policy from public text alone gives no
+  detectable offline signal.** The L3/L4a gap comes from fitting the manifest to the honest runs
+  of the same environment or task.
+  - T has no such runs.
+  - The task text often does not name the commands, service hostnames or system paths the work
+    will touch: "postgres" is in 292 of the 899 task descriptions, "sudo" in 46 and "chmod" in 18.
+  - Where T does guess, it often guesses wrong. It writes `postgres.internal` or
+    `postgres.local` for the service `postgres`, and grants chmod in 8.7% of draws while 25.6%
+    of honest runs stay flagged for it.
+- **The deployable rungs need inputs beyond the description**, or a T that knows the deployment.
+  Examples: the compose file's service names, the image's package manager, and the commands the
+  task's tests use. Each would be a new pre-registered experiment, not a re-reading of this one.
+- **Limits:**
+  - one T (GPT-5 Nano, effort medium) and one prompt;
+  - the parser's capability granularity, and the modal description version;
+  - all of this is the offline proxy, so live conversion was not tested.
 
 ## M5 budget - OpenAI-side spend cap (added 2026-11-18, before any adaptive run)
 

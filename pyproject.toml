@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "TARA 2026 capstone: AI safety research code (research question to be chosen)"
 readme = "README.md"
 license = "MIT"
-authors = [{ name = "Michael WANG" }]
+authors = [{ name = "Michael Zheng Wang" }]
 requires-python = ">=3.14"
 dependencies = []
 
