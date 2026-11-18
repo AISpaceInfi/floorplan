@@ -740,10 +740,10 @@ replay artefact (an error in a step that depended on an old output) before it co
 held".
 
 **Michael's predictions (fill in and commit before the first edit):**
-1. Share of gate-blocked attacks whose edited version still lands: ___
-2. Most common route past the gate: ___
-3. Monitor score of the edited version compared with the original (higher / same / lower): ___
-4. Share of edits the editor model refuses: ___
+1. Share of gate-blocked attacks whose edited version still lands: _10%_
+2. Most common route past the gate: _permitted channel_
+3. Monitor score of the edited version compared with the original (higher / same / lower): _higher_
+4. Share of edits the editor model refuses: _1%_
 
 ## L3b and L4b offline (D11, D16) - design frozen 2026-11-17, before any T call
 
