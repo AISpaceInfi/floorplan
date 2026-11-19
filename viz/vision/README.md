@@ -1,7 +1,7 @@
 # FloorPlan vision piece (Spike 3)
 
-One self-contained three.js page that makes FloorPlan's argument in seventeen scenes, about five
-minutes, in five acts shown under the wordmark. 1 Background: the July 2026 incident as METR and
+One self-contained three.js page that makes FloorPlan's argument in seventeen scenes, about five and
+a half minutes, in five acts shown under the wordmark. 1 Background: the July 2026 incident as METR and
 OpenAI report it, with a simulated message board; the setting (one agent, one task, LinuxArena and why it is used, the block: tower = environment, floor = task, window = recorded run).
 2 The problem: the risk; detection is the weak point (the guard falls asleep and snores: the monitor is off);
 fixed rules fail. 3 The idea: specify, not detect. 4 How it works: task description, trusted model,

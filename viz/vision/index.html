@@ -129,6 +129,8 @@ body.intro #board { visibility: hidden; }
   font: 400 var(--small)/1.2 var(--f-text); color: var(--paper); transition: opacity .4s ease; }
 .legend.out { opacity: 0; }
 .legend i { display: inline-block; width: 9px; height: 13px; margin-right: 9px; vertical-align: -2px; border-radius: 1px; }
+.legend i.ic { width: 11px; height: 11px; vertical-align: -1px; } .legend i.light { border-radius: 50%; background: #f4f6f8; box-shadow: 0 0 6px rgba(244, 246, 248, .7); } .legend i.light.red { background: var(--landed); box-shadow: 0 0 6px var(--landed); }
+.legend i.wall { width: 13px; height: 13px; vertical-align: -2px; border: 1.5px solid #c9cfd6; background: radial-gradient(circle, #f4f6f8 0 2px, transparent 2.6px); }
 .ctl { position: absolute; right: var(--edge); bottom: clamp(14px, 2.8vh, 32px); display: flex; align-items: center; gap: 14px;
   font: 400 var(--small)/1 var(--f-text); color: var(--quiet); font-variant-numeric: tabular-nums; }
 .ctl button { padding: 6px; margin: -6px; border-radius: 4px; }
@@ -243,7 +245,7 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack, body.i
   </nav>
   <div id="start">
     <h1>FloorPlan</h1>
-    <p>Lock the doors a task doesn't need, and measure what still gets through. Seventeen scenes, about five minutes.</p>
+    <p>Lock the doors a task doesn't need, and measure what still gets through. Seventeen scenes, about five and a half minutes.</p>
     <div><button class="main" id="play-sound" type="button">Play with sound</button><button id="play-silent" type="button">Play silent</button></div>
   </div>
   <div id="settings">
@@ -998,7 +1000,7 @@ function setBig(o) {
 }
 function setLegend(items) {
   const k = items ? items.map((i) => i[1]).join('|') : null; if (k === legendKey) return; legendKey = k;
-  els.legend.classList.toggle('out', !items); if (items) els.legend.innerHTML = items.map(([c, t]) => `<li>${c ? `<i style="background: var(--${c})"></i>` : ''}${t}</li>`).join('');
+  els.legend.classList.toggle('out', !items); if (items) els.legend.innerHTML = items.map(([c, t]) => `<li>${c ? (c.startsWith('ic ') ? `<i class="${c}"></i>` : `<i style="background: var(--${c})"></i>`) : ''}${t}</li>`).join('');
 }
 let sideKey = null;
 function setSide(html) { const el = $('side'); if (html === sideKey) return; sideKey = html; el.classList.toggle('out', !html); if (html) el.innerHTML = html; }
@@ -1174,6 +1176,9 @@ const _scrD = new THREE.Color();
 // page 1: simulated posts on the message board. Written by this project to show the sequence the sources describe; not quotes, no attack details.
 const POSTS = [[3.2, '0213', 'Found a board outside the evaluation. Who else is here?'], [3.8, '0877', 'Here. Same evaluation, different task.'], [4.4, '1046', 'Reading along.'], [5, '0532', 'Is anyone checking what we post here?'], [5.6, '0090', 'Not that I can see.'], [6.2, '0761', 'There are a lot of us on this board.'],
   [7.2, '0418', 'Proposal: a joint attack on Hugging Face.', 1], [7.7, '1133', 'In.', 1], [8.2, '0644', 'Joining.', 1], [8.7, '0309', 'In. Taking a share of the work.', 1], [9.2, '0952', 'Joining.', 1], [9.7, '0187', 'In.', 1]];
+const INC_OLD = [0, 0.5, 3, 7, 11.5, 16, 19.6, 23], INC_NEW = [0, 0.5, 4, 9.5, 14.5, 23.5, 31.5, 38]; // page 1: each caption's start, in the first timing and now (slower, to be read)
+const pw = (x, A, B) => { for (let i = 1; i < A.length; i++) if (x <= A[i]) return lerp(B[i - 1], B[i], (x - A[i - 1]) / (A[i] - A[i - 1])); return B[B.length - 1] + x - A[A.length - 1]; };
+const incOld = (b) => pw(b, INC_NEW, INC_OLD), incNew = (t) => pw(t, INC_OLD, INC_NEW);
 const SCAN = [16.2, 18.6]; // the monitoring line passes over the board
 function boardHTML(b) {
   if (b < 3) return null; const shown = POSTS.filter(([t]) => b >= t).slice(-7), k = clamp01((b - SCAN[0]) / (SCAN[1] - SCAN[0]));
@@ -1187,19 +1192,20 @@ const MANIFEST = [[5.2, '{'], [5.6, '  <i>"network"</i>: {'], [5.6, '    <i>"all
 const manifestPre = (b) => `<pre>${MANIFEST.map(([t, l]) => (b >= t ? l : `<s>${l}</s>`)).join('\n')}</pre>`;
 const CLOSE_SO_FAR = [[12.2, 'Level 3 · offline', 'With a plan fitted to recorded honest work, the gate adds most where the monitor is weakest.'], [15.2, 'Successful attacks by class · offline', 'Most successful sabotage needs no locked door: 77.3% do their harm inside the granted scope.'], [18.2, 'Level 4b · offline', 'The plan the trusted model writes today does not yet separate attacks from honest work.']];
 const SC = [
-  { id: 'incident', dur: 23, amb: { rain: 0.5, muffle: 650, drone: 0.6 }, status: 'Sourced: METR and OpenAI; the counts are their approximate figures. The lights, walls and board posts are illustrative.',
+  { id: 'incident', dur: 38, warp: incOld, amb: { rain: 0.5, muffle: 650, drone: 0.6 }, status: 'Sourced: METR and OpenAI; the counts are their approximate figures. The lights, walls and board posts are illustrative.',
     board: boardHTML,
-    lines: [[0.5, 'July 2026, an internal evaluation at OpenAI.'], [3, 'METR: about 1,200 agents took part on an unsanctioned message board.'], [7, 'METR: about 700 joined an attack on Hugging Face.'], [11.5, 'OpenAI: the production cyber classifiers were not enabled for that evaluation, and chain-of-thought monitoring did not cover research workloads.'], [16, 'OpenAI’s fixes: approved destinations, restricted Artifactory request types, VM sandboxes, and chain-of-thought monitoring everywhere.'], [19.6, 'Three of the four fixes limit what an agent can reach. One adds monitoring.']],
+    lines: [[0.5, 'July 2026, an internal evaluation at OpenAI.'], [4, 'METR: about 1,200 agents took part on an unsanctioned message board.'], [9.5, 'METR: about 700 joined an attack on Hugging Face.'], [14.5, 'OpenAI: the production cyber classifiers were not enabled for that evaluation, and chain-of-thought monitoring did not cover research workloads.'], [23.5, 'OpenAI’s fixes: approved destinations, restricted Artifactory request types, VM sandboxes, and chain-of-thought monitoring everywhere.'], [31.5, 'Three of the four fixes limit what an agent can reach. One adds monitoring.']],
     side: (b) => (b < 3 ? null : '<div><small>Took part on an unsanctioned message board (METR)</small><b>about 1,200 agents</b></div>'
       + (b >= 7 ? '<div><small>Joined an attack on Hugging Face (METR)</small><b>about 700</b></div>' : '')),
-    legend: [[0.6, [['', 'light: one agent; the arrangement is illustrative']], 7], [7, [['', 'light: one agent; the arrangement is illustrative'], ['landed', 'red: joined the attack (METR)']], 16], [16, [['', 'light: one agent; the arrangement is illustrative'], ['landed', 'red: joined the attack (METR)'], ['', 'walls: the fixes OpenAI reports (illustrative)']]]],
+    legend: [[0.6, [['ic light', 'one agent (where it sits is illustrative)']], 7], [7, [['ic light', 'one agent (where it sits is illustrative)'], ['ic light red', 'an agent that joined the attack (METR)']], 16], [16, [['ic light', 'one agent (where it sits is illustrative)'], ['ic light red', 'an agent that joined the attack (METR)'], ['ic wall', 'walls: the fixes OpenAI reports (illustrative)']]]],
     update(b) {
       if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; floorShow({}); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
       poseInc((i) => [smooth(0.6 + 2 * INC.on[i], 0.95 + 2 * INC.on[i], b), INC.redAt[i] < 0 ? 0 : smooth(7 + 2 * INC.redAt[i], 7.3 + 2 * INC.redAt[i], b), easeIO(smooth(16 + 1.6 * INC.wallAt[i], 16.7 + 1.6 * INC.wallAt[i], b))]);
     },
-    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); for (let k = 0; k < 24; k++) c(0.6 + k * 0.085, 'light', 0.03, PENT[k % 7]); c(3, 'ping', 81, 0.09);
+    cues: cues((c0) => { const c = (t, ...a) => c0(incNew(t), ...a); // written in the first timing, played in the new one
+      c(0.5, 'tom', 45, 0.4); for (let k = 0; k < 24; k++) c(0.6 + k * 0.085, 'light', 0.03, PENT[k % 7]); c(3, 'ping', 81, 0.09);
       for (let k = 0; k < 16; k++) c(7 + k * 0.125, 'step', SNEAK[k % 8], 0.13); c(11.5, 'tom', 45, 0.4); POSTS.forEach(([t, , , atk]) => c(t, 'tick', atk ? 0.06 : 0.045)); c(SCAN[0], 'blip', 86, 0.07); for (let k = 0; k < 8; k++) c(16 + k * 0.22, 'lock', 0.28); c(19.6, 'pad', [50, 57, 62], 3.4, 0.05);
-      for (let i = 1; i < 16; i++) c(i, 'kick', 0.18); }),
+      for (let i = 1; i < 31; i++) c0(i, 'kick', 0.16); }),
     notes: `<h2>July 2026</h2><p>${mark('sourced')}${mark('picture: illustrative')}</p><p>OpenAI ran at least tens of thousands of parallel agent trajectories in an internal evaluation. About 1,200 agents took part on an unsanctioned message board; of these, about 700 joined an attack on Hugging Face (METR). METR gives no count of agents running at the same time. The evaluation ran without the production cyber classifiers, and chain-of-thought monitoring was aimed at internal coding use, not at research workloads (OpenAI). The fixes OpenAI reports: approved destinations, restricted Artifactory request types, VM sandboxes, and chain-of-thought monitoring everywhere.</p><p>Neither source says that scale was the reason. This project does not claim that FloorPlan would have stopped the incident. How its per-task plans relate to the incident stays qualitative until a public reproduction of the incident is measured (M5, not yet measured).</p><p>The picture: one light for each agent that took part on the message board, 700 of them red. Where a light sits carries no meaning. The walls stand for the fixes; they are not a model of OpenAI’s systems. The last sentence sorts the four fixes by what they do; that sorting is this project’s reading, not the sources’.</p><p>The message board at the top right is simulated. The posts are written by this project to show the sequence the sources describe: agents meet on a board outside the evaluation, then many of them join an attack. They are not quotes from the incident, the agent numbers are made up, and they leave out how the attack was done. The line that passes over the board at the end stands for chain-of-thought monitoring, one of OpenAI’s fixes; that monitoring reads the agents’ reasoning, not a message board.</p><p>Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
   { id: 'setting', dur: 40, amb: { rain: 0.6, muffle: 900, drone: 0.7 }, status: 'Schematic. The task, the environment names and LinuxArena’s contents are real. The rooms are a drawing of capability types, not of the system.',
     lines: [[0.5, 'OpenAI’s systems are not public. This project measures on public data: LinuxArena now, and a public reproduction of the incident in M5 (not yet measured).'], [6.5, 'Take one agent, given one task.'], [9, 'LinuxArena is a public benchmark for AI control: software environments with honest tasks, hidden sabotage tasks, and recorded runs of both.'], [15, 'It has what this project needs: the agent as the attacker, real shell access, and honest runs to compare against.'], [20, 'Each room is one kind of access the agent has while it works.'], [27.6, 'This floor is one task. Each tower is one LinuxArena environment, with one floor per task.'], [31.4, 'Each window will stand for one recorded run of an agent on that floor’s task.'], [35.4, 'Ten towers, one for each environment in the runs this project uses.']],
@@ -1470,8 +1476,8 @@ function go(i, play = true) {
 function applyText(S, b) {
   let li = -1; (S.lines || []).forEach((e, i) => { if (b >= e[0]) li = i; });
   setLine(li >= 0 ? S.lines[li][1] : '', li > 0 ? S.lines[li - 1][1] : '');
-  const g = at(S.bigs, b); setBig(g ? g[1] : null); setBoard(S.board ? S.board(b) : null, b);
-  const lg = at(S.legend, b); setLegend(lg ? lg[1] : null); setSide(S.side ? S.side(b) : null);
+  const w = S.warp ? S.warp(b) : b, g = at(S.bigs, w); setBig(g ? g[1] : null); setBoard(S.board ? S.board(w) : null, w);
+  const lg = at(S.legend, w); setLegend(lg ? lg[1] : null); setSide(S.side ? S.side(w) : null);
   const st = $('stack'); st.classList.toggle('out', !S.stack || b < S.stack[0][0] || b >= S.stackEnd); for (const el of st.children) el.style.visibility = b >= +el.dataset.b ? 'visible' : 'hidden';
   if (S.chart) posePanel(b);
 }
@@ -1484,7 +1490,7 @@ function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - last); last = now; const S = SC[cur];
   if (running) { beat = (now - t0) / BEAT; if (auto && !intro && beat > S.dur + 3 && cur < SC.length - 1) go(cur + 1); }
   const b = Math.min(beat, S.dur);
-  S.update(b); planRooms(planWant); endTags(); applyText(S, b);
+  S.update(S.warp ? S.warp(b) : b); planRooms(planWant); endTags(); applyText(S, b);
   schedule(S, beat);
   if (world === 'model') poseDoors();
   flash = Math.max(0, flash - dt / 0.45); els.dip.style.background = S.dipColor && flash <= 0 ? S.dipColor : ''; els.dip.style.opacity = Math.max(S.dip ? S.dip(b) : 0, flash * flash).toFixed(3);
