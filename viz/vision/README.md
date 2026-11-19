@@ -2,14 +2,14 @@
 
 One self-contained three.js page that makes FloorPlan's argument in seventeen scenes, about five
 minutes, in five acts shown under the wordmark. 1 Background: the July 2026 incident as METR and
-OpenAI report it, with a simulated message board; the setting (one agent, one task, LinuxArena and why it is used, the block).
+OpenAI report it, with a simulated message board; the setting (one agent, one task, LinuxArena and why it is used, the block: tower = environment, floor = task, window = recorded run).
 2 The problem: the risk; detection is the weak point (the guard falls asleep and snores: the monitor is off);
 fixed rules fail. 3 The idea: specify, not detect. 4 How it works: task description, trusted model,
 manifest, gate, one refused call; level 3 and level 4b. 5 Results: what the project measures (ends by
 flying into the first task's floor); two live test 2 cases; the ceiling; what the gate adds across
 monitor strength (level 3); level 3 and level 4b on one metric; what the trusted model's plan leaves
 out; the attacker ladder; the frozen outcome table; and the close: what the results mean so far
-(offline), then the two open questions, after the lights go out from the top floor down. Brief: Core
+(offline), then, after the lights go out from the top floor down, "The guard can sleep. The gate still checks every call." with how much it stops so far (offline and live). Brief: Core
 `10-projects/tara-capstone/experiments/spike3-vision.md` (v3.1 brief and v3.1 build notes). Private
 until 12 Dec.
 
