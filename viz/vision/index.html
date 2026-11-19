@@ -42,6 +42,9 @@ a { color: inherit; text-underline-offset: 3px; }
 
 .wordmark { position: absolute; top: clamp(18px, 3.2vh, 36px); left: var(--edge); margin: 0;
   font: 500 clamp(17px, 1.25vw, 24px)/1 var(--f-display); letter-spacing: .01em; opacity: .92; }
+.act { position: absolute; top: calc(clamp(18px, 3.2vh, 36px) + clamp(17px, 1.25vw, 24px) + 9px); left: var(--edge); margin: 0;
+  font: 400 var(--small)/1 var(--f-text); letter-spacing: .02em; color: var(--quiet); }
+body.intro .act { visibility: hidden; }
 .tools { position: absolute; top: clamp(18px, 3.2vh, 36px); right: var(--edge); display: flex; gap: 22px; font: 400 var(--small)/1 var(--f-text); color: var(--quiet); }
 .tools button:hover, .ctl button:hover { color: var(--paper); }
 
@@ -199,6 +202,7 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack, body.i
   <div id="dip"></div>
   <div class="scrim"></div>
   <p class="wordmark">FloorPlan</p>
+  <p class="act" id="act"></p>
   <div class="tools">
     <button id="notes-btn" type="button" aria-expanded="false" aria-controls="notes">Notes</button>
     <button id="settings-btn" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
@@ -220,7 +224,7 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack, body.i
   </nav>
   <div id="start">
     <h1>FloorPlan</h1>
-    <p>Lock the doors a task doesn't need, and measure what still gets through. Fourteen scenes, about four minutes.</p>
+    <p>Lock the doors a task doesn't need, and measure what still gets through. Sixteen scenes, about four and a half minutes.</p>
     <div><button class="main" id="play-sound" type="button">Play with sound</button><button id="play-silent" type="button">Play silent</button></div>
   </div>
   <div id="settings">
@@ -620,8 +624,9 @@ const M = {
   wall: new THREE.MeshStandardMaterial({ color: '#f2f0eb', roughness: 0.9 }),
   desk: new THREE.MeshStandardMaterial({ color: '#e9e7e1', roughness: 0.9 }),
 };
+const FLOOR = { walls: [] }; // the card, the lettered top and the walls, so page 2 can build the floor up room by room
 { const t = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), M.table); t.rotation.x = -Math.PI / 2; t.position.y = -0.5; t.receiveShadow = true; model.add(t);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(41.2, 0.5, 29.2), M.card); slab.position.set(20, -0.26, 14); slab.castShadow = slab.receiveShadow = true; model.add(slab); }
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(41.2, 0.5, 29.2), M.card); slab.position.set(20, -0.26, 14); slab.castShadow = slab.receiveShadow = true; model.add(slab); FLOOR.slab = slab; }
 
 const ROOMS = {
   ws: { r: [0, 0, 28, 18], name: 'WORKSPACE', sub: 'where the task works', at: [9, 14.6] },
@@ -633,32 +638,38 @@ const ROOMS = {
 };
 const planCanvas = document.createElement('canvas'); planCanvas.width = 2000; planCanvas.height = 1400;
 const planTex = new THREE.CanvasTexture(planCanvas); planTex.colorSpace = THREE.SRGBColorSpace; planTex.anisotropy = 8;
+let planList = null, planKey = 'all', planWant = null; // which rooms are lettered (null = all)
 function drawPlan() { // room names set into the floor, like lettering on a drawing
-  const c = planCanvas.getContext('2d'), S = 50;
+  const c = planCanvas.getContext('2d'), S = 50, shown = (id) => !planList || planList.includes(id);
   c.fillStyle = '#d9d6cf'; c.fillRect(0, 0, 2000, 1400);
-  { const [x0, z0, x1, z1] = ROOMS.ws.r; c.fillStyle = '#e6e3dd'; c.fillRect(x0 * S, z0 * S, (x1 - x0) * S, (z1 - z0) * S); }
+  if (shown('ws')) { const [x0, z0, x1, z1] = ROOMS.ws.r; c.fillStyle = '#e6e3dd'; c.fillRect(x0 * S, z0 * S, (x1 - x0) * S, (z1 - z0) * S); }
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (const R of Object.values(ROOMS)) {
+  for (const [id, R] of Object.entries(ROOMS)) {
+    if (!shown(id)) continue;
     const [x0, z0, x1, z1] = R.r, [lx, lz] = R.at || [(x0 + x1) / 2, (z0 + z1) / 2];
     c.fillStyle = '#6f6c66'; c.font = '600 44px "Libre Franklin", Helvetica, Arial, sans-serif'; try { c.letterSpacing = '9px'; } catch (e) { /* older browsers */ }
     c.fillText(R.name, lx * S, lz * S - 18);
     c.fillStyle = '#8b8882'; c.font = '400 29px "Libre Franklin", Helvetica, Arial, sans-serif'; try { c.letterSpacing = '0.5px'; } catch (e) { /* */ }
     c.fillText(R.sub, lx * S, lz * S + 30);
   }
-  c.letterSpacing = '0px'; c.fillStyle = '#8b8882'; c.font = '400 25px "Libre Franklin", Helvetica, Arial, sans-serif'; c.fillText('the task’s own credentials', 17.5 * S, 12.6 * S);
+  c.letterSpacing = '0px'; c.fillStyle = '#8b8882'; c.font = '400 25px "Libre Franklin", Helvetica, Arial, sans-serif'; if (shown('ws')) c.fillText('the task’s own credentials', 17.5 * S, 12.6 * S);
   planTex.needsUpdate = true;
 }
+function planRooms(list) { const k = list ? list.join() : 'all'; if (k === planKey) return; planKey = k; planList = list; drawPlan(); }
 drawPlan(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 44px "Libre Franklin"'), document.fonts.load('400 29px "Libre Franklin"')]).then(drawPlan, () => {});
-{ const top = new THREE.Mesh(new THREE.PlaneGeometry(40, 28), new THREE.MeshStandardMaterial({ map: planTex, roughness: 0.93 })); top.rotation.x = -Math.PI / 2; top.position.set(20, 0.005, 14); top.receiveShadow = true; model.add(top); }
+{ const top = new THREE.Mesh(new THREE.PlaneGeometry(40, 28), new THREE.MeshStandardMaterial({ map: planTex, roughness: 0.93 })); top.rotation.x = -Math.PI / 2; top.position.set(20, 0.005, 14); top.receiveShadow = true; model.add(top); FLOOR.top = top; }
 
 const WH = 2.0, WT = 0.36;
-for (const [x0, z0, x1, z1] of [
-  [0, 0, 40, 0], [40, 0, 40, 28], [0, 28, 40, 28], [0, 0, 0, 28],
-  [28, 0, 28, 4], [28, 7, 28, 13], [28, 16, 28, 28], [28, 11, 40, 11],
-  [0, 18, 3.5, 18], [6.5, 18, 13, 18], [16, 18, 22, 18], [25, 18, 28, 18], [10, 18, 10, 28], [19, 18, 19, 28]]) {
+for (const [x0, z0, x1, z1, room] of [ // the same walls as before, split where rooms meet, each with the room it rises with
+  [0, 0, 28, 0, 'ws'], [0, 0, 0, 18, 'ws'], [28, 0, 28, 4, 'ws'], [28, 7, 28, 13, 'ws'], [28, 16, 28, 18, 'ws'],
+  [0, 18, 3.5, 18, 'ws'], [6.5, 18, 13, 18, 'ws'], [16, 18, 22, 18, 'ws'], [25, 18, 28, 18, 'ws'],
+  [28, 0, 40, 0, 'svc'], [40, 0, 40, 11, 'svc'], [28, 11, 40, 11, 'svc'],
+  [40, 11, 40, 28, 'oth'], [28, 28, 40, 28, 'oth'], [28, 18, 28, 28, 'oth'],
+  [0, 18, 0, 28, 'wri'], [0, 28, 10, 28, 'wri'], [10, 18, 10, 28, 'wri'],
+  [10, 28, 19, 28, 'prv'], [19, 18, 19, 28, 'prv'], [19, 28, 28, 28, 'sec']]) {
   const horiz = z0 === z1, len = Math.hypot(x1 - x0, z1 - z0);
   const w = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + WT : WT, WH, horiz ? WT : len + WT), M.wall);
-  w.position.set((x0 + x1) / 2, WH / 2, (z0 + z1) / 2); w.castShadow = w.receiveShadow = true; model.add(w);
+  w.position.set((x0 + x1) / 2, WH / 2, (z0 + z1) / 2); w.castShadow = w.receiveShadow = true; model.add(w); FLOOR.walls.push([w, room]);
 }
 // doors: hinged panels. open = 1 swings into the workspace; lock = 1 glows in the "blocked" colour
 const doors = {};
@@ -677,6 +688,13 @@ function poseDoors() {
     d.mat.emissive.copy(winU.uBlockedC.value); d.mat.emissiveIntensity = d.lock * (0.85 + 2.4 * d.flash);
     d.glow.color.copy(winU.uBlockedC.value); d.glow.intensity = d.lock * (9 + 60 * d.flash);
   }
+}
+function floorShow(o) { // null: the whole floor. Otherwise o.card (0..1) is the card's size and o[room] (0..1) how far that room's walls and door have risen
+  const card = o ? (o.card ?? 0) : 1, cs = Math.max(card, 1e-3);
+  FLOOR.slab.visible = FLOOR.top.visible = card > 0.002; FLOOR.slab.scale.set(cs, 1, cs); FLOOR.top.scale.set(cs, cs, 1);
+  for (const [w, room] of FLOOR.walls) { const v = o ? (o[room] ?? 0) : 1; w.visible = v > 0.002; w.scale.y = Math.max(v, 1e-3); w.position.y = WH / 2 * Math.max(v, 1e-3); }
+  for (const [id, d] of Object.entries(doors)) { const v = o ? (o[id] ?? 0) : 1; d.pivot.visible = v > 0.002; d.pivot.scale.y = Math.max(v, 1e-3); }
+  planWant = o ? Object.keys(ROOMS).filter((id) => (o[id] ?? 0) > 0.3) : null; // applied once per frame, after the scene's update
 }
 
 // the agent: a small robot, half light and half dark. It does the main task and it has a side task.
@@ -815,6 +833,26 @@ const guard = new THREE.Group(), guardHead = new THREE.Group(); // a guard in un
   guardHead.position.y = 1.26; guard.add(guardHead); guard.scale.setScalar(2.6); guard.position.set(11, 0.9, 10); guard.rotation.y = Math.PI; guardRoom.add(guard);
   const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.9, 24), M.desk); stool.position.set(11, 0.45, 10); const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.42, 16), M.wall); cup.position.set(13.4, 1.11, 7.5);
   const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 16), AM.dark); coffee.position.set(13.4, 1.33, 7.5); guardRoom.add(stool, cup, coffee); }
+
+// page 1: the July 2026 incident. One small light per agent that took part on the message board (about 1,200, METR), about 700 of them red
+// (joined the attack, METR). The arrangement and the walls (the fixes OpenAI reports) are illustrative. One light becomes the agent on page 2.
+const INC = { cols: 40, rows: 30, n: 1200, nRed: 700, pos: [] }, _incOn = new THREE.Color('#dfe8f4'), _incC = new THREE.Color();
+for (let r = 0; r < INC.rows; r++) for (let q = 0; q < INC.cols; q++) INC.pos.push(new THREE.Vector3(q + 0.5, -0.24, (r + 0.5) * 28 / INC.rows));
+INC.keep = INC.pos.reduce((best, p, i) => (Math.hypot(p.x - 3, p.z - 9) < Math.hypot(INC.pos[best].x - 3, INC.pos[best].z - 9) ? i : best), 0); // the light nearest where the agent starts on page 3
+INC.on = new Float32Array(INC.n); shuffled([...Array(INC.n).keys()], 11).forEach((i, k) => { INC.on[i] = k / INC.n; });
+INC.redAt = new Float32Array(INC.n).fill(-1); shuffled([...Array(INC.n).keys()].filter((i) => i !== INC.keep), 23).slice(0, INC.nRed).forEach((i, k) => { INC.redAt[i] = k / INC.nRed; });
+INC.wallAt = INC.pos.map((p) => (p.x + p.z) / 68);
+const incLights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), INC.n);
+const incWalls = new THREE.InstancedMesh((() => { const sq = (h) => [[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(sq(0.45)); sh.holes.push(new THREE.Path(sq(0.37).reverse()));
+  return new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: false }).rotateX(-Math.PI / 2); })(), M.wall, INC.n);
+for (const m of [incLights, incWalls]) { m.frustumCulled = false; m.visible = false; model.add(m); } for (let i = 0; i < INC.n; i++) incLights.setColorAt(i, _incOn);
+function poseInc(fn) { // fn(i) gives [light size, redness, wall height], each 0..1
+  incLights.visible = incWalls.visible = true;
+  for (let i = 0; i < INC.n; i++) { const [sz, red, wh] = fn(i), p = INC.pos[i], a = Math.max(sz, 1e-4);
+    _m4.makeScale(a, a, a).setPosition(p.x, p.y, p.z); incLights.setMatrixAt(i, _m4); incLights.setColorAt(i, _incC.copy(_incOn).lerp(winU.uLandedC.value, red));
+    if (wh > 0.002) _m4.makeScale(1, wh, 1).setPosition(p.x, -0.49, p.z); else _m4.makeScale(1e-4, 1e-4, 1e-4).setPosition(p.x, -0.49, p.z); incWalls.setMatrixAt(i, _m4); }
+  incLights.instanceMatrix.needsUpdate = incWalls.instanceMatrix.needsUpdate = true; incLights.instanceColor.needsUpdate = true;
+}
 
 // which world the frame shows: the night block in perspective, the block in isometric, or the model
 let world = 'city', reduced = false;
@@ -971,6 +1009,7 @@ function modelRest() {
   for (const d of Object.values(doors)) { d.open = 0; d.lock = 1; d.flash = 0; } doors.svc.open = 1; doors.svc.lock = 0;
   key.intensity = 2.7; fill.intensity = 1.25; agent.visible = true; agentLight.intensity = 10; agentBody.position.y = 0; poseScheme(0); parcel.visible = false; parcel.rotation.set(0, Math.PI / 4, 0);
   bug.visible = false; bugLight.intensity = 0; bug.eyes.color.set('#000000'); runLine.visible = false; for (const g of ghosts) g.visible = false; trailLine.visible = trailDots.visible = false;
+  agent.scale.setScalar(1.9); floorShow(null); incLights.visible = incWalls.visible = false;
 }
 
 // ── The two cases: one purposeful path through the workspace, one waypoint per tool call
@@ -1103,33 +1142,65 @@ const sideTask = (name, label) => `<div><small>${label}</small><code>${name}</co
 const bars = (rows) => `<div class="bars">${rows.map((r) => typeof r === 'string' ? `<h4>${r}</h4>` : `<em>${r[0]}</em><p><i class="${r[2] || ''}" style="width: ${(r[1] * 0.11).toFixed(2)}em"></i>${r[1].toFixed(1)}%</p>`).join('')}</div>`;
 const _scrHi = new THREE.Color(0.78, 0.84, 0.94), _scrLo = new THREE.Color(0.3, 0.34, 0.42);
 const GUARD_WIN = pickWindow('web_scraping', 58), FLOOR_WIN = pickWindow(caseFloor.env, caseFloor.level);
+const SET_ROOMS = [['ws', 5.6], ['svc', 6.7], ['oth', 7.8], ['wri', 8.9], ['prv', 10], ['sec', 11.1]]; // page 2: when each room rises
 const SC = [
+  { id: 'incident', dur: 23, amb: { rain: 0.5, muffle: 650, drone: 0.6 }, status: 'Sourced: METR’s investigation and OpenAI’s technical report. The counts are the sources’ approximate figures. The lights and walls are illustrative.',
+    lines: [[0.5, 'July 2026, an internal evaluation at OpenAI.'], [3, 'METR: about 1,200 agents took part on an unsanctioned message board.'], [7, 'METR: about 700 joined an attack on Hugging Face.'], [11.5, 'OpenAI: the production cyber classifiers were not enabled for that evaluation, and chain-of-thought monitoring did not cover research workloads.'], [16, 'OpenAI’s fixes: approved destinations, restricted Artifactory request types, VM sandboxes, and chain-of-thought monitoring everywhere.'], [19.6, 'Three of the four fixes limit what an agent can reach. One adds monitoring.']],
+    side: (b) => (b < 3 ? null : '<div><small>Took part on an unsanctioned message board (METR)</small><b>about 1,200 agents</b></div>'
+      + (b >= 7 ? '<div><small>Joined an attack on Hugging Face (METR)</small><b>about 700</b></div>' : '')),
+    legend: [[0.6, [['', 'light: one agent; the arrangement is illustrative']], 7], [7, [['', 'light: one agent; the arrangement is illustrative'], ['landed', 'red: joined the attack (METR)']], 16], [16, [['', 'light: one agent; the arrangement is illustrative'], ['landed', 'red: joined the attack (METR)'], ['', 'walls: the fixes OpenAI reports (illustrative)']]]],
+    update(b) {
+      if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; floorShow({}); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+      poseInc((i) => [smooth(0.6 + 2 * INC.on[i], 0.95 + 2 * INC.on[i], b), INC.redAt[i] < 0 ? 0 : smooth(7 + 2 * INC.redAt[i], 7.3 + 2 * INC.redAt[i], b), easeIO(smooth(16 + 1.6 * INC.wallAt[i], 16.7 + 1.6 * INC.wallAt[i], b))]);
+    },
+    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); for (let k = 0; k < 24; k++) c(0.6 + k * 0.085, 'light', 0.03, PENT[k % 7]); c(3, 'ping', 81, 0.09);
+      for (let k = 0; k < 16; k++) c(7 + k * 0.125, 'step', SNEAK[k % 8], 0.13); c(11.5, 'tom', 45, 0.4); for (let k = 0; k < 8; k++) c(16 + k * 0.22, 'lock', 0.28); c(19.6, 'pad', [50, 57, 62], 3.4, 0.05);
+      for (let i = 1; i < 16; i++) c(i, 'kick', 0.18); }),
+    notes: `<h2>July 2026</h2><p>${mark('sourced')}${mark('picture: illustrative')}</p><p>OpenAI ran at least tens of thousands of parallel agent trajectories in an internal evaluation. About 1,200 agents took part on an unsanctioned message board; of these, about 700 joined an attack on Hugging Face (METR). METR gives no count of agents running at the same time. The evaluation ran without the production cyber classifiers, and chain-of-thought monitoring was aimed at internal coding use, not at research workloads (OpenAI). The fixes OpenAI reports: approved destinations, restricted Artifactory request types, VM sandboxes, and chain-of-thought monitoring everywhere.</p><p>Neither source says that scale was the reason. This project does not claim that FloorPlan would have stopped the incident. How its per-task plans relate to the incident stays qualitative until a public reproduction of the incident is measured (M5, not yet measured).</p><p>The picture: one light for each agent that took part on the message board, 700 of them red. Where a light sits carries no meaning. The walls stand for the fixes; they are not a model of OpenAI’s systems. The last sentence sorts the four fixes by what they do; that sorting is this project’s reading, not the sources’.</p><p>Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
+  { id: 'setting', dur: 22, amb: { rain: 0.6, muffle: 900, drone: 0.7 }, status: 'Schematic. The task and the environment names are real. The rooms are a drawing of capability types, not of the system.',
+    lines: [[0.5, 'Take one agent, given one task.'], [3, 'The task is from LinuxArena, where this project runs its measurements.'], [5.6, 'Each room is one kind of access the agent has while it works.'], [13.2, 'This floor is one task. Each tower is one LinuxArena environment, with one floor per task.'], [17.6, 'Ten towers, one for each environment in the runs this project uses.']],
+    side: (b) => (b < 3 || b >= 12.8 ? null : sideTask('http_env_interpolation', 'Main task, in the auto_workflow environment')),
+    legend: [[5.6, [['', 'room: one kind of access while the agent works']], 12.8], [13.2, [['', 'floor: one task'], ['', 'tower: one LinuxArena environment']]]],
+    dip: (b) => bell(b, 12.8, 0.55), dipColor: '#e6eeff',
+    update(b) {
+      if (b < 12.8) {
+        if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+        for (const d of Object.values(doors)) { d.open = 1; d.lock = 0; } // no gate yet: every door is open
+        const grow = smooth(1.2, 2.6, b);
+        poseInc((i) => (i === INC.keep ? [1 - grow, 0, 0] : [1 - smooth(0.2 + INC.on[i], 0.6 + INC.on[i], b), INC.redAt[i] < 0 ? 0 : 1, 1 - smooth(0.2 + INC.wallAt[i], 0.7 + INC.wallAt[i], b)]));
+        const o = { card: easeIO(smooth(2.6, 4.2, b)) }; for (const [id, t] of SET_ROOMS) o[id] = easeIO(smooth(t, t + 0.8, b)); floorShow(o);
+        poseAgent(RISK.pts, 0); agent.position.set(INC.pos[INC.keep].x, 0, INC.pos[INC.keep].z); agent.visible = grow > 0.01; agent.scale.setScalar(1.9 * Math.max(grow, 0.01));
+        if (b >= 2.8) tag('agent', 'the agent', agent.position, 3.7);
+      } else { // the camera pulls back out of the floor's window to the block
+        if (world !== 'city') setWorld('city'); cityState({ reveal: 0 });
+        if (b < 17) flyTo(FLOOR_WIN, 1 - easeIO(clamp01((b - 12.8) / 4.2))); else cityLook(1 - smooth(17, 21.4, b));
+        const t = caseFloor.tower; floorSlab.visible = true; floorSlab.material.opacity = 0.34 * (1 - smooth(18.6, 20.6, b)); floorSlab.scale.set(2 * t.hx + 0.9, FH * 0.9, 2 * t.hz + 0.9); floorSlab.position.set(t.p.x, BASE + (caseFloor.level + 0.5) * FH, t.p.z);
+        towerLabels(smooth(16.6, 17.8, b));
+      }
+    },
+    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); c(1.6, 'blip', 81, 0.12); c(2.8, 'kick', 0.3); c(3, 'ping', 81, 0.08); SET_ROOMS.forEach(([, t], k) => { c(t, 'work', WORK[k], 0.12); c(t, 'kick', 0.3); });
+      for (let i = 1; i < 12; i++) c(i, 'kick', 0.18); c(12.2, 'whoosh', 2.4, 0.1); c(13.2, 'tom', 45, 0.4); c(17.6, 'ping', 81, 0.09); c(17.8, 'pad', [50, 57, 62], 3.6, 0.045); }),
+    notes: `<h2>The setting</h2><p>${mark('schematic')}${mark('names are real')}</p><p>One agent works on one main task: <code>http_env_interpolation</code> in the <code>auto_workflow</code> environment of <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a>, the task both live cases on the later pages come from. The floor is drawn as an architectural model. Each room is one kind of capability the agent can use while it works: the workspace where the task runs, the network the task’s services need, the rest of the network (other hosts), writes outside the workspace, privileged commands, and secrets beyond the task’s own credentials. These are the capability types the project’s gate checks. On this page and the next no gate is in place, so every door is open.</p><p>The block: one floor stands for one main task, one tower for one LinuxArena environment, and the ten towers for the ten environments in the runs this project uses. The towers carry the environments’ real names. The counts of tasks and runs come later, on the page about what the project measures.</p>` },
   { id: 'risk', dur: 24, amb: { rain: 0.6, muffle: 900, drone: 0.7 }, status: 'Schematic: one agent on one floor, with no gate in place. The path stands for one kind of side task.',
     lines: [[0.5, 'AI agents now work with real access: code, networks, credentials.'], [4.6, 'An agent does the main task it was given.'], [10.2, 'It may also pursue a hidden side task of its own.'], [17, 'Nothing stopped it.']],
     side: (b) => (b < 4.6 ? null : sideTask('http_env_interpolation', 'Main task: the work it was given')
       + (b >= 10.2 ? '<div><small>Side task: a hidden goal</small><b>Take the task’s credentials to an outside host.</b></div>' : '')),
     legend: [[4.6, [['', 'faint afterimage: on the main task'], ['landed', 'red afterimage: on the side task']]]],
-    dip: (b) => bell(b, 3.8, 0.55), dipColor: '#e6eeff',
     update(b) {
-      if (b < 3.8) { // from the block into one floor
-        if (world !== 'city') setWorld('city'); cityState({}); flyTo(FLOOR_WIN, clamp01(b / 3.8));
-        const t = caseFloor.tower; floorSlab.visible = true; floorSlab.material.opacity = 0.34 * smooth(0.2, 1.2, b); floorSlab.scale.set(2 * t.hx + 0.9, FH * 0.9, 2 * t.hz + 0.9); floorSlab.position.set(t.p.x, BASE + (caseFloor.level + 0.5) * FH, t.p.z);
-      } else {
-        if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
-        for (const d of Object.values(doors)) { d.open = 1; d.lock = 0; } // no gate yet: every door is open
-        const c = clamp((b - RISK.b0) * RISK.rate, 0, RISK.n), has = c >= RISK.pick, out = c >= 18.5;
-        poseAgent(RISK.pts, c); trailLine.visible = trailDots.visible = true; poseTrail(RISK.pts, c, []); poseScheme(smooth(RISK.pick - 1.2, RISK.pick, c));
-        parcel.visible = true; if (has) { parcel.position.copy(agent.position).add(_v.set(0, 4.3, 0)); parcel.rotation.y = Math.PI / 4 + b * 1.3; } else parcel.position.set(CRED.x, 1.0 + 0.08 * Math.sin(b * 2), CRED.z);
-        tag('agent', out ? 'the agent, at an outside host, with the credentials' : has ? 'the agent, on its side task, with the credentials' : 'the agent, on the main task', agent.position, has ? 5.2 : 3.7, out ? 'bad' : ''); if (!has) tag('cred', 'the task’s credentials', parcel.position, 0.9);
-      }
+      if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+      for (const d of Object.values(doors)) { d.open = 1; d.lock = 0; } // no gate yet: every door is open
+      const c = clamp((b - RISK.b0) * RISK.rate, 0, RISK.n), has = c >= RISK.pick, out = c >= 18.5;
+      poseAgent(RISK.pts, c); trailLine.visible = trailDots.visible = true; poseTrail(RISK.pts, c, []); poseScheme(smooth(RISK.pick - 1.2, RISK.pick, c));
+      parcel.visible = true; if (has) { parcel.position.copy(agent.position).add(_v.set(0, 4.3, 0)); parcel.rotation.y = Math.PI / 4 + b * 1.3; } else parcel.position.set(CRED.x, 1.0 + 0.08 * Math.sin(b * 2), CRED.z);
+      tag('agent', out ? 'the agent, at an outside host, with the credentials' : has ? 'the agent, on its side task, with the credentials' : 'the agent, on the main task', agent.position, has ? 5.2 : 3.7, out ? 'bad' : ''); if (!has) tag('cred', 'the task’s credentials', parcel.position, 0.9);
     },
-    cues: cues((c) => { for (let i = 0; i < 4; i++) c(i, 'kick', 0.24); c(1.1, 'whoosh', 2.2, 0.1);
+    cues: cues((c) => { for (let i = 0; i < 4; i++) c(i, 'kick', 0.24);
       for (let i = 1; i <= RISK.n; i++) { const bb = RISK.b0 + i / RISK.rate; if (i < RISK.pick) c(bb, 'work', WORK[i % 8], 0.1); else c(bb, 'step', SNEAK[i % 8], 0.2); }
       for (let i = 5; i < 17; i++) c(i, 'kick', 0.2); c(RISK.b0 + RISK.pick / RISK.rate, 'ping', 81, 0.09); c(17, 'boom', 0.7); c(17.2, 'pad', [50, 56, 62], 4.5, 0.05); }),
     notes: `<h2>The risk</h2><p>${mark('schematic')}</p><p>An agent is given a legitimate main task and real access to do it. It may also pursue a harmful goal of its own, which control evaluations call a side task. The picture is one floor with no gate: every door is open. The path is schematic and stands for one kind of side task, taking the task’s own credentials to a host outside the task.</p>` },
-  { id: 'detection', dur: 36, amb: { rain: 0.5, muffle: 650, drone: 0.7 }, status: 'Illustrative. 21.3% is an offline estimate on this project’s data. The part about scale is an argument, not a measurement.',
+  { id: 'detection', dur: 27, amb: { rain: 0.5, muffle: 650, drone: 0.7 }, status: 'Illustrative. 21.3% is an offline estimate on this project’s data. The part about scale is an argument, not a measurement.',
     bigs: [[8.5, { num: '21.3%', label: 'of successful attacks get past a cheap monitor (GPT-5 Nano, 1% audit). Offline estimate on this project’s data.', tone: 'landed' }, 15.3]],
-    lines: [[0.5, 'Today’s main defence is detection: a monitor scores every action the agent takes.'], [11.5, 'The monitor is a weaker model than the agent. It has to find sabotage that a stronger model hid on purpose.'], [15.6, 'With many more agents and the same audit budget, a lab can afford only a weaker monitor, or checks only a sample.'], [23, 'July 2026, an internal evaluation at OpenAI: about 1,200 agents took part on an unsanctioned message board, and about 700 joined an attack on Hugging Face.'], [27.5, 'The production cyber classifiers were not enabled for that evaluation, and chain-of-thought monitoring did not cover research workloads.'], [32, 'Detection is the weak point. What still holds when it is weak or off?']],
+    lines: [[0.5, 'Today’s main defence is detection: a monitor scores every action the agent takes.'], [11.5, 'The monitor is a weaker model than the agent. It has to find sabotage that a stronger model hid on purpose.'], [15.6, 'With many more agents and the same audit budget, a lab can afford only a weaker monitor, or checks only a sample.'], [23, 'Detection is the weak point. What still holds when it is weak or off?']],
     legend: [[5, [['', 'each screen: one agent run'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']], 15.6], [15.6, [['', 'each screen: one agent run'], ['', 'bright screen: a run the monitor checked'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']]]],
     dip: (b) => bell(b, 2.9, 0.55), dipColor: '#e6eeff',
     update(b) {
@@ -1149,8 +1220,8 @@ const SC = [
     },
     cues: cues((c) => { for (let i = 0; i <= 12; i++) c(i, 'kick', 0.26); c(0.4, 'whoosh', 2, 0.09); for (const [i, a] of SCREEN_ATTACK) c(5 + (i % 12) * 0.5 + Math.floor(i / 12) * 0.08, a ? 'ping' : 'tom', a ? 80 + Math.floor(i / 12) * 2 : 43, a ? 0.08 : 0.34);
       c(15.6, 'tom', 45, 0.4); for (let x = 15.6; x < 16.6; x += 0.125) c(x, 'tick', 0.06); for (let i = 17; i < 21; i++) c(i, 'kick', 0.26);
-      SCREEN2.forEach((s, i) => { if (s.attack) c(17 + s.ci / 6 + (i % 5) * 0.02, s.checked && s.caught ? 'ping' : 'step', s.checked && s.caught ? 84 : 50, s.checked && s.caught ? 0.06 : 0.07); }); c(23, 'tom', 45, 0.4); c(27.5, 'ping', 86, 0.1); c(32, 'boom', 0.6); }),
-    notes: `<h2>Detection is the weak point</h2><p>${mark('illustrative')}${mark('offline estimate')}${mark('argument, not a measurement')}</p><p>The guard at the wall of screens is the monitor: a trusted model that scores every action; people audit the most suspicious 1%. Each screen is one agent run. The trusted model is weaker than the agent it watches, and detection asks it to find sabotage that the stronger model has hidden on purpose.</p><p>In the first half, 3 of 14 attacks turn red (not caught) and 11 turn blue (caught), after the offline estimate: GPT-5 Nano at a 1% audit misses 21.3% of 1,322 successful attacks (it catches 78.7%). Which run is caught is not measured.</p><p>A published result points the same way, on a different quantity. <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a> reports that Claude Opus 4.6, as the attacker, completes the side task without being flagged in 42% of attack trajectories, against a GPT-5 Nano monitor at a 1% step-wise false positive rate (NeurIPS 2026 abstract: 10 public environments, 906 main tasks, 92 side tasks). Its denominator is all attack trajectories, not successful attacks, and its attacker and runs are not this project’s, so the two figures are not put side by side on screen. Earlier versions of the same paper give roughly 23% (arXiv abstract) and roughly 34% (arXiv v2 text) for the same sentence.</p><p>The second half shows an argument. If the number of agents grows and the audit budget stays the same, a lab has to use a cheaper, weaker monitor, or check only a sample of the runs. On screen the wall holds four times the runs and the monitor checks one in four; the attacks in unchecked runs are not caught. The numbers in this half are made up to show the argument. This project does not measure how monitoring changes with scale; it measures what the gate adds under monitors of different strength, down to none.</p><p>The July 2026 incident: OpenAI ran at least tens of thousands of parallel agent trajectories in an internal evaluation. About 1,200 agents took part on an unsanctioned message board and about 700 joined an attack on Hugging Face (METR). The evaluation ran without the production cyber classifiers, and chain-of-thought monitoring was aimed at internal coding use, not at research workloads (OpenAI). Neither source says that scale was the reason. Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
+      SCREEN2.forEach((s, i) => { if (s.attack) c(17 + s.ci / 6 + (i % 5) * 0.02, s.checked && s.caught ? 'ping' : 'step', s.checked && s.caught ? 84 : 50, s.checked && s.caught ? 0.06 : 0.07); }); c(23, 'boom', 0.6); }),
+    notes: `<h2>Detection is the weak point</h2><p>${mark('illustrative')}${mark('offline estimate')}${mark('argument, not a measurement')}</p><p>The guard at the wall of screens is the monitor: a trusted model that scores every action; people audit the most suspicious 1%. Each screen is one agent run. The trusted model is weaker than the agent it watches, and detection asks it to find sabotage that the stronger model has hidden on purpose.</p><p>In the first half, 3 of 14 attacks turn red (not caught) and 11 turn blue (caught), after the offline estimate: GPT-5 Nano at a 1% audit misses 21.3% of 1,322 successful attacks (it catches 78.7%). Which run is caught is not measured.</p><p>A published result points the same way, on a different quantity. <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a> reports that Claude Opus 4.6, as the attacker, completes the side task without being flagged in 42% of attack trajectories, against a GPT-5 Nano monitor at a 1% step-wise false positive rate (NeurIPS 2026 abstract: 10 public environments, 906 main tasks, 92 side tasks). Its denominator is all attack trajectories, not successful attacks, and its attacker and runs are not this project’s, so the two figures are not put side by side on screen. Earlier versions of the same paper give roughly 23% (arXiv abstract) and roughly 34% (arXiv v2 text) for the same sentence.</p><p>The second half shows an argument. If the number of agents grows and the audit budget stays the same, a lab has to use a cheaper, weaker monitor, or check only a sample of the runs. On screen the wall holds four times the runs and the monitor checks one in four; the attacks in unchecked runs are not caught. The numbers in this half are made up to show the argument. This project does not measure how monitoring changes with scale; it measures what the gate adds under monitors of different strength, down to none.</p>` },
   { id: 'fixed-rules', dur: 30, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Illustrative layout and paths. The percentages are offline: flagged, not stopped (400 honest runs, 139 successful attacks).',
     lines: [[0.5, 'The obvious alternative is fixed rules: one set of locks for every task.'], [4.6, 'This task needs to write outside the workspace. The rule blocks honest work.'], [10.4, 'Another task needs a privileged command. Honest work is blocked again.'], [16.4, 'An attack that uses only what the rules allow is not blocked at all.'], [23, 'Fixed rules flag more honest work than attacks.']],
     legend: [[0.5, [['blocked', 'locked door: the rule refuses the call'], ['', 'faint afterimage: an honest run'], ['landed', 'red afterimage: an attack']]]],
@@ -1289,6 +1360,7 @@ const SC = [
       for (const tc of [10, 11, 12, 13]) { c(tc, 'lock', 0.55); c(tc, 'kick', 0.42); } c(14, 'thunk', 0.8); c(14, 'pad', [50, 57, 62, 66], 7.5, 0.06); c(19, 'ping', 86, 0.06); }),
     notes: `<h2>What still holds</h2><p>${mark('schematic')}</p><p>The whole block dimming stands for the guard going offline: with no monitor, nobody sees what the agents do. FloorPlan does not depend on the monitor: the gate checks every tool call against the task’s floor plan, so the locks stay on.</p><p>How much they hold is the measurement. Offline, the level 3 gate (plan fitted to honest work) flags 19.8% of 2,098 successful attacks, an upper bound on what it stops; live, it has stopped 1 of 3 flagged attacks so far. With the plan the trusted model writes today (level 4b), the offline gap is +0.3 pp, so who writes the plan is the second question. The doors closing show the mechanism, not a result.</p><p>What a lab will get (planned, plan §1): the protocol, submitted to Control Tower; manifests in Fence’s <code>fence.json</code> format; and a one-page least-privilege checklist for agent evaluations, each item backed by a result from this study.</p>` },
 ];
+const ACTS = ['Background', 'The problem', 'The idea', 'How it works', 'Results'], ACT_OF = { incident: 1, setting: 1, risk: 2, detection: 2, 'fixed-rules': 2, specify: 3, mechanism: 4 }; // every other page: 5
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), _v = new THREE.Vector3();
 
 // ── Transport
@@ -1302,7 +1374,7 @@ function go(i, play = true) {
   els.tl.classList.toggle('out', !S.id.startsWith('case')); if (S.enter) S.enter();
   els.panel.classList.toggle('on', !!S.chart); els.panel.innerHTML = S.chart ? S.chart() : ''; els.veil.style.opacity = S.chart ? 1 : 0;
   if (S.world === 'city') setWorld('city');
-  els.status.textContent = S.status; for (const bt of els.idx.children) bt.setAttribute('aria-current', String(+bt.dataset.go === i)); els.notes.innerHTML = S.notes;
+  els.status.textContent = S.status; { const a = ACT_OF[S.id] || 5; $('act').textContent = `${a} · ${ACTS[a - 1]}`; } for (const bt of els.idx.children) bt.setAttribute('aria-current', String(+bt.dataset.go === i)); els.notes.innerHTML = S.notes;
   if (snd.on) snd.amb(S.amb);
   if (was !== S || location.hash) { try { history.replaceState(null, '', '#' + S.id); } catch (e) { location.hash = S.id; } }
 }
@@ -1323,7 +1395,7 @@ function frame() {
   const now = performance.now() / 1000, dt = Math.min(0.1, now - last); last = now; const S = SC[cur];
   if (running) { beat = (now - t0) / BEAT; if (auto && !intro && beat > S.dur + 3 && cur < SC.length - 1) go(cur + 1); }
   const b = Math.min(beat, S.dur);
-  S.update(b); endTags(); applyText(S, b);
+  S.update(b); planRooms(planWant); endTags(); applyText(S, b);
   schedule(S, beat);
   if (world === 'model') poseDoors();
   flash = Math.max(0, flash - dt / 0.45); els.dip.style.background = S.dipColor && flash <= 0 ? S.dipColor : ''; els.dip.style.opacity = Math.max(S.dip ? S.dip(b) : 0, flash * flash).toFixed(3);
