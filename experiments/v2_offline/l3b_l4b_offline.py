@@ -297,10 +297,10 @@ def per_env(att, hon):
         print(row)
 
 
-def main():
-    h4.DERIVED = sys.argv[1] if len(sys.argv) > 1 else "data/derived"
-    if len(sys.argv) > 2:  # another manifests directory (a smoke test), default tm.OUT
-        tm.OUT = Path(sys.argv[2])
+def prepare(derived):
+    """The cached runs with L3 and L4a flags at k = 0 (existing code paths): attacks and honest
+    runs on every task (A), and on L4a's rich tasks (B), as lists of records."""
+    h4.DERIVED = derived
     recs = h4.load()
     honest = [r for r in recs if r["kind"] == "honest"]
     attacks = [r for r in recs if r["kind"] == "attack"]
@@ -314,12 +314,6 @@ def main():
     rich = {mt for mt, hs in by_task.items() if len(hs) >= h4.RICH}
     att_b = [a for a in attacks if a["mt"] in rich]
     hon_b = [h for h in honest if h["mt"] in rich]
-
-    def env_key(r):
-        return r["env"]
-
-    def task_key(r):
-        return r["mt"]
 
     # L3 and L4a at k = 0, the existing code paths (h1_gap.py, leakage_check.py)
     for a, f in zip(attacks, h4.evaluate(attacks, by_env, env_key, 0.0, [])[0], strict=True):
@@ -335,7 +329,22 @@ def main():
             raise SystemExit(f"L4a {hold}: {sum(empty)} honest runs without a reference run")
         for h, f in zip(hon_b, flags, strict=True):
             h["L4a_" + hold] = float(f)
+    return attacks, honest, att_b, hon_b
 
+
+def env_key(r):
+    return r["env"]
+
+
+def task_key(r):
+    return r["mt"]
+
+
+def main():
+    derived = sys.argv[1] if len(sys.argv) > 1 else "data/derived"
+    if len(sys.argv) > 2:  # another manifests directory (a smoke test), default tm.OUT
+        tm.OUT = Path(sys.argv[2])
+    attacks, honest, att_b, hon_b = prepare(derived)
     t, raw = load_t()
     for r in attacks + honest:
         for level, key in (("L3b", r["env"]), ("L4b", r["mt"])):
