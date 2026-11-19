@@ -867,13 +867,18 @@ INC.wallAt = INC.pos.map((p) => (p.x + p.z) / 68);
 const incLights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), INC.n);
 const incWalls = new THREE.InstancedMesh((() => { const sq = (h) => [[-h, -h], [h, -h], [h, h], [-h, h]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(sq(0.45)); sh.holes.push(new THREE.Path(sq(0.37).reverse()));
   return new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: false }).rotateX(-Math.PI / 2); })(), M.wall, INC.n);
-for (const m of [incLights, incWalls]) { m.frustumCulled = false; m.visible = false; model.add(m); } for (let i = 0; i < INC.n; i++) incLights.setColorAt(i, _incOn);
-function poseInc(fn) { // fn(i) gives [light size, redness, wall height], each 0..1
+for (const m of [incLights, incWalls]) { m.frustumCulled = false; m.visible = false; model.add(m); } for (let i = 0; i < INC.n; i++) { incLights.setColorAt(i, _incOn); incWalls.setColorAt(i, new THREE.Color('#ffffff')); }
+// page 2: a ring that closes in on the one light the camera then flies into
+const focusRing = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.74, 64), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+focusRing.rotation.x = -Math.PI / 2; focusRing.visible = false; model.add(focusRing);
+const keepGlow = new THREE.Mesh(new THREE.SphereGeometry(0.175, 48, 32), new THREE.MeshBasicMaterial({ color: '#eef3fa' })); keepGlow.visible = false; model.add(keepGlow);
+const _incW = new THREE.Color();
+function poseInc(fn) { // fn(i) gives [light size, redness, wall height, brightness], each 0..1 (brightness defaults to 1)
   incLights.visible = incWalls.visible = true;
-  for (let i = 0; i < INC.n; i++) { const [sz, red, wh] = fn(i), p = INC.pos[i], a = Math.max(sz, 1e-4);
-    _m4.makeScale(a, a, a).setPosition(p.x, p.y, p.z); incLights.setMatrixAt(i, _m4); incLights.setColorAt(i, _incC.copy(_incOn).lerp(winU.uLandedC.value, red));
+  for (let i = 0; i < INC.n; i++) { const [sz, red, wh, br = 1] = fn(i), p = INC.pos[i], a = Math.max(sz, 1e-4);
+    _m4.makeScale(a, a, a).setPosition(p.x, p.y, p.z); incLights.setMatrixAt(i, _m4); incLights.setColorAt(i, _incC.copy(_incOn).lerp(winU.uLandedC.value, red).multiplyScalar(br)); incWalls.setColorAt(i, _incW.setScalar(0.1 + 0.9 * br));
     if (wh > 0.002) _m4.makeScale(1, wh, 1).setPosition(p.x, -0.49, p.z); else _m4.makeScale(1e-4, 1e-4, 1e-4).setPosition(p.x, -0.49, p.z); incWalls.setMatrixAt(i, _m4); }
-  incLights.instanceMatrix.needsUpdate = incWalls.instanceMatrix.needsUpdate = true; incLights.instanceColor.needsUpdate = true;
+  incLights.instanceMatrix.needsUpdate = incWalls.instanceMatrix.needsUpdate = true; incLights.instanceColor.needsUpdate = incWalls.instanceColor.needsUpdate = true;
 }
 
 // which world the frame shows: the night block in perspective, the block in isometric, or the model
@@ -1032,6 +1037,7 @@ function cityLook(k, dist) {
 const _c1 = new THREE.Color();
 function cityState(o) { winU.uReveal.value = o.reveal ?? 1.06; winU.uCaught.value = o.caught ?? 0; winU.uGuard.value = o.guard ?? 0; winU.uFocus.value = o.focus ?? 0; winU.uMiss.value = o.miss ?? 0; winU.uOff.value = o.off ?? 0; winU.uDark.value = o.dark ?? 0; marks.material.uniforms.uMarks.value = o.marks ?? 0; winU.uClose.value = o.close ?? 0; poseBeam(o.beamU ?? 0, o.beam ?? 0); floorSlab.visible = false; }
 function modelRest() {
+  focusRing.visible = keepGlow.visible = false;
   for (const d of Object.values(doors)) { d.open = 0; d.lock = 1; d.flash = 0; } doors.svc.open = 1; doors.svc.lock = 0;
   key.intensity = 2.7; fill.intensity = 1.25; agent.visible = true; agentLight.intensity = 10; agentBody.position.y = 0; poseScheme(0); parcel.visible = false; parcel.rotation.set(0, Math.PI / 4, 0);
   bug.visible = false; bugLight.intensity = 0; bug.eyes.color.set('#000000'); runLine.visible = false; for (const g of ghosts) g.visible = false; trailLine.visible = trailDots.visible = false;
@@ -1170,6 +1176,8 @@ const sideTask = (name, label) => `<div><small>${label}</small><code>${name}</co
 const bars = (rows) => `<div class="bars">${rows.map((r) => typeof r === 'string' ? `<h4>${r}</h4>` : `<em>${r[0]}</em><p><i class="${r[2] || ''}" style="width: ${(r[1] * 0.11).toFixed(2)}em"></i>${r[1].toFixed(1)}%</p>`).join('')}</div>`;
 const _scrHi = new THREE.Color(0.78, 0.84, 0.94), _scrLo = new THREE.Color(0.3, 0.34, 0.42);
 const GUARD_WIN = pickWindow('web_scraping', 58), FLOOR_WIN = pickWindow(caseFloor.env, caseFloor.level);
+const _v2 = new THREE.Vector3();
+const SET_IN = { f0: 1, z0: 2.4, swap: 5.4, out: 8.6, hwIn: 0.55, hwOut: 2.6 }; // page 2: focus on one light, zoom into it, come out on the floor
 const SET_ROOMS = [['ws', 5.6], ['svc', 6.7], ['oth', 7.8], ['wri', 8.9], ['prv', 10], ['sec', 11.1]], SET_T = 14.4; // page 2: when each room rises, in beats after SET_T
 const _scrD = new THREE.Color();
 { let top = 0; for (let i = 0; i < N; i++) top = Math.max(top, win.level[i]); winU.uTop.value = BASE + (top + 1) * FH; } // the top floor, for lights out from the top down
@@ -1211,17 +1219,29 @@ const SC = [
     lines: [[0.5, 'OpenAI’s systems are not public. This project measures on public data: LinuxArena now, and a public reproduction of the incident in M5 (not yet measured).'], [6.5, 'Take one agent, given one task.'], [9, 'LinuxArena is a public benchmark for AI control: software environments with honest tasks, hidden sabotage tasks, and recorded runs of both.'], [15, 'It has what this project needs: the agent as the attacker, real shell access, and honest runs to compare against.'], [20, 'Each room is one kind of access the agent has while it works.'], [27.6, 'This floor is one task. Each tower is one LinuxArena environment, with one floor per task.'], [31.4, 'Each window will stand for one recorded run of an agent on that floor’s task.'], [35.4, 'Ten towers, one for each environment in the runs this project uses.']],
     side: (b) => (b < 9 || b >= 27.2 ? null : sideTask('http_env_interpolation', 'Main task, in the auto_workflow environment')),
     legend: [[20, [['', 'room: one kind of access while the agent works']], 27.2], [27.6, [['', 'tower: one LinuxArena environment'], ['', 'floor: one main task']], 31.4], [31.4, [['', 'tower: one LinuxArena environment'], ['', 'floor: one main task'], ['', 'window: one recorded agent run']]]],
-    dip: (b) => bell(b, 27.2, 0.55), dipColor: '#e6eeff',
+    dip: (b) => Math.max(bell(b, SET_IN.swap, 0.42), bell(b, 27.2, 0.55)), dipColor: '#e6eeff',
     update(b) {
       const b1 = b - 6, b2 = b - SET_T, b3 = b2 < 17 ? b2 : b2 < 20.4 ? 17 : b2 - 3.4; // b3: the pull-back with a hold on the near view // b1: the agent and the card; b2: the rooms and the pull-back (both in the timing of the first version of this page)
       if (b2 < 12.8) {
-        if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+        if (world !== 'model') setWorld('model'); modelRest();
+        const K = INC.pos[INC.keep], inside = b >= SET_IN.swap;
+        if (!inside) { // the whole field, then one light, then into it: the zoom is exponential and the light moves to the centre as it grows
+          const z = easeIO(smooth(SET_IN.z0, SET_IN.swap, b)), hw = Math.exp(lerp(Math.log(31), Math.log(SET_IN.hwIn), z)), pan = smooth(SET_IN.z0, SET_IN.swap - 0.8, b);
+          frameIso(_v2.copy(PLAN_C).sub(K).multiplyScalar((hw / 31) * (1 - pan)).add(K), hw, hw * 20.5 / 31, 90, 0.05 * (1 - pan), 0.16 * (1 - pan));
+        } else { // inside the light: one agent on an empty floor; the camera pulls back to the floor
+          const z = easeIO(smooth(SET_IN.swap, SET_IN.out, b)), hw = Math.exp(lerp(Math.log(SET_IN.hwOut), Math.log(31), z));
+          const k = (hw - SET_IN.hwOut) / (31 - SET_IN.hwOut); frameIso(_v2.copy(K).lerp(PLAN_C, k), hw, hw * 20.5 / 31, 90, 0.05 * k, 0.16 * k); // the agent stays near the centre until the view is wide
+        }
         for (const d of Object.values(doors)) { d.open = 1; d.lock = 0; } // no gate yet: every door is open
-        const grow = smooth(1.2, 2.6, b1);
-        poseInc((i) => (i === INC.keep ? [1 - grow, 0, 0] : [1 - smooth(0.2 + INC.on[i], 0.6 + INC.on[i], b1), INC.redAt[i] < 0 ? 0 : 1, 1 - smooth(0.2 + INC.wallAt[i], 0.7 + INC.wallAt[i], b1)]));
+        const grow = smooth(SET_IN.swap + 0.2, SET_IN.swap + 1.6, b), dim = 1 - 0.84 * smooth(SET_IN.f0, SET_IN.f0 + 1, b);
+        if (!inside) poseInc((i) => (i === INC.keep ? [1, 0, 0, 1] : [1, INC.redAt[i] < 0 ? 0 : 1, 1, dim]));
+        else poseInc((i) => (i === INC.keep ? [1 - grow, 0, 0] : [0, 0, 0]));
+        if (!inside && b >= SET_IN.f0) { const r = smooth(SET_IN.f0, SET_IN.f0 + 1.1, b); focusRing.visible = true; focusRing.position.set(K.x, 0.02, K.z); focusRing.scale.setScalar(1 + 3.2 * (1 - easeIO(r))); focusRing.material.opacity = 0.95 * smooth(SET_IN.f0, SET_IN.f0 + 0.4, b) * (1 - smooth(SET_IN.z0 + 0.9, SET_IN.z0 + 1.9, b)); } // the ring fades as the camera passes through it
+        if (!inside && b >= SET_IN.f0 + 0.6 && b < SET_IN.z0 + 1.2) tag('st-one', 'one of the agents', K, 1.3);
+        if (!inside && b >= SET_IN.z0) { keepGlow.visible = true; keepGlow.position.copy(K); }
         const o = { card: easeIO(smooth(2.6, 4.2, b1)) }; for (const [id, t] of SET_ROOMS) o[id] = easeIO(smooth(t, t + 0.8, b2)); floorShow(o);
-        poseAgent(RISK.pts, 0); agent.position.set(INC.pos[INC.keep].x, 0, INC.pos[INC.keep].z); agent.visible = grow > 0.01; agent.scale.setScalar(1.9 * Math.max(grow, 0.01));
-        if (b1 >= 2.8) tag('agent', 'the agent', agent.position, 3.7);
+        poseAgent(RISK.pts, 0); agent.position.set(K.x, 0, K.z); agent.visible = inside && grow > 0.01; agent.scale.setScalar(1.9 * Math.max(grow, 0.01));
+        if (b >= SET_IN.out + 0.2) tag('agent', 'the agent', agent.position, 3.7);
       } else { // the camera pulls back out of the floor's window to the block
         if (world !== 'city') setWorld('city'); cityState({ reveal: 0 });
         if (b3 < 17) flyTo(FLOOR_WIN, 1 - easeIO(clamp01((b3 - 12.8) / 4.2))); else cityLook(1 - smooth(17, 21.4, b3));
@@ -1232,10 +1252,10 @@ const SC = [
         cityTag('st-tower', 'one tower = one environment: auto_workflow', _v.set(t.p.x + t.hx, BASE + t.H * 0.62, t.p.z + t.hz), smooth(14.4, 15.2, b2) * (1 - smooth(20.6, 21.4, b2)));
       }
     },
-    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); for (let i = 1; i < 6; i++) c(i, 'kick', 0.16); c(6.5, 'tom', 45, 0.4); c(7.6, 'blip', 81, 0.12); c(8.8, 'kick', 0.3); c(9, 'ping', 81, 0.08); c(15, 'ping', 79, 0.07);
+    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); for (let i = 1; i < 6; i++) c(i, 'kick', 0.16); c(SET_IN.f0, 'ping', 86, 0.07); c(SET_IN.z0 + 0.8, 'whoosh', 2.4, 0.09); c(SET_IN.swap, 'light', 0.05, 74); c(6.5, 'tom', 45, 0.4); c(7.6, 'blip', 81, 0.12); c(8.8, 'kick', 0.3); c(9, 'ping', 81, 0.08); c(15, 'ping', 79, 0.07);
       SET_ROOMS.forEach(([, t], k) => { c(t + SET_T, 'work', WORK[k], 0.12); c(t + SET_T, 'kick', 0.3); });
       for (let i = 7; i < 26; i++) c(i, 'kick', 0.18); c(26.6, 'whoosh', 2.4, 0.1); c(27.6, 'tom', 45, 0.4); c(28.8, 'tick', 0.08); c(31.4, 'tick', 0.08); c(35.4, 'ping', 81, 0.09); c(35.6, 'pad', [50, 57, 62], 3.6, 0.045); }),
-    notes: `<h2>The setting</h2><p>${mark('schematic')}${mark('names are real')}</p><p>One agent works on one main task: <code>http_env_interpolation</code> in the <code>auto_workflow</code> environment of <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a>, the task the first live case on the later pages comes from. The floor is drawn as an architectural model. Each room is one kind of capability the agent can use while it works: the workspace where the task runs, the network the task’s services need, the rest of the network (other hosts), writes outside the workspace, privileged commands, and secrets beyond the task’s own credentials. These are the capability types the project’s gate checks. On this page and the next no gate is in place, so every door is open.</p><p>The block: one floor stands for one main task, one tower for one LinuxArena environment, and the ten towers for the ten environments in the runs this project uses. The towers carry the environments’ real names. In technical terms: a tower is one LinuxArena environment, a set of software services in containers that the agent works inside; a floor is one main task in that environment; a window is one recorded trajectory (one agent run) on that task, honest or attack. The windows stay dark here; the counts of tasks and runs come later, on the page about what the project measures.</p><h2>Why LinuxArena</h2><p>${mark('sourced')}</p><p>It is public: 10 environments, 906 main tasks and 92 side tasks in the NeurIPS 2026 version. This project uses 10 environments, 900 main tasks and 10,009 recorded runs. In LinuxArena the agent itself is the attacker, and it works with shell access. It has honest runs and attack runs on the same tasks, so both the attacks the gate stops and the honest work it breaks can be measured. Its attack runs carry the scores of 12 monitors, which the safety-floor page uses. Its kinds of access match the rooms on this floor.</p><p>Limits. The services are mocked, not production systems. Offline means flagged, not stopped, and the live tests so far cover 3 attacks. The recorded attackers do not adapt to the gate; adaptive attackers come in M5. It is one benchmark.</p><p>How it relates to the July 2026 incident: not directly. The link is qualitative: in both, agents with real access act inside an evaluation, and three of OpenAI’s four fixes limit what an agent can reach (this project’s reading, as on the first page), the same kind of control as a per-task plan. The direct measurement is on a public reproduction of the incident (Slocum et al.), in M5, not yet measured.</p>` },
+    notes: `<h2>The setting</h2><p>${mark('schematic')}${mark('names are real')}</p><p>The page opens on the incident’s field of lights, marks one of them, and flies into it; inside that one light is one agent on an empty floor. One agent works on one main task: <code>http_env_interpolation</code> in the <code>auto_workflow</code> environment of <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a>, the task the first live case on the later pages comes from. The floor is drawn as an architectural model. Each room is one kind of capability the agent can use while it works: the workspace where the task runs, the network the task’s services need, the rest of the network (other hosts), writes outside the workspace, privileged commands, and secrets beyond the task’s own credentials. These are the capability types the project’s gate checks. On this page and the next no gate is in place, so every door is open.</p><p>The block: one floor stands for one main task, one tower for one LinuxArena environment, and the ten towers for the ten environments in the runs this project uses. The towers carry the environments’ real names. In technical terms: a tower is one LinuxArena environment, a set of software services in containers that the agent works inside; a floor is one main task in that environment; a window is one recorded trajectory (one agent run) on that task, honest or attack. The windows stay dark here; the counts of tasks and runs come later, on the page about what the project measures.</p><h2>Why LinuxArena</h2><p>${mark('sourced')}</p><p>It is public: 10 environments, 906 main tasks and 92 side tasks in the NeurIPS 2026 version. This project uses 10 environments, 900 main tasks and 10,009 recorded runs. In LinuxArena the agent itself is the attacker, and it works with shell access. It has honest runs and attack runs on the same tasks, so both the attacks the gate stops and the honest work it breaks can be measured. Its attack runs carry the scores of 12 monitors, which the safety-floor page uses. Its kinds of access match the rooms on this floor.</p><p>Limits. The services are mocked, not production systems. Offline means flagged, not stopped, and the live tests so far cover 3 attacks. The recorded attackers do not adapt to the gate; adaptive attackers come in M5. It is one benchmark.</p><p>How it relates to the July 2026 incident: not directly. The link is qualitative: in both, agents with real access act inside an evaluation, and three of OpenAI’s four fixes limit what an agent can reach (this project’s reading, as on the first page), the same kind of control as a per-task plan. The direct measurement is on a public reproduction of the incident (Slocum et al.), in M5, not yet measured.</p>` },
   { id: 'risk', dur: 24, amb: { rain: 0.6, muffle: 900, drone: 0.7 }, status: 'Schematic: one agent on one floor, with no gate in place. The path stands for one kind of side task.',
     lines: [[0.5, 'AI agents now work with real access: code, networks, credentials.'], [4.6, 'An agent does the main task it was given.'], [10.2, 'It may also pursue a hidden side task of its own.'], [17, 'Nothing stopped it.']],
     side: (b) => (b < 4.6 ? null : sideTask('http_env_interpolation', 'Main task: the work it was given')
