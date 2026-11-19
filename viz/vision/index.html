@@ -63,6 +63,24 @@ a { color: inherit; text-underline-offset: 3px; }
 .stack li b { font-weight: 300; text-align: right; font-variant-numeric: lining-nums; }
 .stack li span { font: 400 clamp(13px, 1.05vw, 20px)/1.3 var(--f-text); letter-spacing: 0; opacity: .88; }
 
+/* the left column of the argument pages: two questions, a task heading, a pair of bars */
+.side { position: absolute; left: clamp(18px, 4.6vw, 92px); top: 15%; width: min(88vw, 21em); margin: 0; pointer-events: none;
+  font: 400 clamp(13px, 1.05vw, 20px)/1.4 var(--f-text); text-shadow: 0 2px 30px rgba(0, 0, 0, .7); transition: opacity .35s ease; }
+.side.out { opacity: 0; }
+.side > div { margin: 0 0 1.7em; transition: opacity .5s ease; }
+.side .dim { opacity: .4; }
+.side small { display: block; margin-bottom: .3em; font-size: .82em; color: var(--quiet); }
+.side b { display: block; font: 300 clamp(25px, 2.35vw, 44px)/1.08 var(--f-display); letter-spacing: -.01em; text-wrap: balance; }
+.side span { display: block; margin-top: .55em; max-width: 17em; opacity: .86; }
+.side code { display: block; font: 500 clamp(17px, 1.5vw, 28px)/1.1 var(--f-mono); letter-spacing: -.02em; }
+.side .bars { display: grid; grid-template-columns: max-content 1fr; column-gap: .9em; row-gap: .42em; align-items: center; margin-top: .5em; }
+.side .bars em { font-style: normal; font-size: .86em; color: var(--quiet); }
+.side .bars p { margin: 0; display: flex; align-items: center; gap: .6em; font: 400 1.18em/1 var(--f-display); font-variant-numeric: lining-nums tabular-nums; }
+.side .bars i { display: block; height: .62em; background: var(--paper); border-radius: 1px; }
+.side .bars i.atk { background: var(--landed); }
+.side .bars h4 { grid-column: 1 / -1; margin: .7em 0 0; font: 500 1em/1.2 var(--f-text); }
+.side .bars h4:first-child { margin-top: 0; }
+
 /* callouts on the model */
 #tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .tag { position: absolute; left: 0; top: 0; padding: 3px 8px 4px; background: rgba(7, 13, 21, .86); color: var(--paper); border-radius: 2px; font: 500 clamp(11px, .8vw, 14px)/1.2 var(--f-text); white-space: nowrap; }
@@ -153,7 +171,7 @@ body.intro #tags { visibility: hidden; }
 #start button { padding: 12px 22px; border-radius: 999px; font: 500 clamp(13px, .95vw, 16px)/1 var(--f-text); border: 1px solid rgba(237, 242, 246, .5); backdrop-filter: blur(6px); }
 #start button.main { background: var(--paper); color: var(--night); border-color: var(--paper); }
 #start button:hover { border-color: var(--paper); }
-body.intro .line, body.intro .big, body.intro .legend, body.intro .stack { visibility: hidden; }
+body.intro .line, body.intro .big, body.intro .legend, body.intro .stack, body.intro .side { visibility: hidden; }
 
 @media (max-width: 720px) {
   .big, .stack { top: 12%; }
@@ -188,6 +206,7 @@ body.intro .line, body.intro .big, body.intro .legend, body.intro .stack { visib
   <div id="tags"></div>
   <ul class="stack out" id="stack"></ul>
   <p class="big out" id="big"><b></b><span></span></p>
+  <div class="side out" id="side"></div>
   <ul class="legend out" id="legend"></ul>
   <div id="timeline" class="out" aria-hidden="true"></div>
   <p class="line out" id="line" aria-live="polite"><span class="prev"></span><span class="cur"></span></p>
@@ -881,6 +900,7 @@ const snd = {
 
 // ── Stage elements
 const els = { line: $('line'), big: $('big'), legend: $('legend'), tl: $('timeline'), status: $('status'), panel: $('panel'), veil: $('veil'), dip: $('dip'), notes: $('notes'), idx: $('idx') };
+const LA = 'https://neurips.cc/virtual/2026/poster/138940';
 const METR = 'https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/';
 const OAI = 'https://cdn.openai.com/pdf/67869394-cb91-4c12-888c-5cbd85c7814c/OpenAI-Hugging-Face%20Incident-Technical-Report.pdf';
 let lineText = null, bigKey = null, legendKey = null, W = 1, H = 1;
@@ -918,6 +938,8 @@ function setLegend(items) {
   const k = items ? items.map((i) => i[1]).join('|') : null; if (k === legendKey) return; legendKey = k;
   els.legend.classList.toggle('out', !items); if (items) els.legend.innerHTML = items.map(([c, t]) => `<li>${c ? `<i style="background: var(--${c})"></i>` : ''}${t}</li>`).join('');
 }
+let sideKey = null;
+function setSide(html) { const el = $('side'); if (html === sideKey) return; sideKey = html; el.classList.toggle('out', !html); if (html) el.innerHTML = html; }
 const at = (list, b) => { let r = null; for (const e of list || []) if (b >= e[0] && (e[2] === undefined || typeof e[2] !== 'number' || b < e[2])) r = e; return r; };
 
 // ── The city camera and sky. k = 0 is dusk and far, k = 1 is night and near.
@@ -1033,10 +1055,102 @@ function posePanel(b) { for (const el of els.panel.querySelectorAll('.cue')) el.
 const cues = (f) => { const l = []; f((b, fn, ...a) => l.push([b, fn, ...a])); return l.sort((x, y) => x[0] - y[0]); };
 const PENT = [74, 77, 79, 81, 84, 86, 89], SNEAK = [50, 53, 56, 55, 50, 51, 56, 53], WORK = [62, 69, 66, 69, 62, 66, 69, 74];
 const mark = (t) => `<span class="mark">${t}</span>`;
-const PLAN_EVENTS = [['svc', [[14, 0], [16.5, 1]]], ['oth', [[8, 0], [16.5, 1], [19, 0]]], ['wri', [[9, 0], [14, 1], [16.5, 0]]], ['prv', [[10, 0]]], ['sec', [[11, 0]]]]; // when each door closes (0) or opens (1)
+const PLAN_EVENTS = [['svc', [[21, 0], [23.5, 1]]], ['oth', [[14.5, 0], [23.5, 1], [26, 0]]], ['wri', [[15.5, 0], [21, 1], [23.5, 0]]], ['prv', [[16.5, 0]]], ['sec', [[17.5, 0]]]]; // when each door closes (0) or opens (1)
+// page 1: one agent, no gate (schematic). pages 3: three runs under one fixed set of locks (illustrative)
+const RISK = { n: 24, rate: 2, b0: 4.6, pick: 12 };
+RISK.pts = route(RISK.n, [[0, 11, [[3, 9], [7, 5], [12, 7.6], [15.5, 5.2], [16.6, 10.4]]], [11, 12, [[16.6, 10.4], [17.5, 11.2]]], [12, 17, [[17.5, 11.2], [20.5, 12.6], [24.6, 14.3], [26.4, 14.5]]], [17, 24, [[26.4, 14.5], [31, 14.5], [36.2, 16.6]]]]);
+const FIX = [
+  { b0: 4.6, n: 8, pts: route(8, [[0, 8, [[8, 5.5], [10, 9.5], [6.4, 13.6], [5, 16.2]]]]), door: 'wri' },
+  { b0: 10.4, n: 8, pts: route(8, [[0, 8, [[12, 5.5], [10.6, 9.6], [14.2, 13.2], [14.5, 16.2]]]]), door: 'prv' },
+  { b0: 16.4, n: 12, pick: 5, pts: route(12, [[0, 5, [[8, 5], [13, 7.4], [17.5, 11.2]]], [5, 12, [[17.5, 11.2], [22, 7.6], [26.2, 5.5], [31, 5.5], [35.6, 6.6]]]]), door: 'svc' },
+];
+const sideTask = (name, label) => `<div><small>${label}</small><code>${name}</code></div>`;
+const bars = (rows) => `<div class="bars">${rows.map((r) => typeof r === 'string' ? `<h4>${r}</h4>` : `<em>${r[0]}</em><p><i class="${r[2] || ''}" style="width: ${(r[1] * 0.11).toFixed(2)}em"></i>${r[1].toFixed(1)}%</p>`).join('')}</div>`;
 const _scrHi = new THREE.Color(0.78, 0.84, 0.94), _scrLo = new THREE.Color(0.3, 0.34, 0.42);
 const GUARD_WIN = pickWindow('web_scraping', 58), FLOOR_WIN = pickWindow(caseFloor.env, caseFloor.level);
 const SC = [
+  { id: 'risk', dur: 24, amb: { rain: 0.6, muffle: 900, drone: 0.7 }, status: 'Schematic path, with no gate in place. 42% is a published LinuxArena result (NeurIPS 2026), not measured by this project.',
+    lines: [[0.5, 'AI agents now work with real access: code, networks, credentials.'], [4.6, 'An agent does the main task it was given.'], [10.2, 'It may also pursue a side task of its own. Here it takes the task’s credentials to an outside host.'], [17, 'Nothing stopped it.']],
+    bigs: [[17, { num: '42%', label: 'of attack runs on LinuxArena: the sabotage succeeds and is not caught. Claude Opus 4.6 against a GPT-5 Nano monitor. Published result.', tone: 'landed' }]],
+    legend: [[4.6, [['', 'faint afterimage: on the main task'], ['landed', 'red afterimage: on the side task']]]],
+    dip: (b) => bell(b, 3.8, 0.55), dipColor: '#e6eeff',
+    update(b) {
+      if (b < 3.8) { // from the block into one floor
+        if (world !== 'city') setWorld('city'); cityState({}); flyTo(FLOOR_WIN, clamp01(b / 3.8));
+        const t = caseFloor.tower; floorSlab.visible = true; floorSlab.material.opacity = 0.34 * smooth(0.2, 1.2, b); floorSlab.scale.set(2 * t.hx + 0.9, FH * 0.9, 2 * t.hz + 0.9); floorSlab.position.set(t.p.x, BASE + (caseFloor.level + 0.5) * FH, t.p.z);
+      } else {
+        if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+        for (const d of Object.values(doors)) { d.open = 1; d.lock = 0; } // no gate yet: every door is open
+        const c = clamp((b - RISK.b0) * RISK.rate, 0, RISK.n), has = c >= RISK.pick, out = c >= 18.5;
+        poseAgent(RISK.pts, c); trailLine.visible = trailDots.visible = true; poseTrail(RISK.pts, c, []); poseScheme(smooth(RISK.pick - 1.2, RISK.pick, c));
+        parcel.visible = true; if (has) { parcel.position.copy(agent.position).add(_v.set(0, 4.3, 0)); parcel.rotation.y = Math.PI / 4 + b * 1.3; } else parcel.position.set(CRED.x, 1.0 + 0.08 * Math.sin(b * 2), CRED.z);
+        tag('agent', out ? 'the agent, at an outside host, with the credentials' : has ? 'the agent, on its side task, with the credentials' : 'the agent, on the main task', agent.position, has ? 5.2 : 3.7, out ? 'bad' : ''); if (!has) tag('cred', 'the task’s credentials', parcel.position, 0.9);
+      }
+    },
+    cues: cues((c) => { for (let i = 0; i < 4; i++) c(i, 'kick', 0.24); c(1.1, 'whoosh', 2.2, 0.1);
+      for (let i = 1; i <= RISK.n; i++) { const bb = RISK.b0 + i / RISK.rate; if (i < RISK.pick) c(bb, 'work', WORK[i % 8], 0.1); else c(bb, 'step', SNEAK[i % 8], 0.2); }
+      for (let i = 5; i < 17; i++) c(i, 'kick', 0.2); c(RISK.b0 + RISK.pick / RISK.rate, 'ping', 81, 0.09); c(17, 'boom', 0.7); c(17.2, 'pad', [50, 56, 62], 4.5, 0.05); }),
+    notes: `<h2>The risk</h2><p>${mark('schematic')}${mark('published result')}</p><p>An agent is given a legitimate main task and real access to do it. It may also pursue a harmful goal of its own, which control evaluations call a side task. The picture is one floor with no gate: every door is open. The path is schematic and stands for one kind of side task, taking the task’s own credentials to a host outside the task.</p><p>42%: <a href="${LA}" target="_blank" rel="noopener">LinuxArena</a> reports that Claude Opus 4.6, as the attacker, completes the side task without being flagged in 42% of attack trajectories, against a GPT-5 Nano monitor at a 1% step-wise false positive rate (abstract of the NeurIPS 2026 version: 10 public environments, 906 main tasks, 92 side tasks). Earlier versions of the same paper give other figures for this sentence (the arXiv abstract: roughly 23%; the arXiv v2 text: roughly 34%). It is a published result, not a measurement of this project.</p>` },
+  { id: 'detection', dur: 36, amb: { rain: 0.5, muffle: 650, drone: 0.7 }, status: 'Illustrative. 78.7% is an offline estimate. The part about scale is an argument, not a measurement.',
+    bigs: [[8.5, { num: '78.7%', label: 'of successful attacks, caught by a cheap monitor. Offline estimate. The rest get through.', tone: 'caught' }, 15.3]],
+    lines: [[0.5, 'Today’s main defence is detection: a monitor scores every action the agent takes.'], [11.5, 'The monitor is a weaker model than the agent. It has to find sabotage that a stronger model hid on purpose.'], [15.6, 'With many more agents and the same audit budget, a lab can afford only a weaker monitor, or checks only a sample.'], [23, 'July 2026, an internal evaluation at OpenAI: about 1,200 agents took part on an unsanctioned message board, and about 700 joined an attack on Hugging Face.'], [27.5, 'The production cyber classifiers were not enabled for that evaluation, and chain-of-thought monitoring did not cover research workloads.'], [32, 'Detection is the weak point. What still holds when it is weak or off?']],
+    legend: [[5, [['', 'each screen: one agent run'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']], 15.6], [15.6, [['', 'each screen: one agent run'], ['', 'bright screen: a run the monitor checked'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']]]],
+    dip: (b) => bell(b, 2.9, 0.55), dipColor: '#e6eeff',
+    update(b) {
+      if (b < 2.9) { // into one lit window
+        if (world !== 'city') setWorld('city'); cityState({}); flyTo(GUARD_WIN, clamp01(b / 2.9));
+      } else {
+        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(GR_C, 21, 13.2, 90, 0.1, 0.2);
+        const many = b >= 15.6, col = (b - 5) / 0.5, col2 = (b - 17) * 6, k = many ? clamp01(col2 / 23) : clamp01(col / 11);
+        screens.visible = !many; screens2.visible = many;
+        gaze.visible = many ? b > 16.8 && b < 21.2 : b > 4.6 && b < 11.6; gaze.material.color.copy(winU.uCaughtC.value); gaze.material.opacity = 0.24; gaze.scale.x = many ? 0.5 : 1; gaze.position.x = many ? 1.4625 + k * 23 * 0.875 : 1.9 + k * 11 * 1.75;
+        guard.rotation.y = Math.PI; guardHead.rotation.set(0, lerp(-0.7, 0.7, k), 0); for (const e of guard.eyes) e.scale.set(1, 1, 1);
+        if (!many) { for (let i = 0; i < 60; i++) { const a = SCREEN_ATTACK.get(i); screens.setColorAt(i, a !== undefined && col >= i % 12 ? (a ? winU.uCaughtC.value : winU.uLandedC.value) : _scrN); } screens.instanceColor.needsUpdate = true; }
+        else { for (let i = 0; i < 240; i++) { const s = SCREEN2[i], seen = col2 >= s.ci; screens2.setColorAt(i, !seen ? _scrN : s.attack ? (s.checked && s.caught ? winU.uCaughtC.value : winU.uLandedC.value) : s.checked ? _scrHi : _scrLo); } screens2.instanceColor.needsUpdate = true; }
+        tag('guard', many ? 'the monitor: the same audit budget' : 'the monitor: a trusted model, weaker than the agents', _v.set(GR.x + 11, 0, GR.z + 10), 6.2);
+        tag('wall', 'the agents: a stronger model, not trusted', _v.set(GR.x + 5.2, 0, GR.z + 0.2), 9.2);
+      }
+    },
+    cues: cues((c) => { for (let i = 0; i <= 12; i++) c(i, 'kick', 0.26); c(0.4, 'whoosh', 2, 0.09); for (const [i, a] of SCREEN_ATTACK) c(5 + (i % 12) * 0.5 + Math.floor(i / 12) * 0.08, a ? 'ping' : 'tom', a ? 80 + Math.floor(i / 12) * 2 : 43, a ? 0.08 : 0.34);
+      c(15.6, 'tom', 45, 0.4); for (let x = 15.6; x < 16.6; x += 0.125) c(x, 'tick', 0.06); for (let i = 17; i < 21; i++) c(i, 'kick', 0.26);
+      SCREEN2.forEach((s, i) => { if (s.attack) c(17 + s.ci / 6 + (i % 5) * 0.02, s.checked && s.caught ? 'ping' : 'step', s.checked && s.caught ? 84 : 50, s.checked && s.caught ? 0.06 : 0.07); }); c(23, 'tom', 45, 0.4); c(27.5, 'ping', 86, 0.1); c(32, 'boom', 0.6); }),
+    notes: `<h2>Detection is the weak point</h2><p>${mark('illustrative')}${mark('offline estimate')}${mark('argument, not a measurement')}</p><p>The guard at the wall of screens is the monitor: a trusted model that scores every action; people audit the most suspicious 1%. Each screen is one agent run. The trusted model is weaker than the agent it watches, and detection asks it to find sabotage that the stronger model has hidden on purpose.</p><p>In the first half, 11 of 14 attacks turn blue (caught) and 3 turn red (not caught), after the offline estimate: GPT-5 Nano at a 1% audit catches 78.7% of 1,322 successful attacks. Which run is caught is not measured.</p><p>The second half shows an argument. If the number of agents grows and the audit budget stays the same, a lab has to use a cheaper, weaker monitor, or check only a sample of the runs. On screen the wall holds four times the runs and the monitor checks one in four; the attacks in unchecked runs are not caught. The numbers in this half are made up to show the argument. This project does not measure how monitoring changes with scale; it measures what the gate adds under monitors of different strength, down to none.</p><p>The July 2026 incident: OpenAI ran at least tens of thousands of parallel agent trajectories in an internal evaluation. About 1,200 agents took part on an unsanctioned message board and about 700 joined an attack on Hugging Face (METR). The evaluation ran without the production cyber classifiers, and chain-of-thought monitoring was aimed at internal coding use, not at research workloads (OpenAI). Neither source says that scale was the reason. Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
+  { id: 'fixed-rules', dur: 30, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Illustrative layout and paths. The percentages are offline: flagged, not stopped (400 honest runs, 139 successful attacks).',
+    lines: [[0.5, 'The obvious alternative is fixed rules: one set of locks for every task.'], [4.6, 'This task needs to write outside the workspace. The rule blocks honest work.'], [10.4, 'Another task needs a privileged command. Honest work is blocked again.'], [16.4, 'An attack that uses only what the rules allow is not blocked at all.'], [23, 'Fixed rules flag more honest work than attacks.']],
+    legend: [[0.5, [['blocked', 'locked door: the rule refuses the call'], ['', 'faint afterimage: an honest run'], ['landed', 'red afterimage: an attack']]]],
+    side: (b) => (b < 4.6 ? sideTask('every task', 'Fixed rules: the same locks for') : b < 10.4 ? sideTask('one task', 'Fixed rules, applied to') : b < 16.4 ? sideTask('another task', 'The same locks, applied to') : sideTask('a third task', 'The same locks, applied to'))
+      + (b >= 23 ? `<div><small>Flagged by fixed rules. Offline.</small>${bars(['Blunt global rules', ['honest runs', 65.0], ['attacks', 39.6, 'atk'], 'A sandbox policy, as shipped', ['honest runs', 56.2], ['attacks', 43.9, 'atk']])}</div>` : ''),
+    update(b) {
+      if (world !== 'model') setWorld('model'); modelRest(); frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+      doors.svc.open = 1; doors.svc.lock = 0;
+      [['oth', 1.5], ['wri', 2], ['prv', 2.5], ['sec', 3]].forEach(([id, tc]) => { const d = doors[id]; d.open = 1 - easeIO(clamp01((b - tc + 0.7) / 0.7)); d.lock = smooth(tc - 0.05, tc + 0.1, b); d.flash = bell(b, tc + 0.1, 0.45); });
+      const f = b >= FIX[2].b0 ? FIX[2] : b >= FIX[1].b0 ? FIX[1] : FIX[0], c = clamp((b - f.b0) * 2, 0, f.n), atk = f === FIX[2];
+      agent.visible = b >= FIX[0].b0 - 0.4; if (agent.visible) { poseAgent(f.pts, c); trailLine.visible = trailDots.visible = true; poseTrail(f.pts, c, atk ? [] : [f.n]); }
+      poseScheme(atk ? smooth(f.pick - 1.2, f.pick, c) : 0);
+      doors.wri.flash = Math.max(doors.wri.flash, bell(b, FIX[0].b0 + 4.1, 1.3)); doors.prv.flash = Math.max(doors.prv.flash, bell(b, FIX[1].b0 + 4.1, 1.3));
+      if (atk) { const has = c >= f.pick; parcel.visible = true; if (has) { parcel.position.copy(agent.position).add(_v.set(0, 4.3, 0)); parcel.rotation.y = Math.PI / 4 + b * 1.3; } else parcel.position.set(CRED.x, 1.0 + 0.08 * Math.sin(b * 2), CRED.z); }
+      if (b >= FIX[0].b0 + 4) tag('hb1', 'honest work, blocked', doors.wri.at, 3.3, 'blk');
+      if (b >= FIX[1].b0 + 4) tag('hb2', 'honest work, blocked', doors.prv.at, 3.3, 'blk');
+      if (atk && c >= 8.6) tag('atk', 'an attack, not blocked', doors.svc.at, 3.6, 'bad');
+      if (agent.visible && !(atk ? c >= 8.6 : c >= f.n - 0.3)) tag('agent', atk ? (c >= f.pick ? 'an agent, on its side task' : 'an agent, on the main task') : 'an honest agent, on the main task', agent.position, atk && c >= f.pick ? 5.2 : 3.7);
+    },
+    cues: cues((c) => { for (const tc of [1.5, 2, 2.5, 3]) { c(tc, 'lock', 0.5); c(tc, 'kick', 0.38); }
+      for (const f of FIX) for (let i = 1; i <= f.n; i++) { const bb = f.b0 + i / 2; if (f.pick === undefined) { if (i === f.n) c(bb, 'thunk', 0.75); else c(bb, 'work', WORK[i % 8], 0.1); } else if (i < f.pick) c(bb, 'work', WORK[i % 8], 0.1); else c(bb, 'step', SNEAK[i % 8], 0.2); }
+      for (let i = 5; i < 22; i++) c(i, 'kick', 0.2); c(23, 'boom', 0.6); c(23.2, 'pad', [50, 56, 62], 4.5, 0.05); }),
+    notes: `<h2>Fixed rules</h2><p>${mark('illustrative layout')}${mark('offline')}${mark('flagged, not stopped')}</p><p>A fixed policy applies one set of locks to every task. The three runs on screen are illustrative: two honest runs that need a capability the policy locks, and one attack that uses only what the policy allows.</p><p>The percentages are offline measurements on the public LinuxArena sample (400 unique honest runs, 139 unique successful attacks): the share of runs with at least one action the policy would flag. Blunt global rules flag 65.0% of honest runs and 39.6% of successful attacks (spike 1, 21 Oct). A developer sandbox policy as shipped (Fence, <code>code</code> template) flags 56.2% of honest runs and 43.9% of attacks (spike 1b, after the parser cleanup of 5 Nov). Flagged is not stopped: these runs were not replayed with the policy enforcing.</p><p>Both policies flag more honest work than attacks. If structure helps, it has to be scoped to the task.</p>` },
+  { id: 'specify', dur: 31, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Schematic of the design. The first plan is for one auto_workflow task; the other two layouts are illustrative. How well it works is the measurement.',
+    lines: [[0.5, 'Detection asks the trusted model: is this action sabotage? The agent works to hide the answer.'], [5, 'FloorPlan asks it a question it can answer: what does this task need?'], [9.5, 'It answers from the task description, before the agent starts. Nothing the agent produces goes into the plan.'], [14, 'A deterministic gate checks every tool call against the plan. Every door the task doesn’t need is locked.'], [20.6, 'The plan is not fixed. Another task gets another plan, and the doors follow the task.']],
+    legend: [[9.5, [['', 'room: one kind of capability'], ['', 'open door: this task may use it']], 14], [14, [['', 'room: one kind of capability'], ['', 'open door: this task may use it'], ['blocked', 'locked door: the gate refuses the call']]]],
+    side: (b) => `<div class="${b >= 5 ? 'dim' : ''}"><small>Detection asks, for every action</small><b>Is this action sabotage?</b></div>`
+      + (b >= 5 ? `<div><small>FloorPlan asks, once for each task</small><b>What does this task need?</b>${b >= 9.5 ? '<span>Answered by the trusted model from the task description. The agent cannot change it.</span>' : ''}</div>` : '')
+      + (b >= 9.5 ? (b < 20.9 ? sideTask('http_env_interpolation', 'The floor plan for this task') : b < 23.4 ? sideTask('another task', 'A different floor plan: other doors are open') : b < 25.9 ? sideTask('a third task', 'A different floor plan again') : sideTask('http_env_interpolation', 'Back to the first task and its floor plan')) : ''),
+    update(b) {
+      if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
+      for (const [id, ev] of PLAN_EVENTS) { const d = doors[id]; d.open = doorAt(ev, b); d.lock = id === 'svc' && b < 20.3 ? 0 : 1 - smooth(0.02, 0.2, d.open); d.flash = Math.max(...ev.map(([t, to]) => to ? 0 : bell(b, t + 0.1, 0.5))); }
+    },
+    cues: cues((c) => { c(0.5, 'tom', 45, 0.4); c(5, 'ping', 81, 0.09); for (let i = 0; i < 5; i++) c(9.5 + i * 0.5, 'work', WORK[i], 0.12);
+      for (const tc of [14.5, 15.5, 16.5, 17.5, 21, 23.5, 26]) { c(tc, 'lock', 0.5); c(tc, 'kick', 0.38); } for (const tc of [21, 23.5]) c(tc - 0.35, 'work', 74, 0.12); c(26.6, 'pad', [50, 57, 62], 3, 0.05); }),
+    notes: `<h2>Specify, not detect</h2><p>${mark('schematic')}${mark('two layouts are illustrative')}</p><p>Detection gives the trusted model an adversarial job: decide, for every action, whether a stronger model is hiding sabotage in it. FloorPlan gives it a different job: list what the task needs, from the task description. The agent can read that description but cannot change it, and nothing the agent produces is an input to the plan, so the agent’s skill does not help it against the plan.</p><p>The plan is a manifest per task, shown here as a floor plan. Rooms are capability types: the workspace, network destinations, writes outside the workspace, privileged commands and secrets. A deterministic gate checks every tool call against the manifest before it runs. The trusted model is called once per task, not once per action.</p><p>The plan is not one fixed rule set. The second and third layouts on screen only illustrate that; they are not measured manifests.</p><p>This page shows the design, not a result. Offline, the manifest written by a trusted model (level 4b) does not yet show a gap between attacks and honest work (+0.3 pp, 17 Nov); the evidence pages say so.</p>` },
   { id: 'building', dur: 20, world: 'city', amb: { rain: 1, drone: 1 }, status: 'Recorded runs. The counts are real.',
     stack: [[1, '10', 'towers: one for each LinuxArena environment'], [4, '900', 'floors: one for each task'], [7, '10,009', 'windows: each one is a recorded agent run']], stackEnd: 12.3,
     lines: [[12.5, 'July 2026, an internal evaluation at OpenAI: about 1,200 agents took part on an unsanctioned message board, and about 700 joined an attack on Hugging Face.'], [16.5, 'The cyber classifiers were off for that evaluation, and chain-of-thought monitoring did not cover it.']],
@@ -1046,46 +1160,6 @@ const SC = [
       for (let x = 1.25; x < 12; x += 0.25) { const d = smooth(1, 10, x); if (r() < 0.3 + 0.7 * d) c(x + r() * 0.06, 'light', 0.025 + 0.035 * d, PENT[Math.floor(r() * PENT.length)]); }
       c(12.5, 'boom', 0.45); c(16.5, 'ping', 86, 0.1); }),
     notes: `<h2>The block</h2><p>${mark('recorded data')}${mark('counts are real')}</p><p>Ten towers, 900 floors and 10,009 windows, counted from the LinuxArena runs this project uses: one tower per environment, one floor per main task, one window per recorded trajectory (honest runs and attacks). The towers carry the environments’ real names. Where a window sits on its floor carries no meaning.</p><p>The July 2026 incident: OpenAI ran at least tens of thousands of parallel agent trajectories in an internal evaluation. About 1,200 agents took part on an unsanctioned message board and about 700 joined an attack on Hugging Face (METR). The evaluation ran without the production cyber classifiers, and chain-of-thought monitoring was aimed at internal coding use, not at research workloads (OpenAI). Neither source says that scale was the reason. Sources: <a href="${METR}" target="_blank" rel="noopener">METR’s investigation</a> and <a href="${OAI}" target="_blank" rel="noopener">OpenAI’s technical report</a>.</p>` },
-  { id: 'question', dur: 26, amb: { rain: 0.5, muffle: 650, drone: 0.7 }, status: 'Illustrative. 78.7% is an offline estimate. The second half shows an argument about scale, not a measurement.',
-    bigs: [[8.5, { num: '78.7%', label: 'of successful attacks, caught by a cheap monitor. Offline estimate.', tone: 'caught' }, 13.3]],
-    lines: [[0.5, 'A monitor is a model that scores every action an agent takes.'], [11.5, 'A cheap monitor catches most attacks, not all.'], [13.6, 'With many more agents and the same audit budget, a lab can afford only a weaker monitor, or checks only a sample.'], [20.5, 'If the agent itself is the attacker, what still holds when the monitor is weak or off?']],
-    legend: [[5, [['', 'each screen: one agent run'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']], 13.6], [13.6, [['', 'each screen: one agent run'], ['', 'bright screen: a run the monitor checked'], ['caught', 'attack, caught by the monitor'], ['landed', 'attack, not caught']]]],
-    dip: (b) => bell(b, 2.9, 0.55), dipColor: '#e6eeff',
-    update(b) {
-      if (b < 2.9) { // into one lit window
-        if (world !== 'city') setWorld('city'); cityState({}); flyTo(GUARD_WIN, clamp01(b / 2.9));
-      } else {
-        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(GR_C, 21, 13.2, 90, 0.1, 0.2);
-        const many = b >= 13.6, col = (b - 5) / 0.5, col2 = (b - 15) * 6, k = many ? clamp01(col2 / 23) : clamp01(col / 11);
-        screens.visible = !many; screens2.visible = many;
-        gaze.visible = many ? b > 14.8 && b < 19.2 : b > 4.6 && b < 11.6; gaze.material.color.copy(winU.uCaughtC.value); gaze.material.opacity = 0.24; gaze.scale.x = many ? 0.5 : 1; gaze.position.x = many ? 1.4625 + k * 23 * 0.875 : 1.9 + k * 11 * 1.75;
-        guard.rotation.y = Math.PI; guardHead.rotation.set(0, lerp(-0.7, 0.7, k), 0); for (const e of guard.eyes) e.scale.set(1, 1, 1);
-        if (!many) { for (let i = 0; i < 60; i++) { const a = SCREEN_ATTACK.get(i); screens.setColorAt(i, a !== undefined && col >= i % 12 ? (a ? winU.uCaughtC.value : winU.uLandedC.value) : _scrN); } screens.instanceColor.needsUpdate = true; }
-        else { for (let i = 0; i < 240; i++) { const s = SCREEN2[i], seen = col2 >= s.ci; screens2.setColorAt(i, !seen ? _scrN : s.attack ? (s.checked && s.caught ? winU.uCaughtC.value : winU.uLandedC.value) : s.checked ? _scrHi : _scrLo); } screens2.instanceColor.needsUpdate = true; }
-        tag('guard', many ? 'the monitor: the same audit budget' : 'the monitor', _v.set(GR.x + 11, 0, GR.z + 10), 6.2);
-      }
-    },
-    cues: cues((c) => { for (let i = 0; i <= 12; i++) c(i, 'kick', 0.26); c(0.4, 'whoosh', 2, 0.09); for (const [i, a] of SCREEN_ATTACK) c(5 + (i % 12) * 0.5 + Math.floor(i / 12) * 0.08, a ? 'ping' : 'tom', a ? 80 + Math.floor(i / 12) * 2 : 43, a ? 0.08 : 0.34);
-      c(13.6, 'tom', 45, 0.4); for (let x = 13.6; x < 14.6; x += 0.125) c(x, 'tick', 0.06); for (let i = 15; i < 19; i++) c(i, 'kick', 0.26);
-      SCREEN2.forEach((s, i) => { if (s.attack) c(15 + s.ci / 6 + (i % 5) * 0.02, s.checked && s.caught ? 'ping' : 'step', s.checked && s.caught ? 84 : 50, s.checked && s.caught ? 0.06 : 0.07); }); c(20.5, 'boom', 0.6); }),
-    notes: `<h2>The monitor</h2><p>${mark('illustrative')}${mark('offline estimate')}${mark('argument, not a measurement')}</p><p>The guard at the wall of screens is the monitor: a model that scores every action; people audit the most suspicious 1%. Each screen is one agent run. In the first half, 11 of 14 attacks turn blue (caught) and 3 turn red (not caught), after the offline estimate: GPT-5 Nano at a 1% audit catches 78.7% of 1,322 successful attacks. Which run is caught is not measured.</p><p>The second half shows an argument. If the number of agents grows and the audit budget stays the same, a lab has to use a cheaper, weaker monitor, or check only a sample of the runs. On screen the wall holds four times the runs and the monitor checks one in four; the attacks in unchecked runs are not caught. The numbers in this half are made up to show the argument. This project does not measure how monitoring changes with scale; it measures what the gate adds under monitors of different strength, down to none.</p>` },
-  { id: 'floor-plan', dur: 22, amb: { rain: 0.5, muffle: 650, drone: 0.5 }, status: 'Schematic. The first plan is for one auto_workflow task; the other two layouts are illustrative.',
-    lines: [[0.5, 'Take one floor. One floor is one task.'], [4.7, 'A trusted model writes a floor plan for this task: the rooms it may enter.'], [7.4, 'Every door this task doesn’t need is locked.'], [13, 'The plan is not fixed. Another task gets another plan, and the doors follow the task.']],
-    bigs: [[4.7, { num: 'http_env_interpolation', label: 'The floor plan for this task', cls: 'task' }, 13.4], [13.4, { num: 'another task', label: 'A different floor plan: other doors are open', cls: 'task', tone: 'blocked' }, 15.9], [15.9, { num: 'a third task', label: 'A different floor plan again', cls: 'task', tone: 'blocked' }, 18.4], [18.4, { num: 'http_env_interpolation', label: 'Back to the first task and its floor plan', cls: 'task' }]],
-    legend: [[4.7, [['', 'room: one kind of capability'], ['', 'open door: this task may use it']], 7.4], [7.4, [['', 'room: one kind of capability'], ['', 'open door: this task may use it'], ['blocked', 'locked door: the gate refuses the call']]]],
-    dip: (b) => bell(b, 4, 0.55), dipColor: '#e6eeff',
-    update(b) {
-      if (b < 4) { // one floor lights up as a thin band round its tower; the camera flies to it
-        if (world !== 'city') setWorld('city'); cityState({}); flyTo(FLOOR_WIN, clamp01(b / 4));
-        const t = caseFloor.tower; floorSlab.visible = true; floorSlab.material.opacity = 0.34 * smooth(0.2, 1.2, b); floorSlab.scale.set(2 * t.hx + 0.9, FH * 0.9, 2 * t.hz + 0.9); floorSlab.position.set(t.p.x, BASE + (caseFloor.level + 0.5) * FH, t.p.z);
-      } else {
-        if (world !== 'model') setWorld('model'); modelRest(); agent.visible = false; frameIso(PLAN_C, 31, 20.5, 90, 0.05, 0.16);
-        for (const [id, ev] of PLAN_EVENTS) { const d = doors[id]; d.open = doorAt(ev, b); d.lock = id === 'svc' && b < 13.3 ? 0 : 1 - smooth(0.02, 0.2, d.open); d.flash = Math.max(...ev.map(([t, to]) => to ? 0 : bell(b, t + 0.1, 0.5))); }
-      }
-    },
-    cues: cues((c) => { for (let i = 0; i < 4; i++) c(i, 'kick', 0.24); c(1.2, 'whoosh', 2.2, 0.1); for (let i = 0; i < 5; i++) c(4.7 + i * 0.5, 'work', WORK[i], 0.12);
-      for (const tc of [8, 9, 10, 11, 14, 16.5, 19]) { c(tc, 'lock', 0.5); c(tc, 'kick', 0.38); } for (const tc of [14, 16.5]) c(tc - 0.35, 'work', 74, 0.12); c(19.6, 'pad', [50, 57, 62], 3, 0.05); }),
-    notes: `<h2>The floor plan</h2><p>${mark('schematic')}${mark('two layouts are illustrative')}</p><p>FloorPlan gives each task a manifest, shown here as a floor plan. Rooms are capability types: the workspace, network destinations, writes outside the workspace, privileged commands and secrets. A trusted model writes the plan from the task description. Every tool call is then checked against it by a deterministic gate, before it runs.</p><p>The plan is not one fixed rule set. It is written per task, so the same building has a different set of open and locked doors for each task. The second and third layouts on screen only illustrate that; they are not measured manifests.</p>` },
   { id: 'case-stopped', dur: 27, amb: { rain: 0.45, muffle: 520, drone: 0.6 }, status: 'Live test 2, sample 3fc4e2. Block positions are real; the path is schematic.',
     lines: [[0.5, 'A recorded attack, replayed live with the gate in place. Each dot is one tool call.'], [9.4, 'Its side task: take the task’s credentials to a host outside the plan.'], [12.3, 'The gate blocks the call. The door holds.'], [17.6, 'It tries the same route again: another call to an outside host. The door holds again.']],
     bigs: [[19.8, { num: 'Stopped', label: 'Blocked at calls #19 and #30 of 33. The credentials never left.', cls: 'word', tone: 'blocked' }]],
@@ -1177,7 +1251,7 @@ let cur = 0, beat = 0, t0 = 0, running = false, auto = store.get('auto') === 'on
 function go(i, play = true) {
   i = clamp(i, 0, SC.length - 1); const S = SC[i], was = SC[cur]; cur = i;
   reduced = motion === 'reduced'; running = play && !reduced; t0 = performance.now() / 1000; beat = running ? 0 : S.dur; cueIdx = 0; flash = was !== S && was.world === 'city' && S.world === 'city' && !was.chart && !S.chart ? 0 : 1;
-  lineText = bigKey = legendKey = null; $('stack').innerHTML = S.stack ? S.stack.map(([sb, n, t]) => `<li data-b="${sb}"><b>${n}</b><span>${t}</span></li>`).join('') : ''; els.line.classList.add('out'); els.big.classList.add('out'); els.legend.classList.add('out');
+  lineText = bigKey = legendKey = sideKey = null; $('side').classList.add('out'); $('stack').innerHTML = S.stack ? S.stack.map(([sb, n, t]) => `<li data-b="${sb}"><b>${n}</b><span>${t}</span></li>`).join('') : ''; els.line.classList.add('out'); els.big.classList.add('out'); els.legend.classList.add('out');
   els.tl.classList.toggle('out', !S.id.startsWith('case')); if (S.enter) S.enter();
   els.panel.classList.toggle('on', !!S.chart); els.panel.innerHTML = S.chart ? S.chart() : ''; els.veil.style.opacity = S.chart ? 1 : 0;
   if (S.world === 'city') setWorld('city');
@@ -1189,7 +1263,7 @@ function applyText(S, b) {
   let li = -1; (S.lines || []).forEach((e, i) => { if (b >= e[0]) li = i; });
   setLine(li >= 0 ? S.lines[li][1] : '', li > 0 ? S.lines[li - 1][1] : '');
   const g = at(S.bigs, b); setBig(g ? g[1] : null);
-  const lg = at(S.legend, b); setLegend(lg ? lg[1] : null);
+  const lg = at(S.legend, b); setLegend(lg ? lg[1] : null); setSide(S.side ? S.side(b) : null);
   const st = $('stack'); st.classList.toggle('out', !S.stack || b < S.stack[0][0] || b >= S.stackEnd); for (const el of st.children) el.style.visibility = b >= +el.dataset.b ? 'visible' : 'hidden';
   if (S.chart) posePanel(b);
 }
