@@ -2,14 +2,14 @@
 
 One self-contained three.js page that makes FloorPlan's argument in seventeen scenes, about five
 minutes, in five acts shown under the wordmark. 1 Background: the July 2026 incident as METR and
-OpenAI report it; the setting (one agent, one task, LinuxArena and why it is used, the block).
-2 The problem: the risk; detection is the weak point (the guard falls asleep: the monitor is off);
+OpenAI report it, with a simulated message board; the setting (one agent, one task, LinuxArena and why it is used, the block).
+2 The problem: the risk; detection is the weak point (the guard falls asleep and snores: the monitor is off);
 fixed rules fail. 3 The idea: specify, not detect. 4 How it works: task description, trusted model,
 manifest, gate, one refused call; level 3 and level 4b. 5 Results: what the project measures (ends by
 flying into the first task's floor); two live test 2 cases; the ceiling; what the gate adds across
 monitor strength (level 3); level 3 and level 4b on one metric; what the trusted model's plan leaves
 out; the attacker ladder; the frozen outcome table; and the close: what the results mean so far
-(offline), then the two open questions. Brief: Core
+(offline), then the two open questions, after the lights go out from the top floor down. Brief: Core
 `10-projects/tara-capstone/experiments/spike3-vision.md` (v3.1 brief and v3.1 build notes). Private
 until 12 Dec.
 
@@ -58,7 +58,7 @@ and the frozen outcome table (10 Nov). LinuxArena's published figure (42%, NeurI
 the notes of scene 4, never next to this project's figures (different denominator).
 
 What is illustrative: where a window sits on its floor; which windows turn blue, amber or red (the
-shares follow offline estimates); where the incident's lights sit and its walls; the manifest excerpt on
+shares follow offline estimates); where the incident's lights sit and its walls; the message board's posts on scene 1 (simulated, not quotes, no attack details); the manifest excerpt on
 scene 7 (in the shape of Fence's `fence.json`, not written by the trusted model); the agent's path in the
 two cases and on scene 7 (the blocked call numbers are real). The task description excerpt on scene 7 is
 real.
