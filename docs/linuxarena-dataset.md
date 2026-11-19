@@ -5,6 +5,7 @@ What each file is, what one record looks like, and the traps our scripts handle.
 - **Source:** Hugging Face `anonymouslinuxarena/linuxarena-public`, licence CC-BY-4.0. Downloaded 2026-10-30 into `data/`, which is gitignored and never committed.
 - **Where the descriptions come from:** field descriptions quote the dataset's Croissant metadata where it has one. Value lists, counts and lengths come from profiling the files.
 - **Scripts that read it:** `experiments/spike1_capability/` (`classify.py`, `classify_fence.py`).
+- **Running and replaying the logs with Control Tower:** [control-tower.md](control-tower.md).
 
 ## 1. The files
 
