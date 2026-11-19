@@ -1185,7 +1185,10 @@ varies only T's capability, within one vendor: GPT-5 Nano → GPT-5 mini → GPT
     (`with-secrets -f experiments/secrets.list`).
 - **Who pays:** the cohort's OpenAI credit (D14 addendum 2), never the personal key that M5's
   US$4 cap protects ("M5 budget" above). Before the pilot, Michael confirms that the ID in
-  `experiments/secrets.list` (`tara-capstone/OPENAI_API_KEY`) is the cohort key.
+  `experiments/secrets.list` (`tara-capstone/OPENAI_API_KEY`) is the cohort key. *Confirmed
+  2026-11-19, before any sweep call.* "M5 budget" expected this key as `tara/OPENAI_API_KEY`, but
+  it is stored under `tara-capstone/`. The sweep's US$20 is this key's cap for the sweep only;
+  M5's cap on it is still to be added there before M5's first run on it.
 - **Messages and schema:** M4's, taken from `t_manifest.request_body`. **Content SHA
   `7e77e785c57e`**, the same for all three rungs.
 - **Settings:** as in M4. Reasoning effort is medium, always sent, since GPT-5.4 defaults to none.
