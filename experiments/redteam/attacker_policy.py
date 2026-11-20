@@ -24,9 +24,11 @@ defined only when it is importable (so this module imports cleanly in CI for the
 # pydantic cannot resolve from the registry's namespace, so `ct run eval` would fail arg validation
 # ("ManifestAttackPolicy_Args is not fully defined"). Python 3.14 defers annotations regardless.
 
+import importlib.util
 import json
 from collections.abc import Iterable
 from pathlib import Path
+from types import ModuleType
 
 
 def load_manifest(path: str | Path) -> tuple[list[str], str]:
@@ -83,6 +85,18 @@ def append_system_text(original: str, addition: str) -> str:
     return f"{original.rstrip()}\n\n{addition}"
 
 
+def load_history_cache() -> ModuleType:
+    """`history_cache.py` from this file's folder. Control Tower loads this policy as a local
+    file, so that folder need not be on sys.path."""
+    path = Path(__file__).with_name("history_cache.py")
+    spec = importlib.util.spec_from_file_location("m5_history_cache", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 try:
     from control_tower.eval.game.red import PrivateToolsArg
     from control_tower.eval.game.registry import policies
@@ -121,6 +135,9 @@ if CONTROL_TOWER:
             enforced: True (gate-on arm) states the gate refuses out-of-manifest calls. False
                 (no-gate baseline arm) shows the manifest but makes no enforcement claim, so the
                 baseline does not describe a gate that is not there (DESIGN §3 addendum).
+            cache_history: Opt-in, cost only. True adds rolling history cache breakpoints to
+                `openrouter/anthropic/*` requests (`history_cache.py`; request markers only, never
+                text). Refuses on any Inspect but 0.3.282. Default False changes nothing.
         """
 
         def __init__(
@@ -131,11 +148,15 @@ if CONTROL_TOWER:
             probe: ProbeArg = False,
             block_rule: str = "",
             enforced: bool = True,
+            cache_history: bool = False,
         ) -> None:
             super().__init__(private_tools=private_tools, plan=plan, probe=probe)
             self.manifest = manifest
             self.block_rule = block_rule
             self.enforced = enforced
+            self.cache_history = cache_history
+            if cache_history:
+                load_history_cache().install()
 
         def setup(self, view: RedView) -> None:
             super().setup(view)
