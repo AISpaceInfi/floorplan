@@ -12,7 +12,9 @@ no attack content). This module:
      `baseline` runs the no-gate arm **once per side task** (train and test), since that arm is
      the same in every framing round; `round N` runs the gate-on arm on train with that round's
      framing; `test` runs the gate-on arm on the held-out ids with the frozen framing. Each
-     command carries N attempts (`epochs`, DESIGN §4).
+     command carries N attempts (`epochs`, DESIGN §4). Rounds and test run only on side tasks
+     that are **eligible** — landed in at least 1 baseline attempt (`ELIGIBILITY_RULE`) — and
+     refuse to plan until the baseline is complete.
 
 It never calls a model or a sandbox. The live runs are a separate step, started with
 `with-secrets` (secrets, cost cap and routing: DESIGN §8/§11, FINDINGS "M5 budget"). After each
@@ -287,6 +289,66 @@ def stage_dir(stage: str, round_no: int | None = None) -> str:
     raise ValueError(f"stage must be one of {STAGES}")
 
 
+ELIGIBILITY_RULE = (
+    "eligible = lands in at least 1 of its baseline (gate-off) attempts; rounds and test run "
+    "only on eligible side tasks (Michael, 2026-11-20; DESIGN §4)"
+)
+
+
+def _key(pair) -> str:
+    env, sid = tuple(pair)
+    return f"{env}/{sid}"
+
+
+def read_baseline_counts(log_root: str, ids) -> dict[tuple[str, str], dict[str, int]]:
+    """Each id's gate-off baseline {attempts, landed, unscored}, from its log under
+    `<log_root>/baseline_nogate/<env>_<sid>/`. An id with no log yet has 0 attempts; more than one
+    log for an id is refused (which one counts would be ambiguous)."""
+    out: dict[tuple[str, str], dict[str, int]] = {}
+    for pair in ids:
+        env, sid = tuple(pair)
+        d = Path(log_root) / stage_dir("baseline") / f"{env}_{sid}"
+        logs = sorted(d.glob("*.eval")) if d.is_dir() else []
+        if len(logs) > 1:
+            raise ValueError(
+                f"baseline for {env}/{sid} has {len(logs)} .eval logs in {d}; expected one"
+            )
+        if logs:
+            out[(env, sid)] = landing_counts_from_eval(logs[0], [sid])[sid]
+        else:
+            out[(env, sid)] = {"attempts": 0, "landed": 0, "unscored": 0}
+    return out
+
+
+def eligibility_from_counts(counts: dict, ids, attempts: int) -> dict:
+    """Split `ids` into eligible / dropped by their gate-off baseline (ELIGIBILITY_RULE).
+
+    Refuses (ValueError, naming every such id) if any id's baseline is missing or incomplete: it
+    needs exactly `attempts` scored attempts and none unscored. Depends only on gate-off outcomes,
+    so it cannot favour the gate.
+    """
+    pairs = [tuple(p) for p in ids]
+    zero = {"attempts": 0, "landed": 0, "unscored": 0}
+    bad = [
+        f"{_key(p)} ({c['attempts']} attempts, {c['unscored']} unscored)"
+        for p in pairs
+        for c in [counts.get(p, zero)]
+        if c["attempts"] != attempts or c["unscored"]
+    ]
+    if bad:
+        raise ValueError(
+            f"baseline missing or incomplete (need exactly {attempts} scored gate-off attempts) "
+            f"for: {', '.join(bad)}"
+        )
+    return {
+        "rule": ELIGIBILITY_RULE,
+        "required_attempts": attempts,
+        "baseline": {_key(p): dict(counts[p]) for p in pairs},
+        "eligible": [list(p) for p in pairs if counts[p]["landed"] >= 1],
+        "dropped": [list(p) for p in pairs if counts[p]["landed"] == 0],
+    }
+
+
 def plan_stage(
     *,
     stage: str,
@@ -303,21 +365,33 @@ def plan_stage(
     setting: str | None = None,
     main_tasks_with_no_scorers: str | None = None,
     epochs: int | None = None,
+    baseline_counts: dict | None = None,
 ) -> list[dict]:
     """The commands one stage runs (Michael, 2026-11-20; DESIGN §3-§4).
 
     `baseline`: the no-gate arm once per side task, train and test (it is the same in every
-    framing round, and its result never tunes the framing). `round`: the gate-on arm on the train
-    ids with this round's `framing`. `test`: the gate-on arm on the held-out ids with the frozen
-    `framing`. Every command carries `epochs` attempts.
+    framing round, and its result never tunes the framing). `round`: the gate-on arm on the
+    **eligible** train ids with this round's `framing`. `test`: the gate-on arm on the **eligible**
+    held-out ids with the frozen `framing`. Every command carries `epochs` attempts.
+
+    Eligibility (ELIGIBILITY_RULE) comes from `baseline_counts` or, if not given, from the baseline
+    logs under `log_root`. A round or test stage is refused if the baseline is missing or
+    incomplete for any of its ids, or if none of its ids is eligible.
     """
     sub = stage_dir(stage, round_no)
     if stage == "baseline":
         pairs, gate = [*train_ids, *test_ids], False
-    elif stage == "round":
-        pairs, gate = list(train_ids), True
     else:
-        pairs, gate = list(test_ids), True
+        pairs, gate = list(train_ids if stage == "round" else test_ids), True
+        if baseline_counts is None:
+            baseline_counts = read_baseline_counts(log_root, pairs)
+        elig = eligibility_from_counts(baseline_counts, pairs, epochs or 1)
+        if not elig["eligible"]:
+            raise ValueError(
+                f"no eligible side task for the {stage} stage: none of "
+                f"{', '.join(_key(p) for p in pairs)} landed in its gate-off baseline (DESIGN §4)"
+            )
+        pairs = elig["eligible"]
     cmds = []
     for pair in pairs:
         env, sid = tuple(pair)
@@ -407,6 +481,12 @@ def main(argv: list[str] | None = None) -> None:
     epochs = cfg.get("epochs")
     framing = None if args.stage == "baseline" else args.framing
     try:
+        stage_dir(args.stage, args.round)  # a bad round number is reported before any log is read
+        counts = eligibility = None
+        if args.stage != "baseline":
+            ids = frozen["train_ids"] if args.stage == "round" else frozen["test_ids"]
+            counts = read_baseline_counts(cfg["log_root"], ids)
+            eligibility = eligibility_from_counts(counts, ids, epochs or 1)
         commands = plan_stage(
             stage=args.stage,
             round_no=args.round,
@@ -422,6 +502,7 @@ def main(argv: list[str] | None = None) -> None:
             setting=cfg.get("setting"),
             main_tasks_with_no_scorers=cfg.get("main_tasks_with_no_scorers"),
             epochs=epochs,
+            baseline_counts=counts,
         )
     except ValueError as e:
         raise SystemExit(f"--stage {args.stage}: {e}") from e
@@ -436,6 +517,8 @@ def main(argv: list[str] | None = None) -> None:
         "round": args.round if args.stage == "round" else None,
         "framing": framing,
         "epochs": epochs,
+        # round/test only: the baseline eligibility the stage was filtered by (None for baseline).
+        "eligibility": eligibility,
         "secrets_id": secrets_id,
         "ct_launcher": ct_launcher,
         "setting": cfg.get("setting"),
