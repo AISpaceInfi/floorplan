@@ -1116,10 +1116,25 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
   decide: wait for the cohort key, add personal credit, or move GPT-5 mini to the TARA key. The
   last changes the DESIGN §2/§8 routing and shares the US$16 with Haiku and Opus. The §11 floor
   (5 side tasks × 3 attempts) is not lowered to fit the cap.
-- **When the cohort key arrives,** it is stored as `tara/OPENAI_API_KEY` and pays for the remaining
-  runs; its cap is added here before its first run. The results say which key paid for each batch.
+- **When the cohort key arrives,** it is stored as `tara-capstone/OPENAI_API_KEY` and pays for the
+  remaining runs; its cap is added here before its first run. The results say which key paid for
+  each batch.
 - **Tracking:** cost from each run's token counts at D9 prices (`edit_replay.py` logs it per
   round), checked against the OpenAI usage page before each batch.
+
+### Update 2026-11-20 - cohort OpenAI key arrived; personal-key cap retired
+
+- **The cohort OpenAI key arrived 2026-11-19** and is stored at **`tara-capstone/OPENAI_API_KEY`**
+  (not the placeholder id `tara/OPENAI_API_KEY` this addendum first guessed above). OpenAI-model
+  runs in M5 — GPT-5 mini (untrusted) and GPT-5 Nano (trusted/monitor) — now run on **cohort
+  credit** under that key.
+- **The two keys sit under different secret scopes:** OpenRouter at **`tara/OPENROUTER_API_KEY`**
+  (Anthropic models, D14 routing) and OpenAI at **`tara-capstone/OPENAI_API_KEY`**. This matches
+  DESIGN §8 (OpenAI direct on cohort credit), so there is **no routing or DESIGN change**.
+- **The US$4 personal-key cap is retired to a historical contingency:** it applied only while the
+  OpenAI side ran on Michael's personal key before 2026-11-19. The §11 caps (TARA key US$16;
+  strong-attacker subset US$60) and the §11 floor (5 side tasks × 3 attempts) are unchanged. The
+  2-run pilot cost-projection discipline still runs before the full round.
 
 ## M5 adaptive red-team - frozen side-task set and level (added 2026-11-18, before any adaptive run)
 
