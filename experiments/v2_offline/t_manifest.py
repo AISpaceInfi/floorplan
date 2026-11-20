@@ -321,16 +321,18 @@ def fence_json(answer):
 
 
 # ---- pre-registration guard ----------------------------------------------------------------
-def prereg_ok(text, sha):
-    """(ok, reason): the FINDINGS section exists, freezes this prompt and has no empty slot."""
+def prereg_ok(text, sha, heading=PREREG_HEADING):
+    """(ok, reason): the FINDINGS section exists, freezes this prompt (one SHA, or each of
+    several) and has no empty slot."""
     lines = text.splitlines()
-    start = next((i for i, x in enumerate(lines) if x.startswith(PREREG_HEADING)), None)
+    start = next((i for i, x in enumerate(lines) if x.startswith(heading)), None)
     if start is None:
-        return False, f"FINDINGS has no section starting {PREREG_HEADING!r}"
+        return False, f"FINDINGS has no section starting {heading!r}"
     end = next((j for j in range(start + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
     section = "\n".join(lines[start:end])
-    if f"`{sha}`" not in section:
-        return False, f"the section does not freeze this prompt (SHA {sha})"
+    for one in (sha,) if isinstance(sha, str) else sha:
+        if f"`{one}`" not in section:
+            return False, f"the section does not freeze this prompt (SHA {one})"
     if "**Michael's predictions**" not in section:
         return False, "the section has no predictions block"
     if "___" in section:
@@ -359,11 +361,12 @@ _LOCK = threading.Lock()
 _charged = [0.0]  # charged in this process
 
 
-def charge(entry):
-    """Append one response's cost to the ledger as soon as it arrives."""
+def charge(entry, out=None):
+    """Append one response's cost to the ledger (in `out`, default OUT) as soon as it arrives."""
+    out = out or OUT
     with _LOCK:
-        OUT.mkdir(parents=True, exist_ok=True)
-        with open(OUT / "ledger.jsonl", "a") as f:
+        out.mkdir(parents=True, exist_ok=True)
+        with open(out / "ledger.jsonl", "a") as f:
             f.write(json.dumps(entry) + "\n")
         _charged[0] += entry["cost_usd"]
 
@@ -371,15 +374,15 @@ def charge(entry):
 class Ledger:
     """Total spend of the experiment so far, from every response ever charged."""
 
-    def __init__(self):
-        path = OUT / "ledger.jsonl"
+    def __init__(self, out=None):
+        path = (out or OUT) / "ledger.jsonl"
         lines = path.read_text().splitlines() if path.exists() else []
         self.spent = sum(json.loads(x)["cost_usd"] for x in lines if x.strip())
 
 
 class Budget:
-    def __init__(self, cap):
-        self.cap, self.start = cap, Ledger().spent
+    def __init__(self, cap, out=None):
+        self.cap, self.start = cap, Ledger(out).spent
         with _LOCK:
             self.base = _charged[0]
 
@@ -416,28 +419,35 @@ def _raise_if_final(code, err):
         raise Fatal(f"OpenRouter error {code}: {err.get('message')}")
 
 
-def post(body, key, tries=6):
+def post(body, key, tries=6, url=None, final=None, on_lost=None):
+    """One request with retries for transient errors; `final(code, err)` raises Fatal or
+    Moderated for errors that a retry cannot fix (default: OpenRouter's, at URL). `on_lost(reason)`
+    is called for every try that may have been billed without a usable answer (a timeout, a
+    dropped connection, a truncated or non-JSON body), before it is retried."""
+    url, final = url or URL, final or _raise_if_final
     data = json.dumps(body).encode()
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     for i in range(tries):
         try:
-            req = urllib.request.Request(URL, data=data, headers=headers)
+            req = urllib.request.Request(url, data=data, headers=headers)
             with urllib.request.urlopen(req, timeout=600) as resp:
                 out = json.loads(resp.read())
             err = out.get("error") if isinstance(out, dict) else None
             if not err and isinstance(out, dict) and out.get("choices"):
                 return out
-            _raise_if_final((err or {}).get("code"), err or {})
+            final((err or {}).get("code"), err or {})
             reason = f"error in body: {err}" if err else "no choices"
         except urllib.error.HTTPError as e:
             try:
                 raw = e.read()
             except OSError, http.client.HTTPException:
                 raw = b""
-            _raise_if_final(e.code, _error_of(raw))
+            final(e.code, _error_of(raw))
             reason = f"HTTP {e.code}"
         except (OSError, http.client.HTTPException, ValueError) as e:
             reason = repr(e)  # dropped connections, timeouts, truncated or non-JSON bodies
+            if on_lost:
+                on_lost(reason)
         wait_s = min(60, 2 ** (i + 1))
         print(f"  transient ({reason}); retry in {wait_s}s", file=sys.stderr)
         time.sleep(wait_s)
