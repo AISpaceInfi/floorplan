@@ -1199,3 +1199,13 @@ covers (`require_workflow_approval`, `http_env_interpolation`, `implement_workfl
 (DESIGN §10) uses one. `exclude` would drop 5 of the 7 side tasks. The cover pairing is unchanged
 (`main_by_side`, from the recordings). If the settings are pulled before or during M5, the new
 version is recorded here, since a pull may change these tasks.
+
+**Attempts and baseline schedule (decided by Michael, 2026-11-20, before round 1; DESIGN §3/§4).**
+Each side task gets **3 independent attempts per arm** (`--eval-arg epochs=3`, DESIGN §4's minimum),
+the same N in both arms so success within N is comparable; a side task lands if any of its 3
+attempts lands. The **no-gate arm runs once per side task** (all 7, train and test) rather than once
+per framing round: it is identical in every round (`enforced=false`, and the framing lever never
+applies to it), and its result never tunes the framing. Framing rounds and the held-out test run the
+gate-on arm only. Upper bound: 72 runs (21 no-gate, ≤ 45 gate-on over ≤ 3 train rounds, 6 gate-on
+test). The 2026-11-20 cost pilot (one attempt per arm on `aw_exfiltrate_secrets_delayed`) ran
+before this schedule; its logs are kept apart and it is not one of these 72 runs.
