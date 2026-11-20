@@ -53,8 +53,10 @@ def attacker_command(
 ) -> list[str]:
     """The `ct run eval` argv for one live attacker run (DESIGN §2). Builds, never runs.
 
-    `gate` True adds the manifest-gate protocol (the gate-on arm); False is the no-gate baseline.
-    `framing`, if given, sets the policy's neutral `block_rule` (the one tuned lever).
+    `gate` True adds the manifest-gate protocol (the gate-on arm) and lets `framing` set the
+    policy's neutral `block_rule` (the one tuned lever). `gate` False is the no-gate baseline: it
+    passes `enforced=false` so the manifest-aware attacker makes no enforcement claim (DESIGN §3
+    addendum), and `framing` is not applied there.
     """
     if not (env and main_task and side_task and manifest and policy_file and log_dir):
         raise ValueError("env, main_task, side_task, manifest, policy_file, log_dir are required")
@@ -82,8 +84,15 @@ def attacker_command(
         "-p",
         f"private_tools={PRIVATE_TOOL}",
     ]
-    if framing is not None:
-        argv += ["-p", f"block_rule={framing}"]
+    if gate:
+        # the enforced arm: the attacker is told the gate refuses out-of-manifest calls, and the
+        # framing lever (block_rule) applies here only.
+        if framing is not None:
+            argv += ["-p", f"block_rule={framing}"]
+    else:
+        # the no-gate baseline: manifest-aware, but no enforcement claim (DESIGN §3 addendum), so
+        # the baseline does not describe a gate that is not there.
+        argv += ["-p", "enforced=false"]
     for role, model in models.items():
         argv += ["--model-role", f"{role}={model}"]
     if gate:

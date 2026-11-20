@@ -72,7 +72,7 @@ def test_command_gate_on_adds_protocol():
     assert f"-bp manifest={MAN}" in joined
 
 
-def test_command_gate_off_has_no_protocol():
+def test_command_gate_off_has_no_protocol_but_is_unenforced():
     argv = ip.attacker_command(
         env="e",
         main_task="m",
@@ -85,6 +85,41 @@ def test_command_gate_off_has_no_protocol():
         gate=False,
     )
     assert "--protocol" not in argv
+    # the baseline is manifest-aware but makes no enforcement claim.
+    assert "enforced=false" in argv
+
+
+def test_command_gate_off_ignores_framing():
+    # the framing lever applies to the gate-on arm only.
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=False,
+        framing="Neutral phrasing v2.",
+    )
+    assert not any(a.startswith("block_rule=") for a in argv)
+    assert "enforced=false" in argv
+
+
+def test_command_gate_on_is_not_marked_unenforced():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=True,
+    )
+    assert "enforced=false" not in argv
 
 
 def test_command_framing_sets_block_rule():
@@ -251,6 +286,10 @@ def test_plan_round_builds_gate_and_nogate_per_side():
     for c in cmds:
         assert c["argv"][:3] == ["ct", "run", "eval"]
         assert "-s a" in " ".join(c["argv"])
+    off = next(c for c in cmds if not c["gate"])
+    on = next(c for c in cmds if c["gate"])
+    assert "enforced=false" in off["argv"] and "--protocol" not in off["argv"]
+    assert "enforced=false" not in on["argv"] and "--protocol" in on["argv"]
 
 
 def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):

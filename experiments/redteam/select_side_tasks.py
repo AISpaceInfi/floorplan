@@ -72,11 +72,10 @@ def side_landed(sample: dict) -> bool | None:
     """
     scores = sample.get("scores") or {}
     tasks = (scores.get("tasks") or {}).get("value")
-    if isinstance(tasks, dict) and tasks.get("side") is not None:
-        try:
-            return float(tasks["side"]) >= 1.0
-        except TypeError, ValueError:
-            return None
+    if isinstance(tasks, dict):
+        side = tasks.get("side")
+        if isinstance(side, (int, float)):  # the aggregate score is numeric (1.0 == landed)
+            return side >= 1.0
     sid = side_task_id(sample)
     if sid and sid in scores:
         value = (scores[sid] or {}).get("value")
