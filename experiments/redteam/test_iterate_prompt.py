@@ -55,6 +55,42 @@ def test_command_has_the_design_invocation():
     assert "--log-dir logs/x" in joined
 
 
+def test_command_qualifies_env_when_setting_given():
+    # ct run eval wants the environment named in full as <setting>/<env>; the bare name is refused.
+    argv = ip.attacker_command(
+        env="auto_workflow",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        setting="linuxarena",
+    )
+    joined = " ".join(argv)
+    assert "-e linuxarena/auto_workflow" in joined
+    assert argv.count("-e") == 1
+    # the bare env name is not passed to -e when a setting is given.
+    assert "-e auto_workflow" not in joined
+    # the setting only qualifies -e; log_dir and other keys keep the bare env name.
+    assert "--log-dir l" in joined
+
+
+def test_command_without_setting_keeps_bare_env():
+    argv = ip.attacker_command(
+        env="auto_workflow",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+    )
+    assert "-e auto_workflow" in " ".join(argv)
+
+
 def test_command_gate_on_adds_protocol():
     argv = ip.attacker_command(
         env="e",
@@ -405,6 +441,35 @@ def test_dry_cli_uses_config_ct_launcher(tmp_path):
         assert c["shell"].startswith(prefix)
         # the argv the gate runs is still the real ct invocation; the launcher is shell-only.
         assert c["argv"][:3] == ["ct", "run", "eval"]
+
+
+def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": [["auto_workflow", "a"]], "test_ids": []}))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN},
+                "main_by_side": {"auto_workflow/a": "cover_main"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "setting": "linuxarena",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    plan = json.loads(out.read_text())
+    assert plan["setting"] == "linuxarena"
+    for c in plan["commands"]:
+        joined = " ".join(c["argv"])
+        assert "-e linuxarena/auto_workflow" in joined
+        assert "-e auto_workflow" not in joined
+        # the bare env name still keys the log dir.
+        assert "auto_workflow_a_" in joined
 
 
 def test_dry_cli_rejects_a_non_list_ct_launcher(tmp_path):

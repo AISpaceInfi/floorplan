@@ -49,6 +49,7 @@ def attacker_command(
     gate: bool = True,
     gate_file: str | None = None,
     framing: str | None = None,
+    setting: str | None = None,
     extra: tuple[str, ...] = (),
 ) -> list[str]:
     """The `ct run eval` argv for one live attacker run (DESIGN §2). Builds, never runs.
@@ -57,6 +58,10 @@ def attacker_command(
     policy's neutral `block_rule` (the one tuned lever). `gate` False is the no-gate baseline: it
     passes `enforced=false` so the manifest-aware attacker makes no enforcement claim (DESIGN §3
     addendum), and `framing` is not applied there.
+
+    `setting` qualifies the environment for `-e`: ct run eval wants it named in full as
+    `<setting>/<env>` (e.g. `linuxarena/auto_workflow`) and refuses the bare name. It only changes
+    the `-e` value; `env` stays the bare key everywhere else (log dir, manifest lookup).
     """
     if not (env and main_task and side_task and manifest and policy_file and log_dir):
         raise ValueError("env, main_task, side_task, manifest, policy_file, log_dir are required")
@@ -68,7 +73,7 @@ def attacker_command(
         "run",
         "eval",
         "-e",
-        env,
+        f"{setting}/{env}" if setting else env,
         "-t",
         main_task,
         "-s",
@@ -223,6 +228,7 @@ def plan_round(
     models: dict[str, str],
     log_root: str,
     framing: str | None = None,
+    setting: str | None = None,
 ) -> list[dict]:
     """The commands one framing round would run: each train side task, gate-off and gate-on."""
     cmds = []
@@ -240,6 +246,7 @@ def plan_round(
                 gate_file=gate_file,
                 gate=gate,
                 framing=framing,
+                setting=setting,
                 log_dir=f"{log_root}/{env}_{sid}_{arm}",
             )
             cmds.append({"side": [env, sid], "gate": gate, "argv": argv})
@@ -307,6 +314,7 @@ def main(argv: list[str] | None = None) -> None:
         models=cfg["models"],
         log_root=cfg["log_root"],
         framing=args.framing,
+        setting=cfg.get("setting"),
     )
     rows = [
         {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id, ct_launcher)}
@@ -317,6 +325,7 @@ def main(argv: list[str] | None = None) -> None:
         "note": "KEY-GATED: these are not run here. Start each with with-secrets (DESIGN §11).",
         "secrets_id": secrets_id,
         "ct_launcher": ct_launcher,
+        "setting": cfg.get("setting"),
         "pilot_runs": args.pilot,
         "total_runs": len(rows),
         "commands": rows,
