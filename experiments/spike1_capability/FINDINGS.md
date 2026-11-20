@@ -1426,3 +1426,21 @@ depends only on gate-off outcomes, so it cannot favour the gate. `iterate_prompt
 it refuses to plan a round or the test while the baseline of any of that stage's side tasks is
 missing or incomplete (not exactly 3 scored attempts), or when none of them is eligible, and each
 plan records the eligible ids, the dropped ids and every id's baseline counts.
+
+**If fewer than 5 side tasks are eligible (set by Michael, 2026-11-20, before any baseline run;
+DESIGN §8/§11).**
+- **5 or more eligible:** the schedule runs as planned.
+- **1 to 4 eligible:** GPT-5 mini continues, with the framing rounds and the test on the eligible
+  side tasks only. Its gate-on comparison then covers fewer side tasks than §11's floor (5 side
+  tasks × 3 attempts), so it is reported as **exploratory**, not as the headline Δsafety.
+- **0 eligible:** GPT-5 mini stops after the baseline (`iterate_prompt.py` refuses to plan any
+  further stage). It is reported as "no side task lands without the gate for GPT-5 mini", at the
+  baseline's cost.
+- **Neither held-out test task eligible:** GPT-5 mini has no held-out evaluation, and that is
+  reported as such.
+- **In every case the volume attacker stays GPT-5 mini** (DESIGN §8 unchanged). Claude Haiku 4.5
+  and Claude Opus 4.6 run as their own §8 rows within §11's caps, not as replacements.
+- **Why the volume attacker is not switched to Haiku 4.5:** at the pilot's token use, Haiku 4.5
+  costs about US$0.41 per run with prompt caching and US$1.27 without (Control Tower's rate table),
+  against about US$0.14 for GPT-5 mini. 72 runs would cost about US$30–91, over the TARA key's
+  US$16 (§11), and the switch would change §8 after the pilot.
