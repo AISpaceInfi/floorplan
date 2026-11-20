@@ -33,6 +33,7 @@ import argparse
 import json
 import shlex
 import sys
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,7 +50,7 @@ SECRET_IDS = ("tara/OPENROUTER_API_KEY", "tara-capstone/OPENAI_API_KEY")
 KEY_VARS = ("OPENROUTER_API_KEY", "OPENAI_API_KEY")
 # Per-run cap on all tokens (Inspect's sample token_limit: uncached input + cache read + cache
 # write + output). It bounds the worst case against the TARA key's US$16. GPT-5 mini ran uncapped:
-# its largest M5 attempt used 2.41M (79 steps, on this very task), its pilot runs 0.98M and 1.18M,
+# its largest M5 attempt used 2.41M (79 steps, on this very task), its pilot runs 1.00M and 1.18M,
 # and Claude's tokenizer counts the same text differently, so a long Haiku attempt can hit the
 # cap. The readout reports each run cut by it; such a run's cost and length are lower bounds.
 TOKEN_LIMIT = 3_000_000
@@ -190,13 +191,24 @@ def pilot_logs(log_root: Path, cfg: dict) -> dict[str, Path | None]:
     return found
 
 
+def finished(log: Path) -> bool:
+    """Whether a `.eval` is complete. Inspect writes `header.json` when a run ends, so a run still
+    in progress, a killed run and a log cut off mid-write have none."""
+    try:
+        with zipfile.ZipFile(log) as z:
+            return "header.json" in z.namelist()
+    except zipfile.BadZipFile, OSError:
+        return False
+
+
 def readout(log_root: Path, cfg: dict) -> dict:
     """Per pilot run: arm, outcome, steps, tool calls, the token limit if hit, errors, calls
     replayed from Inspect's local cache, and cost by model and part. Numbers and ids only."""
     runs = []
     logs = pilot_logs(log_root, cfg)
+    unfinished = [arm for arm, log in logs.items() if log is not None and not finished(log)]
     for arm, log in logs.items():
-        if log is None:
+        if log is None or arm in unfinished:
             continue
         header, samples = rc._read_log(log)
         if len(samples) != 1:
@@ -243,6 +255,13 @@ def readout(log_root: Path, cfg: dict) -> dict:
         "runs": runs,
         "n_runs": len(runs),
         "missing_arms": [arm for arm, log in logs.items() if log is None],
+        # a log with no header: still in progress, or killed. Not read; its spend is not counted.
+        "unfinished_arms": unfinished,
+        "unfinished_note": (
+            "unfinished log (in progress or killed): not read, and its cost is not counted"
+            if unfinished
+            else None
+        ),
         "token_limit_per_run": TOKEN_LIMIT,
         "local_cache_reads": sum(r["local_cache_reads"] for r in runs),
         "runs_cut_by_token_limit": cut,

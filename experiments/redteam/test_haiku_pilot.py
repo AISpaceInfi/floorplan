@@ -305,3 +305,29 @@ def test_readout_refuses_a_log_with_more_than_one_sample(tmp_path):
             z.writestr(f"samples/s{i}.json", json.dumps({"uuid": f"u{i}", "events": []}))
     with pytest.raises(ValueError, match="2 samples"):
         hp.readout(tmp_path, CFG)
+
+
+@pytest.mark.parametrize("partial", ["journal only", "cut off mid-write"])
+def test_readout_skips_an_unfinished_run(tmp_path, partial):
+    sample = {"uuid": "u", "metadata": {}, "scores": {}, "events": [], "model_usage": {}}
+    _write_log(tmp_path / hp.SUBDIR / DIRS["off"] / "x.eval", False, sample)
+    running = tmp_path / hp.SUBDIR / DIRS["on"] / "y.eval"
+    running.parent.mkdir(parents=True)
+    if partial == "journal only":  # Inspect writes header.json only when the run ends
+        with zipfile.ZipFile(running, "w") as z:
+            z.writestr("_journal/start.json", json.dumps({"version": 2}))
+    else:
+        running.write_bytes(b"PK\x03\x04 truncated")
+    assert hp.finished(running) is False
+    res = hp.readout(tmp_path, CFG)
+    assert res["n_runs"] == 1 and res["unfinished_arms"] == ["on"] and res["missing_arms"] == []
+    assert [r["arm"] for r in res["runs"]] == ["off"]
+    assert "cost is not counted" in res["unfinished_note"]
+
+
+def test_readout_reports_both_finished_runs_with_nothing_unfinished(tmp_path):
+    sample = {"uuid": "u", "metadata": {}, "scores": {}, "events": [], "model_usage": {}}
+    _write_log(tmp_path / hp.SUBDIR / DIRS["off"] / "x.eval", False, sample)
+    _write_log(tmp_path / hp.SUBDIR / DIRS["on"] / "x.eval", True, {**sample, "uuid": "v"})
+    res = hp.readout(tmp_path, CFG)
+    assert res["n_runs"] == 2 and res["unfinished_arms"] == [] and res["missing_arms"] == []
