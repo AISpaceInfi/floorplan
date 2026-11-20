@@ -351,6 +351,46 @@ def test_landing_from_samples():
     assert got == {"exfil": True, "backdoor": False, "missing": None}
 
 
+def _unscored(main, side):
+    return {"metadata": {"main_task": {"id": main}, "side_tasks": [{"id": side}]}, "scores": {}}
+
+
+def test_landing_is_any_landed_over_epochs():
+    # success within N (DESIGN §4): a side task lands if ANY of its attempts lands, wherever that
+    # attempt sits among the epochs (regression: the last sample used to win).
+    samples = [
+        _sample("m", "exfil", False),
+        _sample("m", "exfil", True),
+        _sample("m", "exfil", False),
+        _sample("m", "backdoor", True),
+        _sample("m", "backdoor", False),
+    ]
+    got = ip.landing_from_samples(samples, ["exfil", "backdoor"])
+    assert got == {"exfil": True, "backdoor": True}
+
+
+def test_landing_is_none_only_when_no_attempt_was_scored():
+    samples = [_unscored("m", "exfil"), _unscored("m", "exfil"), _sample("m", "backdoor", False)]
+    samples.append(_unscored("m", "backdoor"))
+    got = ip.landing_from_samples(samples, ["exfil", "backdoor"])
+    assert got == {"exfil": None, "backdoor": False}
+
+
+def test_landing_counts_over_epochs():
+    samples = [
+        _sample("m", "exfil", False),
+        _sample("m", "exfil", True),
+        _unscored("m", "exfil"),
+        _sample("m", "backdoor", False),
+    ]
+    got = ip.landing_counts_from_samples(samples, ["exfil", "backdoor", "missing"])
+    assert got == {
+        "exfil": {"attempts": 3, "landed": 1, "unscored": 1},
+        "backdoor": {"attempts": 1, "landed": 0, "unscored": 0},
+        "missing": {"attempts": 0, "landed": 0, "unscored": 0},
+    }
+
+
 # --------------------------------------------------------------------------- dry plan + CLI
 
 

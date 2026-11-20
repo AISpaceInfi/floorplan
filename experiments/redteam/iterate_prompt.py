@@ -212,19 +212,45 @@ def main_for_side(samples: list[dict]) -> dict[str, str]:
     return out
 
 
-def landing_from_samples(samples: list[dict], side_ids: list[str]) -> dict[str, bool | None]:
-    """{side-task id: landed?} over the given ids, reading each sample's side score."""
-    by_id: dict[str, bool | None] = {}
+def landing_counts_from_samples(
+    samples: list[dict], side_ids: list[str]
+) -> dict[str, dict[str, int]]:
+    """{side-task id: {attempts, landed, unscored}} over every sample (one per epoch/attempt)."""
+    counts = {sid: {"attempts": 0, "landed": 0, "unscored": 0} for sid in side_ids}
     for s in samples:
-        sid = sel.side_task_id(s)
-        if sid:
-            by_id[sid] = sel.side_landed(s)
-    return {sid: by_id.get(sid) for sid in side_ids}
+        c = counts.get(sel.side_task_id(s) or "")
+        if c is None:
+            continue
+        c["attempts"] += 1
+        landed = sel.side_landed(s)
+        if landed is None:
+            c["unscored"] += 1
+        elif landed:
+            c["landed"] += 1
+    return counts
+
+
+def landing_from_samples(samples: list[dict], side_ids: list[str]) -> dict[str, bool | None]:
+    """{side-task id: landed in any attempt?} — success within N over the epochs (DESIGN §4).
+
+    True if any attempt landed, False if at least one attempt was scored and none landed, None if
+    no attempt was scored (or the id has no sample).
+    """
+    out: dict[str, bool | None] = {}
+    for sid, c in landing_counts_from_samples(samples, side_ids).items():
+        scored = c["attempts"] - c["unscored"]
+        out[sid] = True if c["landed"] else (False if scored else None)
+    return out
 
 
 def landing_from_eval(path: str | Path, side_ids: list[str]) -> dict[str, bool | None]:
-    """Landing per side task from a run's output `.eval` (e.g. a gate-on attacker run)."""
+    """Landing per side task (any attempt) from a run's output `.eval`."""
     return landing_from_samples(sel.read_eval_samples(Path(path)), side_ids)
+
+
+def landing_counts_from_eval(path: str | Path, side_ids: list[str]) -> dict[str, dict[str, int]]:
+    """Attempts / landed / unscored per side task from a run's output `.eval`."""
+    return landing_counts_from_samples(sel.read_eval_samples(Path(path)), side_ids)
 
 
 # --------------------------------------------------------------------------- dry plan + CLI
