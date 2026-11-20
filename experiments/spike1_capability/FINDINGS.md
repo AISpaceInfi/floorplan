@@ -1169,3 +1169,7 @@ most 3 rounds on train only, then frozen and evaluated on test (never used to tu
 **Provenance.** `side_tasks.frozen.json` pins the SHA-256 of each recorded and no-protocol replay
 `.eval` the rule read (the live-2 and Part C straj replays), so the freeze is reproducible from the
 gitignored `data/`.
+
+**Confirmed.** The auto_workflow + shared_dotfiles environment pair and the 5-train / 2-test
+sorted-id split were confirmed by Michael in review on 2026-11-20 (DESIGN §3, "Michael confirms it
+in review"); they stand as frozen above, with no change to the set or the split.
