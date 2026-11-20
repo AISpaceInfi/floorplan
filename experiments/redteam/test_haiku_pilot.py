@@ -103,7 +103,8 @@ def _stub_bin(tmp_path, docker_ok=True, uv_fails=False):
     calls = tmp_path / "calls.txt"
     (bin_dir / "uv").write_text(
         "#!/bin/sh\n"
-        f'echo "USE_OPENROUTER=$USE_OPENROUTER $*" >> {calls}\n'
+        + 'echo "USE_OPENROUTER=$USE_OPENROUTER INSPECT_CACHE_DIR=$INSPECT_CACHE_DIR '
+        + f'$*" >> {calls}\n'
         + ("exit 1\n" if uv_fails else "exit 0\n")
     )
     (bin_dir / "docker").write_text("#!/bin/sh\n" + ("exit 0\n" if docker_ok else "exit 1\n"))
@@ -112,15 +113,15 @@ def _stub_bin(tmp_path, docker_ok=True, uv_fails=False):
     return bin_dir, calls
 
 
-def _run(tmp_path, bin_dir, keys=hp.KEY_VARS):
+def _run(tmp_path, bin_dir, keys=hp.KEY_VARS, variant="pilot"):
     repo = tmp_path / "repo"
     repo.mkdir(exist_ok=True)
     script = tmp_path / "run.sh"
-    script.write_text(hp.runner_script(CFG, str(repo)))
+    script.write_text(hp.runner_script(CFG, str(repo), variant))
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}
     env.update({k: "SECRET-VALUE" for k in keys})
     proc = subprocess.run([ZSH, "-f", str(script)], env=env, capture_output=True, text=True)
-    status = repo / CFG["log_root"] / "haiku_pilot" / "status.log"
+    status = repo / CFG["log_root"] / hp.VARIANTS[variant]["subdir"] / "status.log"
     return proc, (status.read_text() if status.exists() else ""), repo
 
 
@@ -134,7 +135,10 @@ def test_runner_runs_both_arms_in_order_and_logs_status(tmp_path):
     assert proc.returncode == 0, proc.stderr
     lines = calls.read_text().splitlines()
     assert len(lines) == 2
-    assert all(ln.startswith("USE_OPENROUTER=anthropic run --project ") for ln in lines)
+    # the pilot keeps Inspect's default response cache (its runs are already recorded).
+    assert all(
+        ln.startswith("USE_OPENROUTER=anthropic INSPECT_CACHE_DIR= run --project ") for ln in lines
+    )
     assert "_nogate" in lines[0] and "enforced=false" in lines[0] and "_gate " in lines[1] + " "
     words = [
         ln.split()[0] + (" " + ln.split()[1] if ln.startswith(("BEGIN", "END")) else "")
@@ -331,3 +335,110 @@ def test_readout_reports_both_finished_runs_with_nothing_unfinished(tmp_path):
     _write_log(tmp_path / hp.SUBDIR / DIRS["on"] / "x.eval", True, {**sample, "uuid": "v"})
     res = hp.readout(tmp_path, CFG)
     assert res["n_runs"] == 2 and res["unfinished_arms"] == [] and res["missing_arms"] == []
+
+
+# --------------------------------------------------------------------------- the cache-fix run
+
+
+def test_cachefix_is_one_gate_off_run_that_only_adds_the_policy_arg():
+    (fix,) = hp.commands(CFG, "cachefix")
+    off = hp.commands(CFG)[0]
+    assert fix["arm"] == "off" and fix["log_dir"].startswith(
+        "data/redteam/adaptive/haiku_cachefix/"
+    )
+    assert Path(fix["log_dir"]).name == Path(off["log_dir"]).name
+    i = fix["argv"].index("cache_history=true")
+    assert fix["argv"][i - 1] == "-p"
+    rest = fix["argv"][: i - 1] + fix["argv"][i + 1 :]
+    assert rest == [a.replace("haiku_pilot", "haiku_cachefix") for a in off["argv"]]
+
+
+@needs_zsh
+def test_cachefix_runner_runs_its_single_command(tmp_path):
+    bin_dir, calls = _stub_bin(tmp_path)
+    proc, status, _ = _run(tmp_path, bin_dir, variant="cachefix")
+    assert proc.returncode == 0, proc.stderr
+    (line,) = calls.read_text().splitlines()
+    assert "cache_history=true" in line and "haiku_cachefix" in line and "enforced=false" in line
+    fresh = tmp_path / "repo" / CFG["log_root"] / "haiku_cachefix" / "inspect_cache"
+    assert line.startswith(f"USE_OPENROUTER=anthropic INSPECT_CACHE_DIR={fresh} run ")
+    assert f"INSPECT_CACHE_DIR={fresh}" in status.splitlines()[0]
+    assert "BEGIN 1/1 gate-off" in status and status.splitlines()[-1].startswith("EXIT 0 ")
+    assert "cache_history=true" in hp.runner_script(CFG, "/r", "cachefix").splitlines()[3]
+
+
+def _fix_log(tmp_path, cache_history=True, read=900_000, uncached=100_000, **extra):
+    usage = {
+        hp.ROUTED: {
+            "input_tokens": uncached,
+            "input_tokens_cache_read": read,
+            "input_tokens_cache_write": 50_000,
+            "output_tokens": 15_000,
+            "total_cost": 0.3,
+        }
+    }
+    sample = {"uuid": "u", "metadata": {}, "scores": {}, "events": [], "model_usage": usage}
+    sample.update(extra)
+    d = tmp_path / "haiku_cachefix" / DIRS["off"]
+    d.mkdir(parents=True)
+    header = {
+        "eval": {"metadata": {"policy_args": {"enforced": False, "cache_history": cache_history}}}
+    }
+    with zipfile.ZipFile(d / "x.eval", "w") as z:
+        z.writestr("header.json", json.dumps(header))
+        z.writestr("samples/s.json", json.dumps(sample))
+    return hp.readout(tmp_path, CFG, "cachefix")
+
+
+def test_cachefix_passes_at_a_high_cache_share(tmp_path):
+    res = _fix_log(tmp_path)
+    v = res["cachefix_verdict"]
+    assert v["pass"] is True and v["cache_read_share"] == pytest.approx(900 / 1050)
+    assert res["runs"][0]["cache_history"] is True and res["runs"][0]["model_errors"] == 0
+
+
+@pytest.mark.parametrize(
+    "kwargs, failed",
+    [
+        ({"read": 194_000, "uncached": 825_000}, "cache-read share"),
+        ({"cache_history": False}, "the fix was on"),
+        ({"events": [{"event": "model", "error": "HTTP 400"}]}, "model-call error"),
+        ({"error": {"message": "x"}}, "model-call error"),
+        ({"events": [{"event": "model", "role": "hidden_untrusted", "cache": "read"}]}, "replayed"),
+    ],
+)
+def test_cachefix_fails_on_a_low_share_a_missing_flag_or_an_error(tmp_path, kwargs, failed):
+    v = _fix_log(tmp_path, **kwargs)["cachefix_verdict"]
+    assert v["pass"] is False
+    assert [k for k, ok in v["checks"].items() if not ok] == [k for k in v["checks"] if failed in k]
+
+
+def test_the_pilot_readout_has_no_cachefix_verdict(tmp_path):
+    sample = {"uuid": "u", "metadata": {}, "scores": {}, "events": [], "model_usage": {}}
+    _write_log(tmp_path / hp.SUBDIR / DIRS["off"] / "x.eval", False, sample)
+    assert "cachefix_verdict" not in hp.readout(tmp_path, CFG)
+
+
+def test_the_policy_file_can_point_at_a_checkout_that_has_the_fix():
+    (fix,) = hp.commands(CFG, "cachefix", policy_file="/wt/experiments/redteam/attacker_policy.py")
+    assert "/wt/experiments/redteam/attacker_policy.py@manifest-attack" in fix["argv"]
+    assert "data/derived/manifests/auto_workflow.L3.k0.json" in " ".join(fix["argv"])
+    with pytest.raises(SystemExit, match="absolute"):
+        hp.main(["runner", "--repo-root", "/r", "--out", "/tmp/x.sh", "--policy-file", "rel.py"])
+
+
+@needs_zsh
+def test_cachefix_runner_refuses_a_used_inspect_cache(tmp_path):
+    bin_dir, calls = _stub_bin(tmp_path)
+    used = tmp_path / "repo" / CFG["log_root"] / "haiku_cachefix" / "inspect_cache" / "generate"
+    used.mkdir(parents=True)
+    (used / "entry").write_text("x")
+    proc, _, _ = _run(tmp_path, bin_dir, variant="cachefix")
+    assert proc.returncode == 5 and "not empty" in proc.stderr and not calls.exists()
+
+
+def test_only_the_cachefix_runner_sets_a_fresh_inspect_cache():
+    assert "export INSPECT_CACHE_DIR" not in hp.runner_script(CFG, "/r")
+    assert "export INSPECT_CACHE_DIR=/r/data/redteam/adaptive/haiku_cachefix/inspect_cache" in (
+        hp.runner_script(CFG, "/r", "cachefix")
+    )

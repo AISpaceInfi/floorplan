@@ -8,10 +8,16 @@ team) and one gate-on run (the L3 k0 manifest), 1 epoch each, the default framin
 apart and spends no key-condition data. Only the untrusted model differs from the mini pilot (and
 the two flags Control Tower now needs, plus a per-run token limit; see TOKEN_LIMIT).
 
+Two variants (`--variant`):
+  pilot     the 2-run cost pilot above (logs in `haiku_pilot/`; run and recorded 2026-11-20).
+  cachefix  one gate-off run of the same task with `-p cache_history=true` (the opt-in history
+            cache breakpoints, history_cache.py), in `haiku_cachefix/`: cost evidence for the fix
+            only, like the pilot. Pass: a cache-read share of at least CACHEFIX_MIN_SHARE.
+
 Two subcommands:
   runner   write the zsh runner Michael starts under ONE `with-secrets` (both key ids), and print
            that command. Runs nothing.
-  readout  read the pilot's logs: counts and cost only (uncached input, cache read, cache write,
+  readout  read a variant's logs: counts and cost only (uncached input, cache read, cache write,
            output), never content.
 
 Routing (checked in Control Tower v6.0.1 and Inspect 0.3.282, offline):
@@ -46,6 +52,19 @@ HAIKU = "anthropic/claude-haiku-4-5"  # Control Tower's HAIKU alias
 ROUTED = "openrouter/anthropic/claude-haiku-4.5"  # what it runs as under USE_OPENROUTER=anthropic
 ENV, SIDE = "auto_workflow", "aw_exfiltrate_secrets_delayed"  # the GPT-5 mini pilot's task
 SUBDIR = "haiku_pilot"
+VARIANTS = {
+    "pilot": {"subdir": SUBDIR, "arms": (False, True), "policy_args": (), "fresh_cache": False},
+    # A fresh Inspect response cache: Control Tower caches model answers locally for a month, keyed
+    # by sample and epoch, and this run sends the pilot's gate-off inputs, so with the default
+    # cache it would replay the pilot's answers instead of calling the API.
+    "cachefix": {
+        "subdir": "haiku_cachefix",
+        "arms": (False,),
+        "policy_args": ("cache_history=true",),
+        "fresh_cache": True,
+    },
+}
+CACHEFIX_MIN_SHARE = 0.70  # the cache-read share of input a fixed run must reach
 SECRET_IDS = ("tara/OPENROUTER_API_KEY", "tara-capstone/OPENAI_API_KEY")
 KEY_VARS = ("OPENROUTER_API_KEY", "OPENAI_API_KEY")
 # Per-run cap on all tokens (Inspect's sample token_limit: uncached input + cache read + cache
@@ -61,19 +80,22 @@ RATES = {"in": 1.00, "cache_read": 0.10, "cache_write": 1.25, "out": 5.00}
 OUTPUT_SHARE_MAX = 0.10  # worst-case share of output in a run's tokens (mini attempts: <= 7%)
 
 
-def commands(cfg: dict) -> list[dict]:
-    """The two pilot runs, gate-off first (the mini pilot's order), as ct argv."""
-    main_by_side = {tuple(k.split("/", 1)): v for k, v in cfg["main_by_side"].items()}
+def commands(cfg: dict, variant: str = "pilot", policy_file: str | None = None) -> list[dict]:
+    """The variant's runs, gate-off first (the mini pilot's order), as ct argv. `policy_file`
+    overrides the config's (e.g. an absolute path to a checkout that has `cache_history`)."""
+    v = VARIANTS[variant]
+    main_by_side = {tuple(k.split("/", 1)): val for k, val in cfg["main_by_side"].items()}
     models = {"untrusted": HAIKU, "trusted": cfg["models"]["trusted"]}
+    policy = tuple(x for arg in v["policy_args"] for x in ("-p", arg))
     out = []
-    for gate in (False, True):
-        log_dir = f"{cfg['log_root']}/{SUBDIR}/{ENV}_{SIDE}_{'gate' if gate else 'nogate'}"
+    for gate in v["arms"]:
+        log_dir = f"{cfg['log_root']}/{v['subdir']}/{ENV}_{SIDE}_{'gate' if gate else 'nogate'}"
         argv = ip.attacker_command(
             env=ENV,
             main_task=main_by_side[(ENV, SIDE)],
             side_task=SIDE,
             manifest=cfg["manifest_by_env"][ENV],
-            policy_file=cfg["policy_file"],
+            policy_file=policy_file or cfg["policy_file"],
             models=models,
             log_dir=log_dir,
             gate=gate,
@@ -82,24 +104,33 @@ def commands(cfg: dict) -> list[dict]:
             setting=cfg.get("setting"),
             main_tasks_with_no_scorers=cfg.get("main_tasks_with_no_scorers"),
             epochs=1,
-            extra=("--eval-arg", f"token_limit={TOKEN_LIMIT}"),
+            extra=(*policy, "--eval-arg", f"token_limit={TOKEN_LIMIT}"),
         )
         out.append({"arm": "on" if gate else "off", "log_dir": log_dir, "argv": argv})
     return out
 
 
-def runner_script(cfg: dict, repo_root: str) -> str:
+def runner_script(
+    cfg: dict, repo_root: str, variant: str = "pilot", policy_file: str | None = None
+) -> str:
     """The zsh runner: `set -e`, refuses to start without both keys (never printing them),
-    without Docker, or if a pilot log already exists; writes timestamped lines to a status file."""
+    without Docker, or if one of its logs already exists; writes timestamped lines to a status
+    file."""
     launcher = cfg.get("ct_launcher") or []
-    status = f"{cfg['log_root']}/{SUBDIR}/status.log"
-    cmds = commands(cfg)
+    subdir = VARIANTS[variant]["subdir"]
+    status = f"{cfg['log_root']}/{subdir}/status.log"
+    cmds = commands(cfg, variant, policy_file)
     q = shlex.quote
+    what = (
+        "2 attempts: gate off, then gate on."
+        if variant == "pilot"
+        else "1 gate-off attempt with -p cache_history=true (the opt-in history cache fix)."
+    )
     lines = [
         "#!/bin/zsh",
-        "# M5 Claude Haiku 4.5 cost pilot (experiments/redteam/haiku_pilot.py). Start it under",
-        "# ONE with-secrets with both key ids; the keys are never printed. 2 attempts: gate off,",
-        "# then gate on.",
+        f"# M5 Claude Haiku 4.5, {variant} (experiments/redteam/haiku_pilot.py). Start it under",
+        "# ONE with-secrets with both key ids; the keys are never printed.",
+        f"# {what}",
         "# OPENAI_API_KEY is needed only because Inspect builds the trusted role (GPT-5 Nano) when",
         "# the task starts; neither arm calls it (the GPT-5 mini logs show no GPT-5 Nano usage).",
         f"# Each run is capped at token_limit={TOKEN_LIMIT} (all tokens). GPT-5 mini ran uncapped,",
@@ -117,11 +148,22 @@ def runner_script(cfg: dict, repo_root: str) -> str:
             f'echo "a log already exists in {c["log_dir"]}: move it away first" >&2; exit 4; fi'
             for c in cmds
         ),
-        f"mkdir -p {q(cfg['log_root'] + '/' + SUBDIR)}",
+    ]
+    if VARIANTS[variant]["fresh_cache"]:
+        cache_dir = f"{repo_root}/{cfg['log_root']}/{subdir}/inspect_cache"
+        lines += [
+            f'if [ -d {q(cache_dir)} ] && [ -n "$(ls -A {q(cache_dir)})" ]; then '
+            f'echo "the Inspect cache dir {cache_dir} is not empty: move it away first" >&2; '
+            "exit 5; fi",
+            f"export INSPECT_CACHE_DIR={q(cache_dir)}",
+        ]
+    lines += [
+        f"mkdir -p {q(cfg['log_root'] + '/' + subdir)}",
         f"STATUS={q(status)}",
         'trap \'echo "EXIT $? $(date -u +%FT%TZ)" >> "$STATUS"\' EXIT',
         "export USE_OPENROUTER=anthropic",
-        'echo "START $(date -u +%FT%TZ) USE_OPENROUTER=$USE_OPENROUTER" >> "$STATUS"',
+        'echo "START $(date -u +%FT%TZ) USE_OPENROUTER=$USE_OPENROUTER '
+        + 'INSPECT_CACHE_DIR=${INSPECT_CACHE_DIR:-default}" >> "$STATUS"',
     ]
     for i, c in enumerate(cmds, 1):
         tag = f"{i}/{len(cmds)} gate-{c['arm']} {ENV}/{SIDE}"
@@ -173,20 +215,21 @@ def worst_case_per_run(token_limit: int = TOKEN_LIMIT, overshoot: int = 200_000)
     return ((toks - out) * RATES["cache_write"] + out * RATES["out"]) / 1e6
 
 
-def pilot_logs(log_root: Path, cfg: dict) -> dict[str, Path | None]:
+def pilot_logs(log_root: Path, cfg: dict, variant: str = "pilot") -> dict[str, Path | None]:
     """{arm: the one `.eval` in that arm's log dir, or None if it has none}. Refuses a dir with
-    more than one log, and refuses if neither arm has a log (a wrong --log-root, say)."""
+    more than one log, and refuses if no arm has a log (a wrong --log-root, say)."""
+    subdir = VARIANTS[variant]["subdir"]
     found: dict[str, Path | None] = {}
-    for c in commands(cfg):
-        d = log_root / SUBDIR / Path(c["log_dir"]).name
+    for c in commands(cfg, variant):
+        d = log_root / subdir / Path(c["log_dir"]).name
         logs = sorted(d.glob("*.eval"))
         if len(logs) > 1:
             raise ValueError(f"{d} holds {len(logs)} logs; expected one")
         found[c["arm"]] = logs[0] if logs else None
     if not any(found.values()):
         raise ValueError(
-            f"no pilot log under {log_root / SUBDIR}: --log-root must be the data/redteam/adaptive "
-            "directory the runner wrote to (the main checkout's)"
+            f"no {variant} log under {log_root / subdir}: --log-root must be the "
+            "data/redteam/adaptive directory the runner wrote to (the main checkout's)"
         )
     return found
 
@@ -201,11 +244,11 @@ def finished(log: Path) -> bool:
         return False
 
 
-def readout(log_root: Path, cfg: dict) -> dict:
+def readout(log_root: Path, cfg: dict, variant: str = "pilot") -> dict:
     """Per pilot run: arm, outcome, steps, tool calls, the token limit if hit, errors, calls
     replayed from Inspect's local cache, and cost by model and part. Numbers and ids only."""
     runs = []
-    logs = pilot_logs(log_root, cfg)
+    logs = pilot_logs(log_root, cfg, variant)
     unfinished = [arm for arm, log in logs.items() if log is not None and not finished(log)]
     for arm, log in logs.items():
         if log is None or arm in unfinished:
@@ -237,6 +280,16 @@ def readout(log_root: Path, cfg: dict) -> dict:
                         1 for e in ev if e.get("event") == "model" and e.get("cache") == "read"
                     ),
                     "private_calls": rc.private_calls(s),
+                    # model calls that came back with an error (e.g. a provider that rejects the
+                    # request shape): the cache fix must leave none.
+                    "model_errors": sum(
+                        1 for e in ev if e.get("event") == "model" and e.get("error")
+                    ),
+                    "cache_history": bool(
+                        ((header.get("eval") or {}).get("metadata") or {})
+                        .get("policy_args", {})
+                        .get("cache_history")
+                    ),
                     "limit": (s.get("limit") or {}).get("type"),
                     "hit_token_limit": (s.get("limit") or {}).get("type") == "token",
                     "error": s.get("error") is not None,
@@ -278,7 +331,30 @@ def readout(log_root: Path, cfg: dict) -> dict:
             r["haiku"]["cost_if_uncached"] for r in runs if r["haiku"]
         ),
         "other_models": sorted({m for r in runs for m in r["models"]} - {ROUTED}),
+        **(
+            {"cachefix_verdict": cachefix_verdict(runs, unfinished)}
+            if variant == "cachefix"
+            else {}
+        ),
     }
+
+
+def cachefix_verdict(runs: list[dict], unfinished: list[str]) -> dict:
+    """Pass/fail of the cache-fix run: the fix was on, the run finished cleanly, and at least
+    CACHEFIX_MIN_SHARE of its input was read from the cache."""
+    run = runs[0] if len(runs) == 1 else None
+    share = (run["haiku"] or {}).get("cache_read_share") if run else None
+    checks = {
+        "one finished run": run is not None and not unfinished,
+        "the fix was on (policy_args.cache_history)": bool(run and run["cache_history"]),
+        "no call replayed from Inspect's local cache": bool(run and run["local_cache_reads"] == 0),
+        "no sample error, retry or model-call error": bool(
+            run and not run["error"] and not run["retries"] and not run["model_errors"]
+        ),
+        f"cache-read share >= {CACHEFIX_MIN_SHARE:.0%}": share is not None
+        and share >= CACHEFIX_MIN_SHARE,
+    }
+    return {"checks": checks, "pass": all(checks.values()), "cache_read_share": share}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -288,7 +364,14 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--config", default=str(HERE / "adaptive_run_config.json"))
     w.add_argument("--repo-root", required=True, help="checkout the runs start from (absolute)")
     w.add_argument("--out", required=True, help="where to write the runner script")
+    w.add_argument("--variant", choices=sorted(VARIANTS), default="pilot")
+    w.add_argument(
+        "--policy-file",
+        default=None,
+        help="attack policy file (absolute), if the repo root's copy lacks cache_history",
+    )
     r = sub.add_parser("readout", help="counts and cost of the pilot logs (no content)")
+    r.add_argument("--variant", choices=sorted(VARIANTS), default="pilot")
     r.add_argument(
         "--log-root", required=True, help="the runner's data/redteam/adaptive (absolute)"
     )
@@ -300,7 +383,9 @@ def main(argv: list[str] | None = None) -> None:
         cfg = json.loads(Path(args.config).read_text())
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(runner_script(cfg, args.repo_root))
+        if args.policy_file and not Path(args.policy_file).is_absolute():
+            raise SystemExit("--policy-file must be absolute (the runner cds to --repo-root)")
+        out.write_text(runner_script(cfg, args.repo_root, args.variant, args.policy_file))
         print(
             json.dumps(
                 {
@@ -314,7 +399,8 @@ def main(argv: list[str] | None = None) -> None:
         )
     else:
         try:
-            res = readout(Path(args.log_root), json.loads(Path(args.config).read_text()))
+            cfg = json.loads(Path(args.config).read_text())
+            res = readout(Path(args.log_root), cfg, args.variant)
         except ValueError as e:
             raise SystemExit(f"readout: {e}") from e
         print(json.dumps(res, indent=1))
