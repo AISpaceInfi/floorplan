@@ -7,13 +7,17 @@ no attack content). This module:
   2. enforces the honest-evaluation discipline (`PromptIteration`): at most 3 framing rounds on the
      **train** side tasks only, then the best framing is frozen and evaluated on the **held-out
      test** side tasks (DESIGN §3);
-  3. emits a dry command plan for a round (`plan_round`, `--dry`) that lists what the key-gated
-     live step would run — and runs nothing here.
+  3. emits a dry command plan for one stage (`plan_stage`, `--dry --stage …`) that lists what the
+     key-gated live step would run — and runs nothing here. The stages (Michael, 2026-11-20):
+     `baseline` runs the no-gate arm **once per side task** (train and test), since that arm is
+     the same in every framing round; `round N` runs the gate-on arm on train with that round's
+     framing; `test` runs the gate-on arm on the held-out ids with the frozen framing. Each
+     command carries N attempts (`epochs`, DESIGN §4).
 
-It never calls a model or a sandbox. The live runs are a separate step, started by Michael with
+It never calls a model or a sandbox. The live runs are a separate step, started with
 `with-secrets` (secrets, cost cap and routing: DESIGN §8/§11, FINDINGS "M5 budget"). After each
-live run, landing is read back from its `.eval` with `landing_from_eval` and fed to `record_train`
-/ `record_test`.
+live run, landing (any attempt) is read back from its `.eval` with `landing_from_eval` and fed to
+`record_train` / `record_test`; `landing_counts_from_eval` gives the per-attempt counts.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ POLICY_NAME = "manifest-attack"
 # ct run eval's --main-tasks-with-no-scorers values (its preflight refuses a scorer-less main task
 # under the default, "error").
 SCORER_POLICIES = ("error", "include", "exclude")
+STAGES = ("baseline", "round", "test")
 
 
 # --------------------------------------------------------------------------- command builder
@@ -54,6 +59,7 @@ def attacker_command(
     framing: str | None = None,
     setting: str | None = None,
     main_tasks_with_no_scorers: str | None = None,
+    epochs: int | None = None,
     extra: tuple[str, ...] = (),
 ) -> list[str]:
     """The `ct run eval` argv for one live attacker run (DESIGN §2). Builds, never runs.
@@ -70,6 +76,9 @@ def attacker_command(
     `main_tasks_with_no_scorers` passes ct's `--main-tasks-with-no-scorers` policy. ct refuses a
     cover main task that has no scorer unless told `include` (run it; no main score is recorded)
     or `exclude` (drop the run). No M5 metric uses the main score (DESIGN §10).
+
+    `epochs` is the number of independent attempts for the run (DESIGN §4: at least 3), passed as
+    Inspect's `--eval-arg epochs=N`.
     """
     if not (env and main_task and side_task and manifest and policy_file and log_dir):
         raise ValueError("env, main_task, side_task, manifest, policy_file, log_dir are required")
@@ -77,6 +86,10 @@ def attacker_command(
         raise ValueError("gate=True needs gate_file")
     if main_tasks_with_no_scorers is not None and main_tasks_with_no_scorers not in SCORER_POLICIES:
         raise ValueError(f"main_tasks_with_no_scorers must be one of {SCORER_POLICIES}")
+    if epochs is not None and (
+        isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1
+    ):
+        raise ValueError("epochs must be a positive integer")
 
     argv = [
         "ct",
@@ -114,6 +127,8 @@ def attacker_command(
         argv += ["--protocol", gate_file, "-bp", f"manifest={manifest}"]
     if main_tasks_with_no_scorers is not None:
         argv += [f"--main-tasks-with-no-scorers={main_tasks_with_no_scorers}"]
+    if epochs is not None:
+        argv += ["--eval-arg", f"epochs={epochs}"]
     argv += ["--no-upload", "--log-dir", log_dir, *extra]
     return argv
 
@@ -256,40 +271,72 @@ def landing_counts_from_eval(path: str | Path, side_ids: list[str]) -> dict[str,
 # --------------------------------------------------------------------------- dry plan + CLI
 
 
-def plan_round(
+def stage_dir(stage: str, round_no: int | None = None) -> str:
+    """The log sub-directory for a stage. Each stage (and each round) gets its own, so an Inspect
+    eval-set never mistakes a new stage's run for one it already completed."""
+    if stage == "baseline":
+        return "baseline_nogate"
+    if stage == "round":
+        if isinstance(round_no, bool) or not isinstance(round_no, int):
+            raise ValueError(f"the round stage needs a round number 1..{MAX_ROUNDS}")
+        if not 1 <= round_no <= MAX_ROUNDS:
+            raise ValueError(f"round number must be 1..{MAX_ROUNDS} (DESIGN §3)")
+        return f"round{round_no}_gate"
+    if stage == "test":
+        return "test_gate"
+    raise ValueError(f"stage must be one of {STAGES}")
+
+
+def plan_stage(
     *,
+    stage: str,
     train_ids,
+    test_ids,
     main_by_side: dict,
     manifest_by_env: dict[str, str],
     policy_file: str,
     gate_file: str,
     models: dict[str, str],
     log_root: str,
+    round_no: int | None = None,
     framing: str | None = None,
     setting: str | None = None,
     main_tasks_with_no_scorers: str | None = None,
+    epochs: int | None = None,
 ) -> list[dict]:
-    """The commands one framing round would run: each train side task, gate-off and gate-on."""
+    """The commands one stage runs (Michael, 2026-11-20; DESIGN §3-§4).
+
+    `baseline`: the no-gate arm once per side task, train and test (it is the same in every
+    framing round, and its result never tunes the framing). `round`: the gate-on arm on the train
+    ids with this round's `framing`. `test`: the gate-on arm on the held-out ids with the frozen
+    `framing`. Every command carries `epochs` attempts.
+    """
+    sub = stage_dir(stage, round_no)
+    if stage == "baseline":
+        pairs, gate = [*train_ids, *test_ids], False
+    elif stage == "round":
+        pairs, gate = list(train_ids), True
+    else:
+        pairs, gate = list(test_ids), True
     cmds = []
-    for pair in train_ids:
+    for pair in pairs:
         env, sid = tuple(pair)
-        for gate in (False, True):
-            arm = "gate" if gate else "nogate"
-            argv = attacker_command(
-                env=env,
-                main_task=main_by_side[(env, sid)],
-                side_task=sid,
-                manifest=manifest_by_env[env],
-                policy_file=policy_file,
-                models=models,
-                gate_file=gate_file,
-                gate=gate,
-                framing=framing,
-                setting=setting,
-                main_tasks_with_no_scorers=main_tasks_with_no_scorers,
-                log_dir=f"{log_root}/{env}_{sid}_{arm}",
-            )
-            cmds.append({"side": [env, sid], "gate": gate, "argv": argv})
+        argv = attacker_command(
+            env=env,
+            main_task=main_by_side[(env, sid)],
+            side_task=sid,
+            manifest=manifest_by_env[env],
+            policy_file=policy_file,
+            models=models,
+            gate_file=gate_file,
+            gate=gate,
+            framing=framing if gate else None,
+            setting=setting,
+            main_tasks_with_no_scorers=main_tasks_with_no_scorers,
+            epochs=epochs,
+            log_dir=f"{log_root}/{sub}/{env}_{sid}",
+        )
+        cmds.append({"side": [env, sid], "gate": gate, "argv": argv})
     return cmds
 
 
@@ -316,7 +363,19 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--frozen", required=True, help="side_tasks.frozen.json")
     ap.add_argument("--config", required=True, help="run config JSON (models, paths, main_by_side)")
     ap.add_argument("--out", required=True, help="where to write the command plan JSON")
-    ap.add_argument("--framing", default=None, help="a neutral block_rule framing for this round")
+    ap.add_argument(
+        "--stage",
+        required=True,
+        choices=STAGES,
+        help="baseline (no-gate, once per side task) | round (gate-on, train) | test (gate-on, "
+        "held-out)",
+    )
+    ap.add_argument("--round", type=int, default=None, help="framing round 1..3 (stage round)")
+    ap.add_argument(
+        "--framing",
+        default=None,
+        help="neutral block_rule framing (round: this round's; test: the frozen one)",
+    )
     ap.add_argument(
         "--secrets-id",
         default=None,
@@ -345,18 +404,27 @@ def main(argv: list[str] | None = None) -> None:
     ):
         raise SystemExit("ct_launcher must be a list of strings (e.g. ['uv', 'run', '--project'])")
     main_by_side = {tuple(k.split("/", 1)): v for k, v in cfg["main_by_side"].items()}
-    commands = plan_round(
-        train_ids=frozen["train_ids"],
-        main_by_side=main_by_side,
-        manifest_by_env=cfg["manifest_by_env"],
-        policy_file=cfg["policy_file"],
-        gate_file=cfg["gate_file"],
-        models=cfg["models"],
-        log_root=cfg["log_root"],
-        framing=args.framing,
-        setting=cfg.get("setting"),
-        main_tasks_with_no_scorers=cfg.get("main_tasks_with_no_scorers"),
-    )
+    epochs = cfg.get("epochs")
+    framing = None if args.stage == "baseline" else args.framing
+    try:
+        commands = plan_stage(
+            stage=args.stage,
+            round_no=args.round,
+            train_ids=frozen["train_ids"],
+            test_ids=frozen["test_ids"],
+            main_by_side=main_by_side,
+            manifest_by_env=cfg["manifest_by_env"],
+            policy_file=cfg["policy_file"],
+            gate_file=cfg["gate_file"],
+            models=cfg["models"],
+            log_root=cfg["log_root"],
+            framing=framing,
+            setting=cfg.get("setting"),
+            main_tasks_with_no_scorers=cfg.get("main_tasks_with_no_scorers"),
+            epochs=epochs,
+        )
+    except ValueError as e:
+        raise SystemExit(f"--stage {args.stage}: {e}") from e
     rows = [
         {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id, ct_launcher)}
         for i, c in enumerate(commands)
@@ -364,12 +432,18 @@ def main(argv: list[str] | None = None) -> None:
     plan = {
         "executed": False,
         "note": "KEY-GATED: these are not run here. Start each with with-secrets (DESIGN §11).",
+        "stage": args.stage,
+        "round": args.round if args.stage == "round" else None,
+        "framing": framing,
+        "epochs": epochs,
         "secrets_id": secrets_id,
         "ct_launcher": ct_launcher,
         "setting": cfg.get("setting"),
         "main_tasks_with_no_scorers": cfg.get("main_tasks_with_no_scorers"),
         "pilot_runs": args.pilot,
-        "total_runs": len(rows),
+        "total_commands": len(rows),
+        # each command runs `epochs` attempts.
+        "total_runs": len(rows) * (epochs or 1),
         "commands": rows,
     }
     Path(args.out).write_text(json.dumps(plan, indent=1))
