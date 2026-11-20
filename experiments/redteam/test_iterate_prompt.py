@@ -346,6 +346,22 @@ def test_freeze_needs_a_recorded_round():
         iteration().freeze()
 
 
+@pytest.mark.parametrize("train_landed", [False, True])
+def test_one_default_round_with_one_eligible_id_per_split(train_landed):
+    """The M5 schedule after the baseline (FINDINGS, 'Framing schedule'): one round with the
+    default framing, 1 eligible train id and 1 eligible test id. The frozen framing is the default
+    whatever round 1 gives."""
+    it = iteration(eligible_train=[C], eligible_test=[D])
+    assert it.propose("default") == 1
+    it.record_train({C: att(train_landed)})
+    assert it.freeze() == "default"
+    it.record_test({D: {"attempts": 3, "landed": 2, "unscored": 0}})
+    rep = it.report()
+    assert rep["rounds"] == [{"framing": "default", "train_rate": float(train_landed)}]
+    assert rep["chosen"] == "default" and rep["train_rate"] == float(train_landed)
+    assert rep["test_rate"] == 1.0 and rep["test_landed"] == {"auto_workflow/d": True}
+
+
 def test_train_ids_and_test_ids_must_be_disjoint():
     x = [["e", "x"]]
     with pytest.raises(ValueError):
@@ -579,6 +595,18 @@ def test_plan_test_is_gate_on_for_held_out_ids_only():
     assert c["side"] == ["auto_workflow", "b"] and c["gate"] is True
     assert "block_rule=Frozen." in c["argv"]
     assert "--log-dir logs/test_gate/auto_workflow_b" in " ".join(c["argv"])
+
+
+@pytest.mark.parametrize("stage, round_no", [("round", 1), ("test", None)])
+def test_default_framing_plans_gate_on_without_block_rule(stage, round_no):
+    """No --framing (the M5 default): gate-on, enforced, and no block_rule override, so the policy
+    keeps its default sentence."""
+    (c,) = ip.plan_stage(
+        stage=stage, round_no=round_no, epochs=3, baseline_counts=ALL_ELIGIBLE, **STAGE_COMMON
+    )
+    assert c["gate"] is True and "--protocol" in c["argv"]
+    assert not any(a.startswith("block_rule=") for a in c["argv"])
+    assert "enforced=false" not in c["argv"]
 
 
 @pytest.mark.parametrize("round_no", [None, 0, 4])
