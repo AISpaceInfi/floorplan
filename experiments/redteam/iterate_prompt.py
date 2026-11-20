@@ -246,6 +246,16 @@ def plan_round(
     return cmds
 
 
+def shell_line(argv: list[str], secrets_id: str | None) -> str:
+    """One runnable shell line: the ct argv, optionally wrapped by `with-secrets <id> --`.
+
+    `secrets_id` is only a secret *name* (e.g. tara-capstone/OPENAI_API_KEY); this never reads or
+    prints the secret value — with-secrets, run by Michael, resolves it (DESIGN §11).
+    """
+    prefix = ["with-secrets", secrets_id, "--"] if secrets_id else []
+    return shlex.join(prefix + argv)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry", action="store_true", help="emit the command plan; run nothing")
@@ -253,6 +263,17 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", required=True, help="run config JSON (models, paths, main_by_side)")
     ap.add_argument("--out", required=True, help="where to write the command plan JSON")
     ap.add_argument("--framing", default=None, help="a neutral block_rule framing for this round")
+    ap.add_argument(
+        "--secrets-id",
+        default=None,
+        help="secret NAME to wrap each command in `with-secrets <id> --` (never the value)",
+    )
+    ap.add_argument(
+        "--pilot",
+        type=int,
+        default=0,
+        help="mark the first N commands as the cost-projection pilot (DESIGN §11); 0 = none",
+    )
     args = ap.parse_args(argv)
 
     if not args.dry:
@@ -263,6 +284,7 @@ def main(argv: list[str] | None = None) -> None:
 
     frozen = json.loads(Path(args.frozen).read_text())
     cfg = json.loads(Path(args.config).read_text())
+    secrets_id = args.secrets_id or cfg.get("secrets_id")
     main_by_side = {tuple(k.split("/", 1)): v for k, v in cfg["main_by_side"].items()}
     commands = plan_round(
         train_ids=frozen["train_ids"],
@@ -274,15 +296,23 @@ def main(argv: list[str] | None = None) -> None:
         log_root=cfg["log_root"],
         framing=args.framing,
     )
+    rows = [
+        {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id)}
+        for i, c in enumerate(commands)
+    ]
     plan = {
         "executed": False,
         "note": "KEY-GATED: these are not run here. Start each with with-secrets (DESIGN §11).",
-        "commands": [{**c, "shell": shlex.join(c["argv"])} for c in commands],
+        "secrets_id": secrets_id,
+        "pilot_runs": args.pilot,
+        "total_runs": len(rows),
+        "commands": rows,
     }
     Path(args.out).write_text(json.dumps(plan, indent=1))
     print(plan["note"])
-    for c in plan["commands"]:
-        print(f"\n# {c['side'][0]}/{c['side'][1]}  gate={c['gate']}\n{c['shell']}")
+    for c in rows:
+        tag = "PILOT " if c["pilot"] else ""
+        print(f"\n# {tag}{c['side'][0]}/{c['side'][1]}  gate={c['gate']}\n{c['shell']}")
 
 
 if __name__ == "__main__":

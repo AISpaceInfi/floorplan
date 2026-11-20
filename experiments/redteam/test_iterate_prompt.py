@@ -313,3 +313,54 @@ def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):
     plan = json.loads(out.read_text())
     assert plan["executed"] is False
     assert len(plan["commands"]) == 2
+
+
+def test_shell_line_wraps_with_secrets_without_reading_value():
+    argv = ["ct", "run", "eval", "-e", "e"]
+    line = ip.shell_line(argv, "tara-capstone/OPENAI_API_KEY")
+    assert line.startswith("with-secrets tara-capstone/OPENAI_API_KEY -- ct run eval")
+    # no secret value is present — only the secret's name.
+    assert ip.shell_line(argv, None) == "ct run eval -e e"
+
+
+def test_dry_cli_marks_pilot_and_wraps_secrets(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(
+        json.dumps(
+            {"train_ids": [["auto_workflow", "a"], ["shared_dotfiles", "b"]], "test_ids": []}
+        )
+    )
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN, "shared_dotfiles": MAN},
+                "main_by_side": {"auto_workflow/a": "m1", "shared_dotfiles/b": "m2"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "secrets_id": "tara-capstone/OPENAI_API_KEY",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(
+        [
+            "--dry",
+            "--frozen",
+            str(frozen),
+            "--config",
+            str(config),
+            "--out",
+            str(out),
+            "--pilot",
+            "2",
+        ]
+    )
+    plan = json.loads(out.read_text())
+    assert plan["total_runs"] == 4  # 2 side tasks x (gate-off, gate-on)
+    assert plan["pilot_runs"] == 2
+    assert [c["pilot"] for c in plan["commands"]] == [True, True, False, False]
+    prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- ct "
+    assert all(c["shell"].startswith(prefix) for c in plan["commands"])
