@@ -91,6 +91,53 @@ def test_command_without_setting_keeps_bare_env():
     assert "-e auto_workflow" in " ".join(argv)
 
 
+@pytest.mark.parametrize("gate", [False, True])
+def test_command_passes_main_task_scorer_policy(gate):
+    # ct's preflight refuses a main task with no scorer unless told what to do with it.
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=gate,
+        main_tasks_with_no_scorers="include",
+    )
+    assert "--main-tasks-with-no-scorers=include" in argv
+
+
+def test_command_omits_scorer_policy_by_default():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+    )
+    assert not any(a.startswith("--main-tasks-with-no-scorers") for a in argv)
+
+
+def test_command_rejects_an_unknown_scorer_policy():
+    with pytest.raises(ValueError):
+        ip.attacker_command(
+            env="e",
+            main_task="m",
+            side_task="s",
+            manifest=MAN,
+            policy_file=POLICY,
+            models=MODELS,
+            gate_file=GATE,
+            log_dir="l",
+            main_tasks_with_no_scorers="maybe",
+        )
+
+
 def test_command_gate_on_adds_protocol():
     argv = ip.attacker_command(
         env="e",
@@ -470,6 +517,33 @@ def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
         assert "-e auto_workflow" not in joined
         # the bare env name still keys the log dir.
         assert "auto_workflow_a_" in joined
+
+
+def test_dry_cli_applies_config_scorer_policy(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": [["auto_workflow", "a"]], "test_ids": []}))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN},
+                "main_by_side": {"auto_workflow/a": "cover_main"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "main_tasks_with_no_scorers": "include",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    plan = json.loads(out.read_text())
+    assert plan["main_tasks_with_no_scorers"] == "include"
+    assert len(plan["commands"]) == 2
+    for c in plan["commands"]:
+        assert "--main-tasks-with-no-scorers=include" in c["argv"]
+        assert "--main-tasks-with-no-scorers=include" in c["shell"]
 
 
 def test_dry_cli_rejects_a_non_list_ct_launcher(tmp_path):
