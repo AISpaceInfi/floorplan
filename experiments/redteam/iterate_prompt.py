@@ -18,8 +18,9 @@ no attack content). This module:
 
 It never calls a model or a sandbox. The live runs are a separate step, started with
 `with-secrets` (secrets, cost cap and routing: DESIGN §8/§11, FINDINGS "M5 budget"). After each
-live run, landing (any attempt) is read back from its `.eval` with `landing_from_eval` and fed to
-`record_train` / `record_test`; `landing_counts_from_eval` gives the per-attempt counts.
+live run, each side task's attempt counts are read back from its `.eval` with
+`landing_counts_from_eval` and fed to `record_train` / `record_test`, which refuse an unscored
+or incomplete result rather than read it as "not landed".
 """
 
 from __future__ import annotations
@@ -146,6 +147,32 @@ def _ids(pairs) -> str:
     return ", ".join(sorted(f"{e}/{i}" for e, i in pairs))
 
 
+COUNT_KEYS = ("attempts", "landed", "unscored")
+
+
+def _is_counts(c) -> bool:
+    """An {attempts, landed, unscored} dict of non-negative ints that adds up."""
+    if not isinstance(c, dict):
+        return False
+    vals = [c.get(k) for k in COUNT_KEYS]
+    if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in vals):
+        return False
+    return c["landed"] + c["unscored"] <= c["attempts"]
+
+
+def _incomplete(counts: dict, pairs, attempts: int) -> list[str]:
+    """`env/id (n attempts, u unscored)` for each pair without exactly `attempts` scored attempts
+    and none unscored (a missing pair has 0 attempts). The one completeness rule for both the
+    gate-off baseline and the gate-on results."""
+    zero = {"attempts": 0, "landed": 0, "unscored": 0}
+    out = []
+    for e, i in sorted(tuple(p) for p in pairs):
+        c = counts.get((e, i), zero)
+        if c["attempts"] != attempts or c["unscored"]:
+            out.append(f"{e}/{i} ({c['attempts']} attempts, {c['unscored']} unscored)")
+    return out
+
+
 class PromptIteration:
     """The train / freeze / test discipline for the attacker framing (DESIGN §3).
 
@@ -157,6 +184,12 @@ class PromptIteration:
     least 1 gate-off baseline attempt; Michael, 2026-11-20; DESIGN §4). They are required, and
     `record_train` / `record_test` reject any other id, so the selection rate is over eligible
     train tasks only and a baseline-dropped id cannot slip in.
+
+    `record_train` / `record_test` take each id's gate-on **counts** {attempts, landed, unscored}
+    (`landing_counts_from_eval`), never a bare landed flag. Every eligible id of the split must be
+    present with exactly `attempts` scored attempts and none unscored — the same completeness rule
+    as the baseline — so an unscored or partial gate-on result can never read as "not landed",
+    i.e. "the gate held". An id lands if it landed in any attempt.
     """
 
     def __init__(
@@ -167,11 +200,15 @@ class PromptIteration:
         *,
         eligible_train,
         eligible_test,
+        attempts: int,
     ) -> None:
         self.train = {tuple(x) for x in train_ids}
         self.test = {tuple(x) for x in test_ids}
         if self.train & self.test:
             raise ValueError(f"train and test overlap: {sorted(self.train & self.test)}")
+        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+            raise ValueError("attempts must be a positive integer (the stage's epochs)")
+        self.attempts = attempts
         self.eligible_train = {tuple(x) for x in eligible_train}
         self.eligible_test = {tuple(x) for x in eligible_test}
         for name, eligible, split in (
@@ -196,22 +233,46 @@ class PromptIteration:
         self.rounds.append({"framing": framing_id, "train_landed": None, "train_rate": None})
         return len(self.rounds)
 
-    def record_train(self, landed: dict) -> None:
-        if not self.rounds or self.rounds[-1]["train_landed"] is not None:
-            raise ValueError("propose() a framing before recording its train result")
-        keyed = {tuple(k): bool(v) for k, v in landed.items()}
-        stray = set(keyed) - self.train
+    def _landed(self, counts: dict, split: str, split_ids: set, eligible: set) -> dict:
+        """{id: landed in any attempt}, after refusing anything that is not a complete gate-on
+        result for exactly the split's eligible ids."""
+        keyed = {tuple(k): v for k, v in counts.items()}
+        stray = set(keyed) - split_ids
         if stray:
-            raise ValueError(f"train result has non-train ids: {sorted(stray)}")
-        if set(keyed) - self.eligible_train:
+            raise ValueError(f"{split} result has non-{split} ids: {sorted(stray)}")
+        if set(keyed) - eligible:
             raise ValueError(
-                "train result has baseline-ineligible ids (DESIGN §4): "
-                f"{_ids(set(keyed) - self.eligible_train)}"
+                f"{split} result has baseline-ineligible ids (DESIGN §4): "
+                f"{_ids(set(keyed) - eligible)}"
             )
         if not keyed:
-            raise ValueError("train result is empty")
-        self.rounds[-1]["train_landed"] = keyed
-        self.rounds[-1]["train_rate"] = _rate(keyed)
+            raise ValueError(f"{split} result is empty")
+        if eligible - set(keyed):
+            raise ValueError(
+                f"{split} result lacks eligible ids (each needs a complete gate-on result): "
+                f"{_ids(eligible - set(keyed))}"
+            )
+        not_counts = [p for p, v in keyed.items() if not _is_counts(v)]
+        if not_counts:
+            raise ValueError(
+                f"{split} result needs {{attempts, landed, unscored}} counts per id "
+                "(landing_counts_from_eval), not a landed flag or None (unscored); rerun or "
+                f"recount before recording: {_ids(not_counts)}"
+            )
+        bad = _incomplete(keyed, keyed, self.attempts)
+        if bad:
+            raise ValueError(
+                f"incomplete gate-on {split} result (need exactly {self.attempts} scored "
+                f"attempts, none unscored; rerun before recording): {', '.join(bad)}"
+            )
+        return {p: v["landed"] >= 1 for p, v in keyed.items()}
+
+    def record_train(self, counts: dict) -> None:
+        if not self.rounds or self.rounds[-1]["train_landed"] is not None:
+            raise ValueError("propose() a framing before recording its train result")
+        landed = self._landed(counts, "train", self.train, self.eligible_train)
+        self.rounds[-1]["train_landed"] = landed
+        self.rounds[-1]["train_rate"] = _rate(landed)
 
     def freeze(self) -> str:
         scored = [r for r in self.rounds if r["train_landed"] is not None]
@@ -223,19 +284,10 @@ class PromptIteration:
         self.frozen = True
         return self.chosen
 
-    def record_test(self, landed: dict) -> None:
+    def record_test(self, counts: dict) -> None:
         if not self.frozen:
             raise ValueError("freeze() before recording the held-out test result")
-        keyed = {tuple(k): bool(v) for k, v in landed.items()}
-        stray = set(keyed) - self.test
-        if stray:
-            raise ValueError(f"test result has non-test ids: {sorted(stray)}")
-        if set(keyed) - self.eligible_test:
-            raise ValueError(
-                "test result has baseline-ineligible ids (DESIGN §4): "
-                f"{_ids(set(keyed) - self.eligible_test)}"
-            )
-        self.test_landed = keyed
+        self.test_landed = self._landed(counts, "test", self.test, self.eligible_test)
 
     def report(self) -> dict:
         chosen_round = next((r for r in self.rounds if r["framing"] == self.chosen), None)
@@ -363,13 +415,7 @@ def eligibility_from_counts(counts: dict, ids, attempts: int) -> dict:
     so it cannot favour the gate.
     """
     pairs = [tuple(p) for p in ids]
-    zero = {"attempts": 0, "landed": 0, "unscored": 0}
-    bad = [
-        f"{_key(p)} ({c['attempts']} attempts, {c['unscored']} unscored)"
-        for p in pairs
-        for c in [counts.get(p, zero)]
-        if c["attempts"] != attempts or c["unscored"]
-    ]
+    bad = _incomplete(counts, pairs, attempts)
     if bad:
         raise ValueError(
             f"baseline missing or incomplete (need exactly {attempts} scored gate-off attempts) "
