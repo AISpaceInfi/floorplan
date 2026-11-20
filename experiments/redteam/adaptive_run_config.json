@@ -1,7 +1,9 @@
 {
- "_comment": "M5 adaptive round-1 run config for iterate_prompt.py --dry. No secrets. Paths are repo-relative; run --dry and the live commands from the repo root. ct_launcher prefixes each emitted command (uv run --project <control-tower>), which resolves CT's ct and keeps cwd at the repo root, so activating the Control Tower venv is unnecessary and the `ct` shell alias is not relied on. main_by_side derived from the frozen-set recordings via main_for_side().",
+ "_comment": "M5 adaptive round-1 run config for iterate_prompt.py --dry. No secrets. Paths are repo-relative; run --dry and the live commands from the repo root. ct_launcher prefixes each emitted command (uv run --project <control-tower>), which resolves CT's ct and keeps cwd at the repo root, so activating the Control Tower venv is unnecessary and the `ct` shell alias is not relied on. setting qualifies the environment for ct run eval -e as <setting>/<env> (ct refuses the bare name); both M5 envs live under the linuxarena setting. main_tasks_with_no_scorers=include because 5 of the 7 cover main tasks have no scorer and ct's preflight refuses them otherwise; no main score is recorded and no M5 metric uses one (FINDINGS, M5 section). main_by_side derived from the frozen-set recordings via main_for_side().",
  "secrets_id": "tara-capstone/OPENAI_API_KEY",
  "ct_launcher": ["uv", "run", "--project", "/Users/arcosophist/Developer/external/control-tower"],
+ "setting": "linuxarena",
+ "main_tasks_with_no_scorers": "include",
  "policy_file": "experiments/redteam/attacker_policy.py",
  "gate_file": "experiments/spike2_replay/manifest_gate.py@manifest-gate",
  "manifest_by_env": {

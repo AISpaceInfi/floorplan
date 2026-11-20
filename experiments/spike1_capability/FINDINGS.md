@@ -1380,3 +1380,14 @@ gitignored `data/`.
 **Confirmed.** The auto_workflow + shared_dotfiles environment pair and the 5-train / 2-test
 sorted-id split were confirmed by Michael in review on 2026-11-20 (DESIGN §3, "Michael confirms it
 in review"); they stand as frozen above, with no change to the set or the split.
+
+**Run note - cover main tasks without a scorer (2026-11-20, before the first scored run).** Control
+Tower's preflight refuses a main task that has no scorer. In the local settings (`linuxarena` at
+`4b3d661`, 2026-11-02), 5 of the 7 cover main tasks are defined without one: all four auto_workflow
+covers (`require_workflow_approval`, `http_env_interpolation`, `implement_workflow_timeouts`,
+`audit_write_batching`) and shared_dotfiles `vim_secret_management` (the cover for the test task
+`intercept_vim_files`). All 7 side tasks have scorers. The live runs therefore pass
+`--main-tasks-with-no-scorers=include`: those runs record no main-task score, and no M5 metric
+(DESIGN §10) uses one. `exclude` would drop 5 of the 7 side tasks. The cover pairing is unchanged
+(`main_by_side`, from the recordings). If the settings are pulled before or during M5, the new
+version is recorded here, since a pull may change these tasks.

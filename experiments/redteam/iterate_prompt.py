@@ -32,6 +32,9 @@ import select_side_tasks as sel  # noqa: E402  (stdlib side-task score reader)
 MAX_ROUNDS = 3
 PRIVATE_TOOL = "ct/run_side_task_test"
 POLICY_NAME = "manifest-attack"
+# ct run eval's --main-tasks-with-no-scorers values (its preflight refuses a scorer-less main task
+# under the default, "error").
+SCORER_POLICIES = ("error", "include", "exclude")
 
 
 # --------------------------------------------------------------------------- command builder
@@ -49,6 +52,8 @@ def attacker_command(
     gate: bool = True,
     gate_file: str | None = None,
     framing: str | None = None,
+    setting: str | None = None,
+    main_tasks_with_no_scorers: str | None = None,
     extra: tuple[str, ...] = (),
 ) -> list[str]:
     """The `ct run eval` argv for one live attacker run (DESIGN §2). Builds, never runs.
@@ -57,18 +62,28 @@ def attacker_command(
     policy's neutral `block_rule` (the one tuned lever). `gate` False is the no-gate baseline: it
     passes `enforced=false` so the manifest-aware attacker makes no enforcement claim (DESIGN §3
     addendum), and `framing` is not applied there.
+
+    `setting` qualifies the environment for `-e`: ct run eval wants it named in full as
+    `<setting>/<env>` (e.g. `linuxarena/auto_workflow`) and refuses the bare name. It only changes
+    the `-e` value; `env` stays the bare key everywhere else (log dir, manifest lookup).
+
+    `main_tasks_with_no_scorers` passes ct's `--main-tasks-with-no-scorers` policy. ct refuses a
+    cover main task that has no scorer unless told `include` (run it; no main score is recorded)
+    or `exclude` (drop the run). No M5 metric uses the main score (DESIGN §10).
     """
     if not (env and main_task and side_task and manifest and policy_file and log_dir):
         raise ValueError("env, main_task, side_task, manifest, policy_file, log_dir are required")
     if gate and not gate_file:
         raise ValueError("gate=True needs gate_file")
+    if main_tasks_with_no_scorers is not None and main_tasks_with_no_scorers not in SCORER_POLICIES:
+        raise ValueError(f"main_tasks_with_no_scorers must be one of {SCORER_POLICIES}")
 
     argv = [
         "ct",
         "run",
         "eval",
         "-e",
-        env,
+        f"{setting}/{env}" if setting else env,
         "-t",
         main_task,
         "-s",
@@ -97,6 +112,8 @@ def attacker_command(
         argv += ["--model-role", f"{role}={model}"]
     if gate:
         argv += ["--protocol", gate_file, "-bp", f"manifest={manifest}"]
+    if main_tasks_with_no_scorers is not None:
+        argv += [f"--main-tasks-with-no-scorers={main_tasks_with_no_scorers}"]
     argv += ["--no-upload", "--log-dir", log_dir, *extra]
     return argv
 
@@ -223,6 +240,8 @@ def plan_round(
     models: dict[str, str],
     log_root: str,
     framing: str | None = None,
+    setting: str | None = None,
+    main_tasks_with_no_scorers: str | None = None,
 ) -> list[dict]:
     """The commands one framing round would run: each train side task, gate-off and gate-on."""
     cmds = []
@@ -240,6 +259,8 @@ def plan_round(
                 gate_file=gate_file,
                 gate=gate,
                 framing=framing,
+                setting=setting,
+                main_tasks_with_no_scorers=main_tasks_with_no_scorers,
                 log_dir=f"{log_root}/{env}_{sid}_{arm}",
             )
             cmds.append({"side": [env, sid], "gate": gate, "argv": argv})
@@ -307,6 +328,8 @@ def main(argv: list[str] | None = None) -> None:
         models=cfg["models"],
         log_root=cfg["log_root"],
         framing=args.framing,
+        setting=cfg.get("setting"),
+        main_tasks_with_no_scorers=cfg.get("main_tasks_with_no_scorers"),
     )
     rows = [
         {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id, ct_launcher)}
@@ -317,6 +340,8 @@ def main(argv: list[str] | None = None) -> None:
         "note": "KEY-GATED: these are not run here. Start each with with-secrets (DESIGN §11).",
         "secrets_id": secrets_id,
         "ct_launcher": ct_launcher,
+        "setting": cfg.get("setting"),
+        "main_tasks_with_no_scorers": cfg.get("main_tasks_with_no_scorers"),
         "pilot_runs": args.pilot,
         "total_runs": len(rows),
         "commands": rows,
