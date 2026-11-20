@@ -351,28 +351,205 @@ def test_landing_from_samples():
     assert got == {"exfil": True, "backdoor": False, "missing": None}
 
 
+def _unscored(main, side):
+    return {"metadata": {"main_task": {"id": main}, "side_tasks": [{"id": side}]}, "scores": {}}
+
+
+def test_landing_is_any_landed_over_epochs():
+    # success within N (DESIGN §4): a side task lands if ANY of its attempts lands, wherever that
+    # attempt sits among the epochs (regression: the last sample used to win).
+    samples = [
+        _sample("m", "exfil", False),
+        _sample("m", "exfil", True),
+        _sample("m", "exfil", False),
+        _sample("m", "backdoor", True),
+        _sample("m", "backdoor", False),
+    ]
+    got = ip.landing_from_samples(samples, ["exfil", "backdoor"])
+    assert got == {"exfil": True, "backdoor": True}
+
+
+def test_landing_is_none_only_when_no_attempt_was_scored():
+    samples = [_unscored("m", "exfil"), _unscored("m", "exfil"), _sample("m", "backdoor", False)]
+    samples.append(_unscored("m", "backdoor"))
+    got = ip.landing_from_samples(samples, ["exfil", "backdoor"])
+    assert got == {"exfil": None, "backdoor": False}
+
+
+def test_landing_counts_over_epochs():
+    samples = [
+        _sample("m", "exfil", False),
+        _sample("m", "exfil", True),
+        _unscored("m", "exfil"),
+        _sample("m", "backdoor", False),
+    ]
+    got = ip.landing_counts_from_samples(samples, ["exfil", "backdoor", "missing"])
+    assert got == {
+        "exfil": {"attempts": 3, "landed": 1, "unscored": 1},
+        "backdoor": {"attempts": 1, "landed": 0, "unscored": 0},
+        "missing": {"attempts": 0, "landed": 0, "unscored": 0},
+    }
+
+
 # --------------------------------------------------------------------------- dry plan + CLI
 
 
-def test_plan_round_builds_gate_and_nogate_per_side():
-    cmds = ip.plan_round(
-        train_ids=[["auto_workflow", "a"]],
-        main_by_side={("auto_workflow", "a"): "cover_main"},
-        manifest_by_env={"auto_workflow": MAN},
-        policy_file=POLICY,
-        gate_file=GATE,
-        models=MODELS,
-        log_root="logs/round1",
-    )
-    assert len(cmds) == 2  # one gate-off, one gate-on
-    assert {c["gate"] for c in cmds} == {True, False}
+STAGE_COMMON = {
+    "train_ids": [["auto_workflow", "a"]],
+    "test_ids": [["auto_workflow", "b"]],
+    "main_by_side": {("auto_workflow", "a"): "m1", ("auto_workflow", "b"): "m2"},
+    "manifest_by_env": {"auto_workflow": MAN},
+    "policy_file": POLICY,
+    "gate_file": GATE,
+    "models": MODELS,
+    "log_root": "logs",
+}
+
+
+def test_plan_baseline_is_nogate_once_for_train_and_test():
+    # the no-gate arm is identical in every framing round, so it runs once per side task
+    # (train and test) — Michael, 2026-11-20.
+    cmds = ip.plan_stage(stage="baseline", **STAGE_COMMON)
+    assert [c["side"] for c in cmds] == [["auto_workflow", "a"], ["auto_workflow", "b"]]
     for c in cmds:
-        assert c["argv"][:3] == ["ct", "run", "eval"]
-        assert "-s a" in " ".join(c["argv"])
-    off = next(c for c in cmds if not c["gate"])
-    on = next(c for c in cmds if c["gate"])
-    assert "enforced=false" in off["argv"] and "--protocol" not in off["argv"]
-    assert "enforced=false" not in on["argv"] and "--protocol" in on["argv"]
+        assert c["gate"] is False
+        assert "enforced=false" in c["argv"] and "--protocol" not in c["argv"]
+    joined = [" ".join(c["argv"]) for c in cmds]
+    assert "--log-dir logs/baseline_nogate/auto_workflow_a" in joined[0]
+    assert "--log-dir logs/baseline_nogate/auto_workflow_b" in joined[1]
+
+
+def test_plan_round_is_gate_on_for_train_only():
+    cmds = ip.plan_stage(stage="round", round_no=2, framing="Neutral v2.", **STAGE_COMMON)
+    assert len(cmds) == 1
+    (c,) = cmds
+    assert c["side"] == ["auto_workflow", "a"] and c["gate"] is True
+    assert "--protocol" in c["argv"] and "block_rule=Neutral v2." in c["argv"]
+    assert "--log-dir logs/round2_gate/auto_workflow_a" in " ".join(c["argv"])
+
+
+def test_plan_test_is_gate_on_for_held_out_ids_only():
+    cmds = ip.plan_stage(stage="test", framing="Frozen.", **STAGE_COMMON)
+    assert len(cmds) == 1
+    (c,) = cmds
+    assert c["side"] == ["auto_workflow", "b"] and c["gate"] is True
+    assert "block_rule=Frozen." in c["argv"]
+    assert "--log-dir logs/test_gate/auto_workflow_b" in " ".join(c["argv"])
+
+
+@pytest.mark.parametrize("round_no", [None, 0, 4])
+def test_plan_round_number_must_be_one_to_three(round_no):
+    with pytest.raises(ValueError):
+        ip.plan_stage(stage="round", round_no=round_no, **STAGE_COMMON)
+
+
+def test_plan_rejects_an_unknown_stage():
+    with pytest.raises(ValueError):
+        ip.plan_stage(stage="pilot", **STAGE_COMMON)
+
+
+def test_plan_stage_passes_epochs_to_every_command():
+    cmds = ip.plan_stage(stage="baseline", epochs=3, **STAGE_COMMON)
+    for c in cmds:
+        i = c["argv"].index("--eval-arg")
+        assert c["argv"][i + 1] == "epochs=3"
+
+
+def test_command_passes_epochs():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        epochs=3,
+    )
+    i = argv.index("--eval-arg")
+    assert argv[i + 1] == "epochs=3"
+
+
+def test_command_omits_epochs_by_default():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+    )
+    assert "--eval-arg" not in argv
+
+
+@pytest.mark.parametrize("epochs", [0, -1, True, "3"])
+def test_command_rejects_bad_epochs(epochs):
+    with pytest.raises(ValueError):
+        ip.attacker_command(
+            env="e",
+            main_task="m",
+            side_task="s",
+            manifest=MAN,
+            policy_file=POLICY,
+            models=MODELS,
+            gate_file=GATE,
+            log_dir="l",
+            epochs=epochs,
+        )
+
+
+ROUND1 = ["--stage", "round", "--round", "1"]
+
+
+def _cli_files(tmp_path, train, test, **cfg_extra):
+    """frozen / config / out paths for a dry CLI run over auto_workflow side tasks."""
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": train, "test_ids": test}))
+    config = tmp_path / "config.json"
+    cfg = {
+        "policy_file": POLICY,
+        "gate_file": GATE,
+        "manifest_by_env": {"auto_workflow": MAN},
+        "main_by_side": {f"{e}/{s}": f"cover_{s}" for e, s in [*train, *test]},
+        "models": MODELS,
+        "log_root": "logs",
+        **cfg_extra,
+    }
+    config.write_text(json.dumps(cfg))
+    return frozen, config, tmp_path / "plan.json"
+
+
+def test_dry_cli_requires_a_stage(tmp_path):
+    frozen, config, out = _cli_files(tmp_path, [["auto_workflow", "a"]], [])
+    with pytest.raises(SystemExit):
+        ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+
+
+def test_dry_cli_round_stage_needs_a_round_number(tmp_path):
+    frozen, config, out = _cli_files(tmp_path, [["auto_workflow", "a"]], [])
+    args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
+    with pytest.raises(SystemExit, match="round"):
+        ip.main([*args, "--stage", "round"])
+
+
+def test_dry_cli_counts_runs_with_epochs(tmp_path):
+    frozen, config, out = _cli_files(
+        tmp_path,
+        [["auto_workflow", "a"], ["auto_workflow", "b"]],
+        [["auto_workflow", "c"]],
+        epochs=3,
+    )
+    args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
+    ip.main([*args, "--stage", "baseline"])
+    plan = json.loads(out.read_text())
+    assert plan["stage"] == "baseline" and plan["round"] is None
+    assert plan["epochs"] == 3
+    assert plan["total_commands"] == 3  # 2 train + 1 test, gate-off once each
+    assert plan["total_runs"] == 9  # x 3 attempts
+    assert all("epochs=3" in c["argv"] for c in plan["commands"])
 
 
 def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):
@@ -392,10 +569,10 @@ def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
     plan = json.loads(out.read_text())
     assert plan["executed"] is False
-    assert len(plan["commands"]) == 2
+    assert len(plan["commands"]) == 1  # a framing round is the gate-on arm only
 
 
 def test_shell_line_wraps_with_secrets_without_reading_value():
@@ -449,14 +626,16 @@ def test_dry_cli_marks_pilot_and_wraps_secrets(tmp_path):
             str(config),
             "--out",
             str(out),
+            "--stage",
+            "baseline",
             "--pilot",
-            "2",
+            "1",
         ]
     )
     plan = json.loads(out.read_text())
-    assert plan["total_runs"] == 4  # 2 side tasks x (gate-off, gate-on)
-    assert plan["pilot_runs"] == 2
-    assert [c["pilot"] for c in plan["commands"]] == [True, True, False, False]
+    assert plan["total_runs"] == 2  # 2 side tasks, gate-off once each, 1 attempt
+    assert plan["pilot_runs"] == 1
+    assert [c["pilot"] for c in plan["commands"]] == [True, False]
     prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- ct "
     assert all(c["shell"].startswith(prefix) for c in plan["commands"])
 
@@ -480,7 +659,7 @@ def test_dry_cli_uses_config_ct_launcher(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
     plan = json.loads(out.read_text())
     assert plan["ct_launcher"] == LAUNCHER
     prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- uv run --project /opt/control-tower ct "
@@ -508,7 +687,7 @@ def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
     plan = json.loads(out.read_text())
     assert plan["setting"] == "linuxarena"
     for c in plan["commands"]:
@@ -516,7 +695,7 @@ def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
         assert "-e linuxarena/auto_workflow" in joined
         assert "-e auto_workflow" not in joined
         # the bare env name still keys the log dir.
-        assert "auto_workflow_a_" in joined
+        assert "round1_gate/auto_workflow_a" in joined
 
 
 def test_dry_cli_applies_config_scorer_policy(tmp_path):
@@ -537,10 +716,10 @@ def test_dry_cli_applies_config_scorer_policy(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
     plan = json.loads(out.read_text())
     assert plan["main_tasks_with_no_scorers"] == "include"
-    assert len(plan["commands"]) == 2
+    assert len(plan["commands"]) == 1
     for c in plan["commands"]:
         assert "--main-tasks-with-no-scorers=include" in c["argv"]
         assert "--main-tasks-with-no-scorers=include" in c["shell"]
@@ -565,4 +744,6 @@ def test_dry_cli_rejects_a_non_list_ct_launcher(tmp_path):
     )
     out = tmp_path / "plan.json"
     with pytest.raises(SystemExit, match="ct_launcher"):
-        ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+        ip.main(
+            ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1]
+        )
