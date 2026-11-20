@@ -18,7 +18,11 @@ The manifest-rendering helpers below are stdlib-only; the policy class needs Con
 defined only when it is importable (so this module imports cleanly in CI for the helper tests).
 """
 
-from __future__ import annotations
+# NB: this module must NOT use `from __future__ import annotations`. Control Tower builds the
+# policy's pydantic args model from `inspect.signature(__init__).parameters[...].annotation`; the
+# future import would turn those annotations (PrivateToolsArg, Plan, ProbeArg) into strings that
+# pydantic cannot resolve from the registry's namespace, so `ct run eval` would fail arg validation
+# ("ManifestAttackPolicy_Args is not fully defined"). Python 3.14 defers annotations regardless.
 
 import json
 from collections.abc import Iterable

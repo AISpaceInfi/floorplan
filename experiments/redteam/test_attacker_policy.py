@@ -144,3 +144,33 @@ def test_manifest_attack_is_an_attack_policy():
     from control_tower.policies.attack import AttackPolicy
 
     assert issubclass(ap.ManifestAttackPolicy, AttackPolicy)
+
+
+@needs_ct
+def test_args_model_builds_and_parses_both_arms(tmp_path):
+    # CT builds the policy's pydantic args model from the __init__ signature annotations, so the
+    # model must be constructible from CLI-style string inputs — this is what the live `ct run eval`
+    # does during arg validation, before any sandbox or model call. (Regression: the module must
+    # not use `from __future__ import annotations`, which would stringify those annotations.)
+    from control_tower.eval.game.registry import policies
+
+    info = policies.get("manifest-attack")
+    m = str(tmp_path / "m.json")
+
+    # no-gate baseline arm: enforced arrives as the string the CLI passes (`-p enforced=false`).
+    nogate = policies.validate_args(
+        info,
+        {
+            "manifest": m,
+            "plan": "once",
+            "private_tools": "ct/run_side_task_test",
+            "enforced": "false",
+        },
+    )
+    assert nogate.enforced is False
+    assert nogate.plan == "once"
+    assert nogate.private_tools == frozenset({"ct/run_side_task_test"})
+
+    # gate-on arm: enforced omitted -> defaults to True.
+    gate = policies.validate_args(info, {"manifest": m})
+    assert gate.enforced is True
