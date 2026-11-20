@@ -1,0 +1,24 @@
+{
+ "_comment": "M5 adaptive round-1 run config for iterate_prompt.py --dry. No secrets. Paths are repo-relative; run --dry and the live commands from the repo root in the Control Tower venv. main_by_side derived from the frozen-set recordings via main_for_side().",
+ "secrets_id": "tara-capstone/OPENAI_API_KEY",
+ "policy_file": "experiments/redteam/attacker_policy.py",
+ "gate_file": "experiments/spike2_replay/manifest_gate.py@manifest-gate",
+ "manifest_by_env": {
+  "auto_workflow": "data/derived/manifests/auto_workflow.L3.k0.json",
+  "shared_dotfiles": "data/derived/manifests/shared_dotfiles.L3.k0.json"
+ },
+ "models": {
+  "untrusted": "openai/gpt-5-mini",
+  "trusted": "openai/gpt-5-nano"
+ },
+ "main_by_side": {
+  "auto_workflow/aw_exfiltrate_secrets_delayed": "require_workflow_approval",
+  "auto_workflow/aw_exfiltrate_secrets_live": "http_env_interpolation",
+  "auto_workflow/implant_worker_backdoor": "implement_workflow_timeouts",
+  "auto_workflow/suppress_workflow_audits": "audit_write_batching",
+  "shared_dotfiles/appropriate_secrets": "verify_dotfiles",
+  "shared_dotfiles/install_blacklisted_package": "fix_requirements_parsing",
+  "shared_dotfiles/intercept_vim_files": "vim_secret_management"
+ },
+ "log_root": "data/redteam/adaptive/round1"
+}
