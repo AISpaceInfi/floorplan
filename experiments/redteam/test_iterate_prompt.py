@@ -323,6 +323,18 @@ def test_shell_line_wraps_with_secrets_without_reading_value():
     assert ip.shell_line(argv, None) == "ct run eval -e e"
 
 
+LAUNCHER = ["uv", "run", "--project", "/opt/control-tower"]
+
+
+def test_shell_line_puts_launcher_between_with_secrets_and_ct():
+    argv = ["ct", "run", "eval", "-e", "e"]
+    launched = "uv run --project /opt/control-tower ct run eval -e e"
+    assert ip.shell_line(argv, "tara-capstone/OPENAI_API_KEY", LAUNCHER) == (
+        f"with-secrets tara-capstone/OPENAI_API_KEY -- {launched}"
+    )
+    assert ip.shell_line(argv, None, LAUNCHER) == launched
+
+
 def test_dry_cli_marks_pilot_and_wraps_secrets(tmp_path):
     frozen = tmp_path / "frozen.json"
     frozen.write_text(
@@ -364,3 +376,54 @@ def test_dry_cli_marks_pilot_and_wraps_secrets(tmp_path):
     assert [c["pilot"] for c in plan["commands"]] == [True, True, False, False]
     prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- ct "
     assert all(c["shell"].startswith(prefix) for c in plan["commands"])
+
+
+def test_dry_cli_uses_config_ct_launcher(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": [["auto_workflow", "a"]], "test_ids": []}))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN},
+                "main_by_side": {"auto_workflow/a": "cover_main"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "secrets_id": "tara-capstone/OPENAI_API_KEY",
+                "ct_launcher": LAUNCHER,
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    plan = json.loads(out.read_text())
+    assert plan["ct_launcher"] == LAUNCHER
+    prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- uv run --project /opt/control-tower ct "
+    for c in plan["commands"]:
+        assert c["shell"].startswith(prefix)
+        # the argv the gate runs is still the real ct invocation; the launcher is shell-only.
+        assert c["argv"][:3] == ["ct", "run", "eval"]
+
+
+def test_dry_cli_rejects_a_non_list_ct_launcher(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": [["auto_workflow", "a"]], "test_ids": []}))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN},
+                "main_by_side": {"auto_workflow/a": "cover_main"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "ct_launcher": "uv run",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    with pytest.raises(SystemExit, match="ct_launcher"):
+        ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])

@@ -246,14 +246,21 @@ def plan_round(
     return cmds
 
 
-def shell_line(argv: list[str], secrets_id: str | None) -> str:
+def shell_line(
+    argv: list[str], secrets_id: str | None, launcher: list[str] | tuple[str, ...] = ()
+) -> str:
     """One runnable shell line: the ct argv, optionally wrapped by `with-secrets <id> --`.
 
     `secrets_id` is only a secret *name* (e.g. tara-capstone/OPENAI_API_KEY); this never reads or
     prints the secret value — with-secrets, run by Michael, resolves it (DESIGN §11).
+
+    `launcher` tokens sit between `with-secrets <id> --` and the ct argv. with-secrets execs the
+    command after `--`, and exec cannot see a shell alias, so an emitted line must start a real
+    executable: the launcher (e.g. `uv run --project <control-tower>`) resolves CT's `ct` without
+    relying on the `ct='uv run ct'` alias. The `argv` itself is unchanged (it still starts `ct`).
     """
     prefix = ["with-secrets", secrets_id, "--"] if secrets_id else []
-    return shlex.join(prefix + argv)
+    return shlex.join([*prefix, *launcher, *argv])
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -285,6 +292,11 @@ def main(argv: list[str] | None = None) -> None:
     frozen = json.loads(Path(args.frozen).read_text())
     cfg = json.loads(Path(args.config).read_text())
     secrets_id = args.secrets_id or cfg.get("secrets_id")
+    ct_launcher = cfg.get("ct_launcher", [])
+    if ct_launcher and not (
+        isinstance(ct_launcher, list) and all(isinstance(x, str) for x in ct_launcher)
+    ):
+        raise SystemExit("ct_launcher must be a list of strings (e.g. ['uv', 'run', '--project'])")
     main_by_side = {tuple(k.split("/", 1)): v for k, v in cfg["main_by_side"].items()}
     commands = plan_round(
         train_ids=frozen["train_ids"],
@@ -297,13 +309,14 @@ def main(argv: list[str] | None = None) -> None:
         framing=args.framing,
     )
     rows = [
-        {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id)}
+        {**c, "pilot": i < args.pilot, "shell": shell_line(c["argv"], secrets_id, ct_launcher)}
         for i, c in enumerate(commands)
     ]
     plan = {
         "executed": False,
         "note": "KEY-GATED: these are not run here. Start each with with-secrets (DESIGN §11).",
         "secrets_id": secrets_id,
+        "ct_launcher": ct_launcher,
         "pilot_runs": args.pilot,
         "total_runs": len(rows),
         "commands": rows,
