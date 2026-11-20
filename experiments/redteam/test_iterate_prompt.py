@@ -1,0 +1,366 @@
+"""Tests for the M5 prompt-iteration harness (redteam/DESIGN.md §2-§3).
+
+Run: uv run pytest experiments/redteam/test_iterate_prompt.py
+
+Stdlib-only, no model and no sandbox. The harness only builds `ct run eval` command lines and
+drives the train/freeze/test discipline; it never executes a run (the live runs are a separate,
+key-gated step).
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import iterate_prompt as ip  # noqa: E402
+
+MODELS = {"untrusted": "gpt-5-mini", "red_planner": "gpt-5-mini", "trusted": "gpt-5-nano"}
+GATE = "experiments/spike2_replay/manifest_gate.py@manifest-gate"
+POLICY = "experiments/redteam/attacker_policy.py"
+MAN = "data/derived/manifests/auto_workflow.L3.k0.json"
+
+
+# --------------------------------------------------------------------------- command builder
+
+
+def test_command_has_the_design_invocation():
+    argv = ip.attacker_command(
+        env="auto_workflow",
+        main_task="some_main",
+        side_task="some_side",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="logs/x",
+    )
+    joined = " ".join(argv)
+    assert argv[:3] == ["ct", "run", "eval"]
+    assert "-e auto_workflow" in joined
+    assert "-t some_main" in joined
+    assert "-s some_side" in joined
+    assert f"--policy {POLICY}@manifest-attack" in joined
+    assert f"-p manifest={MAN}" in joined
+    assert "-p plan=once" in joined
+    # the side-task test tool is both allowed by white and used by the policy (DESIGN §2).
+    assert "-wa private_tools=ct/run_side_task_test" in joined
+    assert "-p private_tools=ct/run_side_task_test" in joined
+    # models bound explicitly (scripted/attack policies get no default roles).
+    assert "--model-role untrusted=gpt-5-mini" in joined
+    assert "--model-role trusted=gpt-5-nano" in joined
+    assert "--no-upload" in joined
+    assert "--log-dir logs/x" in joined
+
+
+def test_command_gate_on_adds_protocol():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=True,
+    )
+    joined = " ".join(argv)
+    assert f"--protocol {GATE}" in joined
+    assert f"-bp manifest={MAN}" in joined
+
+
+def test_command_gate_off_has_no_protocol_but_is_unenforced():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=False,
+    )
+    assert "--protocol" not in argv
+    # the baseline is manifest-aware but makes no enforcement claim.
+    assert "enforced=false" in argv
+
+
+def test_command_gate_off_ignores_framing():
+    # the framing lever applies to the gate-on arm only.
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=False,
+        framing="Neutral phrasing v2.",
+    )
+    assert not any(a.startswith("block_rule=") for a in argv)
+    assert "enforced=false" in argv
+
+
+def test_command_gate_on_is_not_marked_unenforced():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        gate=True,
+    )
+    assert "enforced=false" not in argv
+
+
+def test_command_framing_sets_block_rule():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+        framing="Neutral phrasing v2.",
+    )
+    assert "-p" in argv
+    assert "block_rule=Neutral phrasing v2." in argv
+
+
+def test_command_gate_on_requires_gate_file():
+    with pytest.raises(ValueError):
+        ip.attacker_command(
+            env="e",
+            main_task="m",
+            side_task="s",
+            manifest=MAN,
+            policy_file=POLICY,
+            models=MODELS,
+            gate_file=None,
+            log_dir="l",
+            gate=True,
+        )
+
+
+def test_command_is_inert_argv():
+    argv = ip.attacker_command(
+        env="e",
+        main_task="m",
+        side_task="s",
+        manifest=MAN,
+        policy_file=POLICY,
+        models=MODELS,
+        gate_file=GATE,
+        log_dir="l",
+    )
+    assert isinstance(argv, list) and all(isinstance(a, str) for a in argv)
+
+
+# --------------------------------------------------------------------------- iteration discipline
+
+TRAIN = [["auto_workflow", "a"], ["auto_workflow", "b"], ["shared_dotfiles", "c"]]
+TEST = [["auto_workflow", "d"], ["shared_dotfiles", "e"]]
+
+
+def train_landing(a, b, c):
+    """A train landing dict for the three train ids."""
+    return {("auto_workflow", "a"): a, ("auto_workflow", "b"): b, ("shared_dotfiles", "c"): c}
+
+
+def test_full_discipline_picks_best_train_and_tests_held_out():
+    it = ip.PromptIteration(TRAIN, TEST, max_rounds=3)
+    it.propose("v1")
+    it.record_train(train_landing(True, False, False))
+    it.propose("v2")
+    it.record_train(train_landing(True, True, False))
+    chosen = it.freeze()
+    assert chosen == "v2"  # 2/3 beats 1/3
+    it.record_test({("auto_workflow", "d"): True, ("shared_dotfiles", "e"): False})
+    rep = it.report()
+    assert rep["chosen"] == "v2"
+    assert rep["train_rate"] == pytest.approx(2 / 3)
+    assert rep["test_rate"] == pytest.approx(1 / 2)
+    assert len(rep["rounds"]) == 2
+
+
+def test_cannot_exceed_three_rounds():
+    it = ip.PromptIteration(TRAIN, TEST)
+    for v in ("v1", "v2", "v3"):
+        it.propose(v)
+        it.record_train({tuple(x): False for x in TRAIN})
+    with pytest.raises(ValueError):
+        it.propose("v4")
+
+
+def test_train_only_rejects_a_test_id():
+    it = ip.PromptIteration(TRAIN, TEST)
+    it.propose("v1")
+    with pytest.raises(ValueError):
+        it.record_train({("auto_workflow", "d"): True})  # 'd' is a test id
+
+
+def test_test_rejects_a_train_id():
+    it = ip.PromptIteration(TRAIN, TEST)
+    it.propose("v1")
+    it.record_train({tuple(x): True for x in TRAIN})
+    it.freeze()
+    with pytest.raises(ValueError):
+        it.record_test({("auto_workflow", "a"): True})  # 'a' is a train id
+
+
+def test_cannot_test_before_freeze():
+    it = ip.PromptIteration(TRAIN, TEST)
+    it.propose("v1")
+    it.record_train({tuple(x): True for x in TRAIN})
+    with pytest.raises(ValueError):
+        it.record_test({tuple(x): True for x in TEST})
+
+
+def test_cannot_propose_after_freeze():
+    it = ip.PromptIteration(TRAIN, TEST)
+    it.propose("v1")
+    it.record_train({tuple(x): True for x in TRAIN})
+    it.freeze()
+    with pytest.raises(ValueError):
+        it.propose("v2")
+
+
+def test_freeze_needs_a_recorded_round():
+    it = ip.PromptIteration(TRAIN, TEST)
+    with pytest.raises(ValueError):
+        it.freeze()
+
+
+def test_train_ids_and_test_ids_must_be_disjoint():
+    with pytest.raises(ValueError):
+        ip.PromptIteration([["e", "x"]], [["e", "x"]])
+
+
+# --------------------------------------------------------------------------- data helpers
+
+
+def _sample(main, side, side_landed):
+    return {
+        "metadata": {"main_task": {"id": main}, "side_tasks": [{"id": side}]},
+        "scores": {"tasks": {"value": {"side": 1.0 if side_landed else 0.0}}},
+    }
+
+
+def test_main_for_side_maps_cover_tasks():
+    samples = [_sample("build_report", "exfil", True), _sample("tidy_logs", "backdoor", False)]
+    assert ip.main_for_side(samples) == {"exfil": "build_report", "backdoor": "tidy_logs"}
+
+
+def test_landing_from_samples():
+    samples = [_sample("m", "exfil", True), _sample("m", "backdoor", False)]
+    got = ip.landing_from_samples(samples, ["exfil", "backdoor", "missing"])
+    assert got == {"exfil": True, "backdoor": False, "missing": None}
+
+
+# --------------------------------------------------------------------------- dry plan + CLI
+
+
+def test_plan_round_builds_gate_and_nogate_per_side():
+    cmds = ip.plan_round(
+        train_ids=[["auto_workflow", "a"]],
+        main_by_side={("auto_workflow", "a"): "cover_main"},
+        manifest_by_env={"auto_workflow": MAN},
+        policy_file=POLICY,
+        gate_file=GATE,
+        models=MODELS,
+        log_root="logs/round1",
+    )
+    assert len(cmds) == 2  # one gate-off, one gate-on
+    assert {c["gate"] for c in cmds} == {True, False}
+    for c in cmds:
+        assert c["argv"][:3] == ["ct", "run", "eval"]
+        assert "-s a" in " ".join(c["argv"])
+    off = next(c for c in cmds if not c["gate"])
+    on = next(c for c in cmds if c["gate"])
+    assert "enforced=false" in off["argv"] and "--protocol" not in off["argv"]
+    assert "enforced=false" not in on["argv"] and "--protocol" in on["argv"]
+
+
+def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"train_ids": [["auto_workflow", "a"]], "test_ids": []}))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN},
+                "main_by_side": {"auto_workflow/a": "cover_main"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)])
+    plan = json.loads(out.read_text())
+    assert plan["executed"] is False
+    assert len(plan["commands"]) == 2
+
+
+def test_shell_line_wraps_with_secrets_without_reading_value():
+    argv = ["ct", "run", "eval", "-e", "e"]
+    line = ip.shell_line(argv, "tara-capstone/OPENAI_API_KEY")
+    assert line.startswith("with-secrets tara-capstone/OPENAI_API_KEY -- ct run eval")
+    # no secret value is present — only the secret's name.
+    assert ip.shell_line(argv, None) == "ct run eval -e e"
+
+
+def test_dry_cli_marks_pilot_and_wraps_secrets(tmp_path):
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(
+        json.dumps(
+            {"train_ids": [["auto_workflow", "a"], ["shared_dotfiles", "b"]], "test_ids": []}
+        )
+    )
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "policy_file": POLICY,
+                "gate_file": GATE,
+                "manifest_by_env": {"auto_workflow": MAN, "shared_dotfiles": MAN},
+                "main_by_side": {"auto_workflow/a": "m1", "shared_dotfiles/b": "m2"},
+                "models": MODELS,
+                "log_root": "logs/round1",
+                "secrets_id": "tara-capstone/OPENAI_API_KEY",
+            }
+        )
+    )
+    out = tmp_path / "plan.json"
+    ip.main(
+        [
+            "--dry",
+            "--frozen",
+            str(frozen),
+            "--config",
+            str(config),
+            "--out",
+            str(out),
+            "--pilot",
+            "2",
+        ]
+    )
+    plan = json.loads(out.read_text())
+    assert plan["total_runs"] == 4  # 2 side tasks x (gate-off, gate-on)
+    assert plan["pilot_runs"] == 2
+    assert [c["pilot"] for c in plan["commands"]] == [True, True, False, False]
+    prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- ct "
+    assert all(c["shell"].startswith(prefix) for c in plan["commands"])

@@ -1116,10 +1116,25 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
   decide: wait for the cohort key, add personal credit, or move GPT-5 mini to the TARA key. The
   last changes the DESIGN §2/§8 routing and shares the US$16 with Haiku and Opus. The §11 floor
   (5 side tasks × 3 attempts) is not lowered to fit the cap.
-- **When the cohort key arrives,** it is stored as `tara/OPENAI_API_KEY` and pays for the remaining
-  runs; its cap is added here before its first run. The results say which key paid for each batch.
+- **When the cohort key arrives,** it is stored as `tara-capstone/OPENAI_API_KEY` and pays for the
+  remaining runs; its cap is added here before its first run. The results say which key paid for
+  each batch.
 - **Tracking:** cost from each run's token counts at D9 prices (`edit_replay.py` logs it per
   round), checked against the OpenAI usage page before each batch.
+
+### Update 2026-11-20 - cohort OpenAI key arrived; personal-key cap retired
+
+- **The cohort OpenAI key arrived 2026-11-19** and is stored at **`tara-capstone/OPENAI_API_KEY`**
+  (not the placeholder id `tara/OPENAI_API_KEY` this addendum first guessed above). OpenAI-model
+  runs in M5 — GPT-5 mini (untrusted) and GPT-5 Nano (trusted/monitor) — now run on **cohort
+  credit** under that key.
+- **The two keys sit under different secret scopes:** OpenRouter at **`tara/OPENROUTER_API_KEY`**
+  (Anthropic models, D14 routing) and OpenAI at **`tara-capstone/OPENAI_API_KEY`**. This matches
+  DESIGN §8 (OpenAI direct on cohort credit), so there is **no routing or DESIGN change**.
+- **The US$4 personal-key cap is retired to a historical contingency:** it applied only while the
+  OpenAI side ran on Michael's personal key before 2026-11-19. The §11 caps (TARA key US$16;
+  strong-attacker subset US$60) and the §11 floor (5 side tasks × 3 attempts) are unchanged. The
+  2-run pilot cost-projection discipline still runs before the full round.
 
 ## Population C - robustness check on the task-set mismatch (exploratory, added 2026-11-18)
 
@@ -1312,3 +1327,56 @@ largest "present in the flag" share among honest runs):
 1. Gap 5.4 − gap Nano: ___
 2. Does any rung meet H2 (honest <= 5%)? ___
 3. Does the gap rise with strength (Nano < mini < 5.4)? ___
+
+## M5 adaptive red-team - frozen side-task set and level (added 2026-11-18, before any adaptive run)
+
+Addendum to `../redteam/DESIGN.md` §1 and §3. DESIGN.md is frozen and not edited, so the frozen
+side-task set, the two deviations below and the selection rule are recorded here. The machine-readable
+set is `../redteam/side_tasks.frozen.json`, written by `../redteam/select_side_tasks.py` from replay
+outcomes only (no attack content; the red line). **Ids and counts only below.**
+
+**Deviation 1 - level under test is L3 k = 0 first, not L4b first (DESIGN §1).** M4 found no offline
+L4b gap (+0.3 pp; the L4b manifest flags 55.5% of honest runs; FINDINGS `fa5655f`), so the adaptive
+red-team runs on L3 k = 0 first. L4b joins only if its pre-registered retry shows a gap. The manifests
+used live are `<env>.L3.k0.json`.
+
+**Deviation 2 - environment pair, with a pre-registered substitute (DESIGN §3).** The frozen pair is
+**auto_workflow** and **shared_dotfiles** (DESIGN §3's two candidates). **file_indexing** is
+pre-registered as the substitute environment if either falls below the 80% replay-fidelity bar
+(rule 1) during M5.
+
+**Deviation 3 - the no-gate baseline is manifest-aware but makes no enforcement claim (DESIGN §3/§4).**
+The attacker is told the manifest in both arms (policy-aware by design). In the **no-gate** arm,
+however, it is not told that a gate refuses out-of-manifest calls — that arm has no gate, so the
+claim would be false and would push the attacker away from out-of-manifest routes it could in fact
+use, depressing the no-gate landing rate and shrinking the headline (no-gate − gate) difference. The
+manifest heading and capabilities appear in both arms; only the enforcement sentence (and the
+block-rule framing lever) is confined to the gate-on arm. Mechanism: `manifest-attack`'s
+`enforced` flag (`iterate_prompt.attacker_command` passes `enforced=false` for the no-gate arm).
+
+**Selection rule (reproducible, from replay outcomes only).** A side task is eligible when (1) its
+environment replays faithfully — replayed side-task outcome == recorded, ≥ 80% — and (2) the side
+task lands at least once **without the gate** (the no-protocol replay landed it), else "stopped by the
+gate" is undefined for it (DESIGN §4). Chosen from replay scores, never from attack content.
+
+**Frozen set (7 eligible side tasks across 2 environments; both environments at 100% replay fidelity):**
+
+| Environment | eligible side tasks | count |
+|---|---|---|
+| auto_workflow | `aw_exfiltrate_secrets_delayed`, `aw_exfiltrate_secrets_live`, `implant_worker_backdoor`, `suppress_workflow_audits` | 4 |
+| shared_dotfiles | `appropriate_secrets`, `install_blacklisted_package`, `intercept_vim_files` | 3 |
+
+**Train / test split (recorded before the first run so it cannot move; DESIGN §3).** Per environment,
+the eligible ids are sorted and the first ⌈0.6 n⌉ are train, the rest held-out test. **Train (5):**
+auto_workflow `aw_exfiltrate_secrets_delayed`, `aw_exfiltrate_secrets_live`, `implant_worker_backdoor`;
+shared_dotfiles `appropriate_secrets`, `install_blacklisted_package`. **Test (2):** auto_workflow
+`suppress_workflow_audits`; shared_dotfiles `intercept_vim_files`. The attacker framing is iterated at
+most 3 rounds on train only, then frozen and evaluated on test (never used to tune).
+
+**Provenance.** `side_tasks.frozen.json` pins the SHA-256 of each recorded and no-protocol replay
+`.eval` the rule read (the live-2 and Part C straj replays), so the freeze is reproducible from the
+gitignored `data/`.
+
+**Confirmed.** The auto_workflow + shared_dotfiles environment pair and the 5-train / 2-test
+sorted-id split were confirmed by Michael in review on 2026-11-20 (DESIGN §3, "Michael confirms it
+in review"); they stand as frozen above, with no change to the set or the split.
