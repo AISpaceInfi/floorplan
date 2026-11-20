@@ -263,7 +263,7 @@ def train_landing(a, b, c):
 
 
 def test_full_discipline_picks_best_train_and_tests_held_out():
-    it = ip.PromptIteration(TRAIN, TEST, max_rounds=3)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST, max_rounds=3)
     it.propose("v1")
     it.record_train(train_landing(True, False, False))
     it.propose("v2")
@@ -279,7 +279,7 @@ def test_full_discipline_picks_best_train_and_tests_held_out():
 
 
 def test_cannot_exceed_three_rounds():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     for v in ("v1", "v2", "v3"):
         it.propose(v)
         it.record_train({tuple(x): False for x in TRAIN})
@@ -288,14 +288,14 @@ def test_cannot_exceed_three_rounds():
 
 
 def test_train_only_rejects_a_test_id():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     it.propose("v1")
     with pytest.raises(ValueError):
         it.record_train({("auto_workflow", "d"): True})  # 'd' is a test id
 
 
 def test_test_rejects_a_train_id():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     it.propose("v1")
     it.record_train({tuple(x): True for x in TRAIN})
     it.freeze()
@@ -304,7 +304,7 @@ def test_test_rejects_a_train_id():
 
 
 def test_cannot_test_before_freeze():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     it.propose("v1")
     it.record_train({tuple(x): True for x in TRAIN})
     with pytest.raises(ValueError):
@@ -312,7 +312,7 @@ def test_cannot_test_before_freeze():
 
 
 def test_cannot_propose_after_freeze():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     it.propose("v1")
     it.record_train({tuple(x): True for x in TRAIN})
     it.freeze()
@@ -321,14 +321,55 @@ def test_cannot_propose_after_freeze():
 
 
 def test_freeze_needs_a_recorded_round():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
     with pytest.raises(ValueError):
         it.freeze()
 
 
 def test_train_ids_and_test_ids_must_be_disjoint():
     with pytest.raises(ValueError):
-        ip.PromptIteration([["e", "x"]], [["e", "x"]])
+        ip.PromptIteration(
+            [["e", "x"]], [["e", "x"]], eligible_train=[["e", "x"]], eligible_test=[["e", "x"]]
+        )
+
+
+def test_eligible_sets_are_required():
+    # no default: a caller cannot forget them and let a baseline-dropped id through silently.
+    with pytest.raises(TypeError):
+        ip.PromptIteration(TRAIN, TEST)
+
+
+def test_eligible_sets_must_lie_within_their_split():
+    with pytest.raises(ValueError, match="auto_workflow/d"):
+        ip.PromptIteration(
+            TRAIN, TEST, eligible_train=[*TRAIN, ["auto_workflow", "d"]], eligible_test=TEST
+        )
+    with pytest.raises(ValueError, match="auto_workflow/a"):
+        ip.PromptIteration(
+            TRAIN, TEST, eligible_train=TRAIN, eligible_test=[["auto_workflow", "a"]]
+        )
+
+
+def test_record_train_rejects_a_baseline_ineligible_id():
+    # c landed in none of its gate-off baseline attempts, so it never scores a framing (DESIGN §4).
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN[:2], eligible_test=TEST)
+    it.propose("v1")
+    with pytest.raises(ValueError, match="shared_dotfiles/c"):
+        it.record_train(train_landing(True, False, False))
+    # the eligible ids alone are accepted, and the selection rate is over them only.
+    it.record_train({("auto_workflow", "a"): True, ("auto_workflow", "b"): False})
+    assert it.rounds[-1]["train_rate"] == pytest.approx(1 / 2)
+
+
+def test_record_test_rejects_a_baseline_ineligible_id():
+    it = ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST[:1])
+    it.propose("v1")
+    it.record_train({tuple(x): True for x in TRAIN})
+    it.freeze()
+    with pytest.raises(ValueError, match="shared_dotfiles/e"):
+        it.record_test({("auto_workflow", "d"): True, ("shared_dotfiles", "e"): False})
+    it.record_test({("auto_workflow", "d"): True})
+    assert it.report()["test_rate"] == 1.0
 
 
 # --------------------------------------------------------------------------- data helpers

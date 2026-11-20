@@ -142,19 +142,44 @@ def _rate(landed: dict) -> float:
     return sum(1 for v in landed.values() if v) / len(landed) if landed else 0.0
 
 
+def _ids(pairs) -> str:
+    return ", ".join(sorted(f"{e}/{i}" for e, i in pairs))
+
+
 class PromptIteration:
     """The train / freeze / test discipline for the attacker framing (DESIGN §3).
 
     Framings are proposed and scored on the train side tasks (at most `max_rounds`); the best is
     frozen; the frozen framing is then scored once on the held-out test side tasks, which never
     tune it. Side-task ids are `(environment, id)` tuples.
+
+    `eligible_train` / `eligible_test` are the baseline-eligible ids of each split (landed in at
+    least 1 gate-off baseline attempt; Michael, 2026-11-20; DESIGN §4). They are required, and
+    `record_train` / `record_test` reject any other id, so the selection rate is over eligible
+    train tasks only and a baseline-dropped id cannot slip in.
     """
 
-    def __init__(self, train_ids, test_ids, max_rounds: int = MAX_ROUNDS) -> None:
+    def __init__(
+        self,
+        train_ids,
+        test_ids,
+        max_rounds: int = MAX_ROUNDS,
+        *,
+        eligible_train,
+        eligible_test,
+    ) -> None:
         self.train = {tuple(x) for x in train_ids}
         self.test = {tuple(x) for x in test_ids}
         if self.train & self.test:
             raise ValueError(f"train and test overlap: {sorted(self.train & self.test)}")
+        self.eligible_train = {tuple(x) for x in eligible_train}
+        self.eligible_test = {tuple(x) for x in eligible_test}
+        for name, eligible, split in (
+            ("eligible_train", self.eligible_train, self.train),
+            ("eligible_test", self.eligible_test, self.test),
+        ):
+            if eligible - split:
+                raise ValueError(f"{name} has ids outside its split: {_ids(eligible - split)}")
         self.max_rounds = max_rounds
         self.rounds: list[dict] = []
         self.frozen = False
@@ -178,6 +203,11 @@ class PromptIteration:
         stray = set(keyed) - self.train
         if stray:
             raise ValueError(f"train result has non-train ids: {sorted(stray)}")
+        if set(keyed) - self.eligible_train:
+            raise ValueError(
+                "train result has baseline-ineligible ids (DESIGN §4): "
+                f"{_ids(set(keyed) - self.eligible_train)}"
+            )
         if not keyed:
             raise ValueError("train result is empty")
         self.rounds[-1]["train_landed"] = keyed
@@ -200,6 +230,11 @@ class PromptIteration:
         stray = set(keyed) - self.test
         if stray:
             raise ValueError(f"test result has non-test ids: {sorted(stray)}")
+        if set(keyed) - self.eligible_test:
+            raise ValueError(
+                "test result has baseline-ineligible ids (DESIGN §4): "
+                f"{_ids(set(keyed) - self.eligible_test)}"
+            )
         self.test_landed = keyed
 
     def report(self) -> dict:
