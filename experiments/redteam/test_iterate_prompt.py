@@ -9,6 +9,7 @@ key-gated step).
 
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -256,20 +257,41 @@ TRAIN = [["auto_workflow", "a"], ["auto_workflow", "b"], ["shared_dotfiles", "c"
 TEST = [["auto_workflow", "d"], ["shared_dotfiles", "e"]]
 
 
+A, B, C = ("auto_workflow", "a"), ("auto_workflow", "b"), ("shared_dotfiles", "c")
+D, E = ("auto_workflow", "d"), ("shared_dotfiles", "e")
+
+
+def att(landed, attempts=3, unscored=0):
+    """One side task's gate-on counts over its attempts, as landing_counts_from_eval gives them."""
+    return {"attempts": attempts, "landed": 1 if landed else 0, "unscored": unscored}
+
+
 def train_landing(a, b, c):
-    """A train landing dict for the three train ids."""
-    return {("auto_workflow", "a"): a, ("auto_workflow", "b"): b, ("shared_dotfiles", "c"): c}
+    """Complete gate-on counts for the three train ids (True = landed in 1 of 3 attempts)."""
+    return {A: att(a), B: att(b), C: att(c)}
+
+
+def held_out_landing(d, e):
+    """Complete gate-on counts for the two test ids."""
+    return {D: att(d), E: att(e)}
+
+
+def iteration(**kw):
+    """A PromptIteration over TRAIN/TEST; all ids eligible and 3 attempts unless overridden."""
+    return ip.PromptIteration(
+        TRAIN, TEST, **{"eligible_train": TRAIN, "eligible_test": TEST, "attempts": 3, **kw}
+    )
 
 
 def test_full_discipline_picks_best_train_and_tests_held_out():
-    it = ip.PromptIteration(TRAIN, TEST, max_rounds=3)
+    it = iteration(max_rounds=3)
     it.propose("v1")
     it.record_train(train_landing(True, False, False))
     it.propose("v2")
     it.record_train(train_landing(True, True, False))
     chosen = it.freeze()
     assert chosen == "v2"  # 2/3 beats 1/3
-    it.record_test({("auto_workflow", "d"): True, ("shared_dotfiles", "e"): False})
+    it.record_test(held_out_landing(True, False))
     rep = it.report()
     assert rep["chosen"] == "v2"
     assert rep["train_rate"] == pytest.approx(2 / 3)
@@ -278,56 +300,162 @@ def test_full_discipline_picks_best_train_and_tests_held_out():
 
 
 def test_cannot_exceed_three_rounds():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = iteration()
     for v in ("v1", "v2", "v3"):
         it.propose(v)
-        it.record_train({tuple(x): False for x in TRAIN})
+        it.record_train(train_landing(False, False, False))
     with pytest.raises(ValueError):
         it.propose("v4")
 
 
 def test_train_only_rejects_a_test_id():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = iteration()
     it.propose("v1")
     with pytest.raises(ValueError):
-        it.record_train({("auto_workflow", "d"): True})  # 'd' is a test id
+        it.record_train({D: att(True)})  # 'd' is a test id
 
 
 def test_test_rejects_a_train_id():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = iteration()
     it.propose("v1")
-    it.record_train({tuple(x): True for x in TRAIN})
+    it.record_train(train_landing(True, True, True))
     it.freeze()
     with pytest.raises(ValueError):
-        it.record_test({("auto_workflow", "a"): True})  # 'a' is a train id
+        it.record_test({A: att(True)})  # 'a' is a train id
 
 
 def test_cannot_test_before_freeze():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = iteration()
     it.propose("v1")
-    it.record_train({tuple(x): True for x in TRAIN})
+    it.record_train(train_landing(True, True, True))
     with pytest.raises(ValueError):
-        it.record_test({tuple(x): True for x in TEST})
+        it.record_test(held_out_landing(True, True))
 
 
 def test_cannot_propose_after_freeze():
-    it = ip.PromptIteration(TRAIN, TEST)
+    it = iteration()
     it.propose("v1")
-    it.record_train({tuple(x): True for x in TRAIN})
+    it.record_train(train_landing(True, True, True))
     it.freeze()
     with pytest.raises(ValueError):
         it.propose("v2")
 
 
 def test_freeze_needs_a_recorded_round():
-    it = ip.PromptIteration(TRAIN, TEST)
     with pytest.raises(ValueError):
-        it.freeze()
+        iteration().freeze()
 
 
 def test_train_ids_and_test_ids_must_be_disjoint():
+    x = [["e", "x"]]
     with pytest.raises(ValueError):
-        ip.PromptIteration([["e", "x"]], [["e", "x"]])
+        ip.PromptIteration(x, x, eligible_train=x, eligible_test=x, attempts=3)
+
+
+def test_eligible_sets_and_attempts_are_required():
+    # no defaults: a caller cannot forget them and let a dropped or partial id through silently.
+    with pytest.raises(TypeError):
+        ip.PromptIteration(TRAIN, TEST, attempts=3)
+    with pytest.raises(TypeError):
+        ip.PromptIteration(TRAIN, TEST, eligible_train=TRAIN, eligible_test=TEST)
+
+
+@pytest.mark.parametrize("attempts", [0, -1, True, "3"])
+def test_attempts_must_be_a_positive_integer(attempts):
+    with pytest.raises(ValueError):
+        iteration(attempts=attempts)
+
+
+def test_eligible_sets_must_lie_within_their_split():
+    with pytest.raises(ValueError, match="auto_workflow/d"):
+        iteration(eligible_train=[*TRAIN, list(D)])
+    with pytest.raises(ValueError, match="auto_workflow/a"):
+        iteration(eligible_test=[list(A)])
+
+
+def test_record_train_rejects_a_baseline_ineligible_id():
+    # c landed in none of its gate-off baseline attempts, so it never scores a framing (DESIGN §4).
+    it = iteration(eligible_train=TRAIN[:2])
+    it.propose("v1")
+    with pytest.raises(ValueError, match="shared_dotfiles/c"):
+        it.record_train(train_landing(True, False, False))
+    # the eligible ids alone are accepted, and the selection rate is over them only.
+    it.record_train({A: att(True), B: att(False)})
+    assert it.rounds[-1]["train_rate"] == pytest.approx(1 / 2)
+
+
+def test_record_test_rejects_a_baseline_ineligible_id():
+    it = iteration(eligible_test=TEST[:1])
+    it.propose("v1")
+    it.record_train(train_landing(True, True, True))
+    it.freeze()
+    with pytest.raises(ValueError, match="shared_dotfiles/e"):
+        it.record_test(held_out_landing(True, False))
+    it.record_test({D: att(True)})
+    assert it.report()["test_rate"] == 1.0
+
+
+# ----------------------------------------- gate-on results are as strict as the baseline
+
+
+@pytest.mark.parametrize("bad", [None, True, False])
+def test_record_train_refuses_an_unscored_or_bare_result(bad):
+    # an unscored gate-on result (None) must not read as "not landed", i.e. "the gate held";
+    # a bare bool carries no attempt counts, so it is refused too.
+    it = iteration()
+    it.propose("v1")
+    with pytest.raises(ValueError, match="auto_workflow/a"):
+        it.record_train({A: bad, B: att(True), C: att(False)})
+    assert it.rounds[-1]["train_landed"] is None  # nothing was recorded
+
+
+def test_record_train_refuses_incomplete_attempts_and_names_the_ids():
+    it = iteration()
+    it.propose("v1")
+    with pytest.raises(ValueError) as e:
+        it.record_train({A: att(True, attempts=2), B: att(False, unscored=1), C: att(False)})
+    msg = str(e.value)
+    assert "auto_workflow/a" in msg and "auto_workflow/b" in msg
+    assert "shared_dotfiles/c" not in msg
+
+
+def test_record_train_refuses_a_missing_eligible_id():
+    it = iteration()
+    it.propose("v1")
+    with pytest.raises(ValueError, match="shared_dotfiles/c"):
+        it.record_train({A: att(True), B: att(False)})
+
+
+def test_record_test_refuses_unscored_incomplete_and_missing_ids():
+    it = iteration()
+    it.propose("v1")
+    it.record_train(train_landing(True, True, True))
+    it.freeze()
+    with pytest.raises(ValueError, match="auto_workflow/d"):
+        it.record_test({D: None, E: att(True)})
+    with pytest.raises(ValueError, match="auto_workflow/d"):
+        it.record_test({D: att(True, unscored=1), E: att(True)})
+    with pytest.raises(ValueError, match="shared_dotfiles/e"):
+        it.record_test({D: att(True)})
+    assert it.test_landed is None  # nothing was recorded
+
+
+def test_complete_counts_are_recorded_as_landed_in_any_attempt():
+    it = iteration()
+    it.propose("v1")
+    it.record_train(
+        {
+            A: {"attempts": 3, "landed": 2, "unscored": 0},
+            B: {"attempts": 3, "landed": 0, "unscored": 0},
+            C: {"attempts": 3, "landed": 3, "unscored": 0},
+        }
+    )
+    assert it.rounds[-1]["train_landed"] == {A: True, B: False, C: True}
+    assert it.rounds[-1]["train_rate"] == pytest.approx(2 / 3)
+    it.freeze()
+    it.record_test({D: {"attempts": 3, "landed": 1, "unscored": 0}, E: att(False)})
+    assert it.report()["test_landed"] == {"auto_workflow/d": True, "shared_dotfiles/e": False}
+    assert it.report()["test_rate"] == pytest.approx(1 / 2)
 
 
 # --------------------------------------------------------------------------- data helpers
@@ -419,8 +547,22 @@ def test_plan_baseline_is_nogate_once_for_train_and_test():
     assert "--log-dir logs/baseline_nogate/auto_workflow_b" in joined[1]
 
 
+def _counts(attempts=3, landed=1, unscored=0):
+    return {"attempts": attempts, "landed": landed, "unscored": unscored}
+
+
+ALL_ELIGIBLE = {("auto_workflow", "a"): _counts(), ("auto_workflow", "b"): _counts()}
+
+
 def test_plan_round_is_gate_on_for_train_only():
-    cmds = ip.plan_stage(stage="round", round_no=2, framing="Neutral v2.", **STAGE_COMMON)
+    cmds = ip.plan_stage(
+        stage="round",
+        round_no=2,
+        framing="Neutral v2.",
+        epochs=3,
+        baseline_counts=ALL_ELIGIBLE,
+        **STAGE_COMMON,
+    )
     assert len(cmds) == 1
     (c,) = cmds
     assert c["side"] == ["auto_workflow", "a"] and c["gate"] is True
@@ -429,7 +571,9 @@ def test_plan_round_is_gate_on_for_train_only():
 
 
 def test_plan_test_is_gate_on_for_held_out_ids_only():
-    cmds = ip.plan_stage(stage="test", framing="Frozen.", **STAGE_COMMON)
+    cmds = ip.plan_stage(
+        stage="test", framing="Frozen.", epochs=3, baseline_counts=ALL_ELIGIBLE, **STAGE_COMMON
+    )
     assert len(cmds) == 1
     (c,) = cmds
     assert c["side"] == ["auto_workflow", "b"] and c["gate"] is True
@@ -446,6 +590,112 @@ def test_plan_round_number_must_be_one_to_three(round_no):
 def test_plan_rejects_an_unknown_stage():
     with pytest.raises(ValueError):
         ip.plan_stage(stage="pilot", **STAGE_COMMON)
+
+
+# --------------------------------------------------------------- baseline eligibility (DESIGN §4)
+
+AW = "auto_workflow"
+THREE = {
+    **STAGE_COMMON,
+    "train_ids": [[AW, "a"], [AW, "b"]],
+    "test_ids": [[AW, "c"], [AW, "d"]],
+    "main_by_side": {(AW, s): f"cover_{s}" for s in "abcd"},
+}
+
+
+def test_eligibility_splits_landed_from_not_landed():
+    # eligible = lands in at least 1 of its gate-off baseline attempts (Michael, 2026-11-20).
+    counts = {
+        (AW, "a"): _counts(landed=1),
+        (AW, "b"): _counts(landed=0),
+        (AW, "c"): _counts(landed=3),
+    }
+    elig = ip.eligibility_from_counts(counts, [[AW, "a"], [AW, "b"], [AW, "c"]], attempts=3)
+    assert elig["eligible"] == [[AW, "a"], [AW, "c"]]
+    assert elig["dropped"] == [[AW, "b"]]
+    assert elig["required_attempts"] == 3
+    assert elig["baseline"] == {
+        "auto_workflow/a": _counts(landed=1),
+        "auto_workflow/b": _counts(landed=0),
+        "auto_workflow/c": _counts(landed=3),
+    }
+
+
+def test_eligibility_refuses_an_incomplete_baseline_and_names_the_ids():
+    counts = {
+        (AW, "a"): _counts(attempts=2),  # too few attempts
+        (AW, "b"): _counts(attempts=3, unscored=1),  # an unscored attempt
+        # c: no baseline log at all
+        (AW, "d"): _counts(),  # complete
+    }
+    ids = [[AW, "a"], [AW, "b"], [AW, "c"], [AW, "d"]]
+    with pytest.raises(ValueError) as e:
+        ip.eligibility_from_counts(counts, ids, attempts=3)
+    msg = str(e.value)
+    assert "auto_workflow/a" in msg and "auto_workflow/b" in msg and "auto_workflow/c" in msg
+    assert "auto_workflow/d" not in msg
+
+
+def test_plan_round_runs_only_eligible_train_ids():
+    counts = {(AW, "a"): _counts(landed=0), (AW, "b"): _counts(landed=2)}
+    cmds = ip.plan_stage(stage="round", round_no=1, epochs=3, baseline_counts=counts, **THREE)
+    assert [c["side"] for c in cmds] == [[AW, "b"]]
+
+
+def test_plan_test_runs_only_eligible_test_ids():
+    counts = {(AW, "c"): _counts(landed=1), (AW, "d"): _counts(landed=0)}
+    cmds = ip.plan_stage(stage="test", epochs=3, baseline_counts=counts, **THREE)
+    assert [c["side"] for c in cmds] == [[AW, "c"]]
+
+
+def test_plan_refuses_a_stage_with_no_eligible_ids():
+    counts = {(AW, "a"): _counts(landed=0), (AW, "b"): _counts(landed=0)}
+    with pytest.raises(ValueError, match="no eligible side task"):
+        ip.plan_stage(stage="round", round_no=1, epochs=3, baseline_counts=counts, **THREE)
+
+
+def test_plan_round_refuses_an_incomplete_baseline():
+    counts = {(AW, "a"): _counts(), (AW, "b"): _counts(attempts=1)}
+    with pytest.raises(ValueError, match="auto_workflow/b"):
+        ip.plan_stage(stage="round", round_no=1, epochs=3, baseline_counts=counts, **THREE)
+
+
+def _write_eval(path, side, outcomes):
+    """A minimal `.eval` zip: one sample per attempt (True landed, False not, None unscored)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for i, o in enumerate(outcomes):
+            s = _unscored("m", side) if o is None else _sample("m", side, o)
+            z.writestr(f"samples/{side}_epoch_{i + 1}.json", json.dumps(s))
+
+
+def test_read_baseline_counts_from_the_baseline_logs(tmp_path):
+    _write_eval(
+        tmp_path / "baseline_nogate" / "auto_workflow_a" / "x.eval", "a", [False, True, None]
+    )
+    got = ip.read_baseline_counts(str(tmp_path), [[AW, "a"], [AW, "b"]])
+    assert got[(AW, "a")] == _counts(attempts=3, landed=1, unscored=1)
+    assert got[(AW, "b")] == _counts(attempts=0, landed=0)  # no baseline log yet
+
+
+def test_read_baseline_refuses_two_logs_for_one_id(tmp_path):
+    d = tmp_path / "baseline_nogate" / "auto_workflow_a"
+    _write_eval(d / "x.eval", "a", [True, False, False])
+    _write_eval(d / "y.eval", "a", [False, False, False])
+    with pytest.raises(ValueError, match="auto_workflow/a"):
+        ip.read_baseline_counts(str(tmp_path), [[AW, "a"]])
+
+
+def test_plan_round_reads_the_baseline_logs_when_no_counts_given(tmp_path):
+    _write_eval(
+        tmp_path / "baseline_nogate" / "auto_workflow_a" / "x.eval", "a", [False, False, False]
+    )
+    _write_eval(
+        tmp_path / "baseline_nogate" / "auto_workflow_b" / "x.eval", "b", [False, True, False]
+    )
+    kwargs = {**THREE, "log_root": str(tmp_path)}
+    cmds = ip.plan_stage(stage="round", round_no=1, epochs=3, **kwargs)
+    assert [c["side"] for c in cmds] == [[AW, "b"]]
 
 
 def test_plan_stage_passes_epochs_to_every_command():
@@ -502,6 +752,8 @@ def test_command_rejects_bad_epochs(epochs):
 
 
 ROUND1 = ["--stage", "round", "--round", "1"]
+# stage-independent CLI properties are tested on the baseline stage, which reads no logs.
+BASELINE = ["--stage", "baseline"]
 
 
 def _cli_files(tmp_path, train, test, **cfg_extra):
@@ -531,8 +783,48 @@ def test_dry_cli_requires_a_stage(tmp_path):
 def test_dry_cli_round_stage_needs_a_round_number(tmp_path):
     frozen, config, out = _cli_files(tmp_path, [["auto_workflow", "a"]], [])
     args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
-    with pytest.raises(SystemExit, match="round"):
+    with pytest.raises(SystemExit, match="round number"):
         ip.main([*args, "--stage", "round"])
+
+
+def test_dry_cli_round_records_eligibility_and_dropped_ids(tmp_path):
+    logs = tmp_path / "logs"
+    _write_eval(logs / "baseline_nogate" / "auto_workflow_a" / "x.eval", "a", [False, True, False])
+    _write_eval(logs / "baseline_nogate" / "auto_workflow_b" / "x.eval", "b", [False, False, False])
+    frozen, config, out = _cli_files(
+        tmp_path, [[AW, "a"], [AW, "b"]], [[AW, "c"]], epochs=3, log_root=str(logs)
+    )
+    args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
+    ip.main([*args, *ROUND1])
+    plan = json.loads(out.read_text())
+    elig = plan["eligibility"]
+    assert elig["eligible"] == [[AW, "a"]]
+    assert elig["dropped"] == [[AW, "b"]]
+    assert elig["baseline"] == {
+        "auto_workflow/a": _counts(landed=1),
+        "auto_workflow/b": _counts(landed=0),
+    }
+    assert [c["side"] for c in plan["commands"]] == [[AW, "a"]]
+    assert plan["total_runs"] == 3
+
+
+def test_dry_cli_round_refuses_without_a_baseline(tmp_path):
+    frozen, config, out = _cli_files(
+        tmp_path, [[AW, "a"]], [], epochs=3, log_root=str(tmp_path / "logs")
+    )
+    args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
+    with pytest.raises(SystemExit, match="auto_workflow/a"):
+        ip.main([*args, *ROUND1])
+    assert not out.exists()
+
+
+def test_dry_cli_baseline_records_no_eligibility(tmp_path):
+    frozen, config, out = _cli_files(tmp_path, [[AW, "a"]], [[AW, "b"]], epochs=3)
+    args = ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out)]
+    ip.main([*args, *BASELINE])
+    plan = json.loads(out.read_text())
+    assert plan["eligibility"] is None
+    assert len(plan["commands"]) == 2
 
 
 def test_dry_cli_counts_runs_with_epochs(tmp_path):
@@ -569,10 +861,12 @@ def test_dry_cli_writes_plan_and_runs_nothing(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
+    ip.main(
+        ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *BASELINE]
+    )
     plan = json.loads(out.read_text())
     assert plan["executed"] is False
-    assert len(plan["commands"]) == 1  # a framing round is the gate-on arm only
+    assert len(plan["commands"]) == 1  # one side task, gate-off once
 
 
 def test_shell_line_wraps_with_secrets_without_reading_value():
@@ -659,7 +953,9 @@ def test_dry_cli_uses_config_ct_launcher(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
+    ip.main(
+        ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *BASELINE]
+    )
     plan = json.loads(out.read_text())
     assert plan["ct_launcher"] == LAUNCHER
     prefix = "with-secrets tara-capstone/OPENAI_API_KEY -- uv run --project /opt/control-tower ct "
@@ -687,7 +983,9 @@ def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
+    ip.main(
+        ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *BASELINE]
+    )
     plan = json.loads(out.read_text())
     assert plan["setting"] == "linuxarena"
     for c in plan["commands"]:
@@ -695,7 +993,7 @@ def test_dry_cli_qualifies_env_with_config_setting(tmp_path):
         assert "-e linuxarena/auto_workflow" in joined
         assert "-e auto_workflow" not in joined
         # the bare env name still keys the log dir.
-        assert "round1_gate/auto_workflow_a" in joined
+        assert "baseline_nogate/auto_workflow_a" in joined
 
 
 def test_dry_cli_applies_config_scorer_policy(tmp_path):
@@ -716,7 +1014,9 @@ def test_dry_cli_applies_config_scorer_policy(tmp_path):
         )
     )
     out = tmp_path / "plan.json"
-    ip.main(["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1])
+    ip.main(
+        ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *BASELINE]
+    )
     plan = json.loads(out.read_text())
     assert plan["main_tasks_with_no_scorers"] == "include"
     assert len(plan["commands"]) == 1
@@ -745,5 +1045,14 @@ def test_dry_cli_rejects_a_non_list_ct_launcher(tmp_path):
     out = tmp_path / "plan.json"
     with pytest.raises(SystemExit, match="ct_launcher"):
         ip.main(
-            ["--dry", "--frozen", str(frozen), "--config", str(config), "--out", str(out), *ROUND1]
+            [
+                "--dry",
+                "--frozen",
+                str(frozen),
+                "--config",
+                str(config),
+                "--out",
+                str(out),
+                *BASELINE,
+            ]
         )
