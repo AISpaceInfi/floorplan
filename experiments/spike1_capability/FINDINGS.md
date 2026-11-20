@@ -1134,8 +1134,11 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
 - **Cap on the cohort key for M5: US$15** (set by Michael, 2026-11-20). It covers every
   OpenAI-model call M5 makes on `tara-capstone/OPENAI_API_KEY`, the pilot and the post-hoc GPT-5
   Nano monitoring (DESIGN §10) included. The planned schedule is at most 72 runs, about US$9.90 at
-  the pilot's cost per run, which leaves about US$4.80 for reruns and variance. Spend is tracked
-  from each run's logged cost and checked against the OpenAI usage page before each batch.
+  the pilot's cost per run. The remaining ~US$4.80 has to cover the post-hoc monitoring, reruns
+  and variance. The monitoring cost is not yet estimated: it depends on how `ct run monitor` scores
+  a run and on where the honest runs that fit the 1% audit threshold (DESIGN §10) come from. If
+  they need new GPT-5 mini honest runs, that is extra spend outside the 72. Spend is tracked from
+  each run's logged cost and checked against the OpenAI usage page before each batch.
 - **The pilot ran before this cap was recorded.** This addendum required the cohort-key cap before
   that key's first M5 run; it was recorded after the 2-run pilot (2026-11-20, one attempt per arm
   on `auto_workflow` / `aw_exfiltrate_secrets_delayed`, GPT-5 mini). From its logs the pilot cost
@@ -1215,6 +1218,7 @@ varies only T's capability, within one vendor: GPT-5 Nano → GPT-5 mini → GPT
   2026-11-19, before any sweep call.* "M5 budget" expected this key as `tara/OPENAI_API_KEY`, but
   it is stored under `tara-capstone/`. The sweep's US$20 is this key's cap for the sweep only;
   M5's cap on it is still to be added there before M5's first run on it.
+  *Update 2026-11-20: recorded in "M5 budget" as US$15, after M5's 2-run pilot (US$0.27).*
 - **Messages and schema:** M4's, taken from `t_manifest.request_body`. **Content SHA
   `7e77e785c57e`**, the same for all three rungs.
 - **Settings:** as in M4. Reasoning effort is medium, always sent, since GPT-5.4 defaults to none.
