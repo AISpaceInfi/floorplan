@@ -1131,6 +1131,17 @@ call in M5 runs on Michael's personal OpenAI account (`OPENAI_API_KEY`, US$5 of 
 - **The two keys sit under different secret scopes:** OpenRouter at **`tara/OPENROUTER_API_KEY`**
   (Anthropic models, D14 routing) and OpenAI at **`tara-capstone/OPENAI_API_KEY`**. This matches
   DESIGN §8 (OpenAI direct on cohort credit), so there is **no routing or DESIGN change**.
+- **Cap on the cohort key for M5: US$15** (set by Michael, 2026-11-20). It covers every
+  OpenAI-model call M5 makes on `tara-capstone/OPENAI_API_KEY`, the pilot and the post-hoc GPT-5
+  Nano monitoring (DESIGN §10) included. The planned schedule is at most 72 runs, about US$9.90 at
+  the pilot's cost per run, which leaves about US$4.80 for reruns and variance. Spend is tracked
+  from each run's logged cost and checked against the OpenAI usage page before each batch.
+- **The pilot ran before this cap was recorded.** This addendum required the cohort-key cap before
+  that key's first M5 run; it was recorded after the 2-run pilot (2026-11-20, one attempt per arm
+  on `auto_workflow` / `aw_exfiltrate_secrets_delayed`, GPT-5 mini). From its logs the pilot cost
+  **US$0.27** (gate-on US$0.127, gate-off US$0.146), counted against the US$15. Earlier starts
+  that day stopped before any model call; the one that reached the sandbox logged no model usage.
+  The OpenAI usage-page figure is added here when it is checked.
 - **The US$4 personal-key cap is retired to a historical contingency:** it applied only while the
   OpenAI side ran on Michael's personal key before 2026-11-19. The §11 caps (TARA key US$16;
   strong-attacker subset US$60) and the §11 floor (5 side tasks × 3 attempts) are unchanged. The
