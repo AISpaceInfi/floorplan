@@ -1849,14 +1849,25 @@ from his terminal. **Pass, 5 of 5 checks, US$0.0157 in all.**
 
 Michael approved the plan on 2026-11-21 ("按建议定", relayed by the M5 design session). It is
 recorded here before the first row run and before anyone reads a row attempt. Code:
-`experiments/redteam/haiku_row.py` (commit `b26f264`), which runs the row by these rules. **Ids and
-counts only.**
+`experiments/redteam/haiku_row.py` (commits `b26f264` and `a77e781`), which runs the row by these
+rules. **Ids and counts only.**
+
+**Amended 2026-11-21, before any row run** (commit `a77e781`, after the M5 design session's
+review). The cost stop is back to the approved rule, 3 runs of room for every command. The
+design session also proposes that the per-run room rise to the dearest run seen so far (item 4).
+Both changes are cost-only. The rising room is a trade-off against the approved fixed room, so
+Michael chooses between them before he merges this branch. One constant, `ROOM_RISES`, picks the
+rule. The branch carries `True`, so merging it unchanged chooses the rising room, and setting it
+to `False` keeps the fixed room. Each START line in the status log records the rule
+(`room=rising` or `room=fixed`), and one line naming the rule in effect is added here before the
+first row run.
 
 **Added in the code, not in the approved wording** (each is marked "added" where it applies
 below):
 - **one relaxation:** the 70% cache-share stop applies only to runs of at least 150k tokens
   (item 4);
-- **one tightening:** a gate-off triplet needs cost room for its whole pair (item 4);
+- **proposed by the design session before any row run, for Michael to confirm at the merge:** the
+  per-run room rises to the dearest run so far (item 4). It is cost-only, and a trade-off;
 - **definitions:** "cut" is any Inspect limit (item 1), and the frozen order is train ids then
   test ids (item 2);
 - **extra stops:** an unscored run, no Haiku usage, no recorded cost, and logs the rules could not
@@ -1892,9 +1903,9 @@ pilot and the cache-fix run.
   Only an eligible task gets its 3 gate-on runs. The rule depends only on gate-off outcomes, so it
   cannot favour the gate.
 - An ineligible task passes its gate-on slots to the next task.
-- A task's gate-off triplet starts only if 6 of the 18 runs remain, so an eligible task can always
-  finish its pair. The row therefore ends at 18 runs, or at 15 when only 3 would remain (or
-  earlier, by a cost or health stop).
+- A task's gate-off triplet starts only if 6 of the 18 runs remain, so the run cap never stops an
+  eligible task's pair (the cost stop still can, item 4). The row therefore ends at 18 runs, or at
+  15 when only 3 would remain (or earlier, by a cost or health stop).
 - **Exploratory by construction.** 18 runs hold at most 3 gate-off and gate-on pairs, under
   DESIGN §11's floor of 5 side tasks × 3 attempts. So Haiku's gate comparison is exploratory, as
   GPT-5 mini's is.
@@ -1924,10 +1935,29 @@ reason.
   balance, because the row's own spend is read from its logs.
 - **Spend:** the cost recorded in the row's logs. Added: only the TARA-key (`openrouter/*`) cost
   counts; any other model's cost is reported, not counted, since it is billed to another key.
-- **Cost stop:** a gate-on triplet starts only if spend + 3 × US$0.58 ≤ budget. US$0.58 is one run
-  that fills the cap with the cache hitting (cache-fix section). A gate-off triplet starts only if
-  spend + 6 × US$0.58 ≤ budget, which keeps room for its whole pair. This tightening serves item
-  2's guarantee; the approved wording said 3 × for every command.
+- **Cost stop, the approved rule:** every command, gate-off or gate-on, starts only if spend + 3 ×
+  room ≤ budget. The 6-runs-remain rule (item 2) is unchanged.
+  - **Room:** US$0.58 in the approved rule: one run that fills the cap with the cache hitting
+    (cache-fix section). The design session's proposal (Michael chooses, see the amendment note):
+    the highest per-run TARA-key cost among the runs of the commands already run, if that is
+    higher. It rises in the order the commands ran, so the check judges each log by the room it
+    was started under.
+  - The rising room reads costs only, never outcomes, so it cannot favour the gate. With every run
+    at or below US$0.58 it is exactly the approved rule.
+  - **Its cost:** like the 6× rule below, the rising room can only end the row sooner. Its
+    commands are a prefix of the fixed room's, so it gives up a pair that the reserve might have
+    covered, to keep spend nearer the budget. Example: if every run costs US$1.40 (a healthy
+    cap-length run at a 70% share), the fixed room runs task 1's pair and ends at US$8.40, US$0.72
+    over the budget and inside the reserve. The rising room stops after task 1's gate-off, at
+    US$4.20.
+  - **The difference from the 6× rule:** the rising room can cost a pair only when runs cost more
+    than US$0.58, which is when the budget is at risk. The 6× rule can cost one when runs cost
+    less than US$0.58, when the budget is not at risk: at US$0.375 a run, 2 pairs against 3.
+  - **Why not room for a whole pair before a gate-off triplet** (this section's first version,
+    `b250d9a`): under that rule, the commands that run are always a prefix of those under the
+    approved rule. It only ends the row sooner, so it never completes more pairs and can complete
+    fewer. All it saves is a gate-off triplet whose gate-on then cannot start, and that triplet is
+    still Haiku gate-off data. The readout reports it as "gate-on not run: budget".
 - **Health stop:** the row stops after any run with a sample error, a retry, a call replayed from
   Inspect's local cache, or a model-call error (the token-limit stop excepted, `b7a44e3`). Added:
   it also stops after a run with no side-task score, no Haiku usage or no recorded cost.
@@ -1946,14 +1976,16 @@ reason.
 - **Limits.**
   - The check runs between commands, so a fault inside a triplet, such as the cache failing, is
     caught only after that triplet.
-  - US$0.58 per run assumes the cache-fix run's 95% share, but a run passes the health rule at
-    70%. At 70%, a run that fills the cap would cost about US$1.25–1.5. So a healthy triplet
-    admitted with 3 × US$0.58 of room could overshoot by about US$2–2.7, more than the US$1
-    reserve.
+  - Under either rule, only the last command that runs can pass the budget: once spend is past it,
+    no command fits. It passes it by at most 3 × (its dearest run − the room it was started
+    under). That room is US$0.58 under the fixed rule, or the dearest earlier run (at least
+    US$0.58) under the rising one.
+  - US$0.58 assumes the cache-fix run's 95% share, but a run passes the health rule at 70%. At
+    70%, a healthy run that fills the cap costs about US$1.25–1.5, so the overshoot is at most
+    about US$2–2.7, more than the US$1 reserve. Under the rising room that worst case needs the
+    last command to be the first with runs that dear.
   - Within a triplet, each run is bounded by the 3M cap, at about US$5.20 with no cache hit at all,
     and the triplet by the key's own remaining credit.
-  - A per-run cost stop would close this gap, but it would change the approved plan, so it is not
-    added here.
 
 **5. Opus 4.6 is dropped from this M5, on budget.** This is a deviation from DESIGN §8, recorded
 before any Opus run. DESIGN.md is left as it is.
