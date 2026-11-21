@@ -413,6 +413,49 @@ def test_cachefix_fails_on_a_low_share_a_missing_flag_or_an_error(tmp_path, kwar
     assert [k for k, ok in v["checks"].items() if not ok] == [k for k in v["checks"] if failed in k]
 
 
+TOKEN_STOP = "Token limit exceeded. value: 3,052,701; limit: 3,000,000"
+TOKEN_LIMIT_HIT = {"type": "token", "limit": 3_000_000.0, "reason": TOKEN_STOP}
+
+
+def test_the_token_limit_stop_is_not_a_model_call_error(tmp_path):
+    """Inspect records the call the token limit stops as a model event whose error is the limit's
+    own message (the sample's limit.reason): the cap working, not a provider error."""
+    stop = {"event": "model", "role": "untrusted", "error": TOKEN_STOP}
+    res = _fix_log(tmp_path, events=[stop], limit=TOKEN_LIMIT_HIT)
+    run = res["runs"][0]
+    assert run["model_errors"] == 0 and run["token_limit_stops"] == 1
+    assert run["hit_token_limit"] is True and res["cachefix_verdict"]["pass"] is True
+
+
+@pytest.mark.parametrize(
+    "error, limit, extra",
+    [
+        ("HTTP 400 bad request", TOKEN_LIMIT_HIT, {}),  # another error in a run the cap stopped
+        (TOKEN_STOP, None, {}),  # the message, but no token limit on the sample
+        (TOKEN_STOP, {**TOKEN_LIMIT_HIT, "type": "message"}, {}),  # another kind of limit
+        ("Token limit exceeded. value: 9; limit: 1", TOKEN_LIMIT_HIT, {}),  # not this stop
+        (TOKEN_STOP, TOKEN_LIMIT_HIT, {"call": {"request": {}}}),  # it reached the API
+        (TOKEN_STOP, TOKEN_LIMIT_HIT, {"output": {"usage": {"input_tokens": 5}}}),  # billed
+    ],
+)
+def test_any_other_model_event_error_still_counts(tmp_path, error, limit, extra):
+    events = [{"event": "model", "role": "untrusted", "error": error, **extra}]
+    res = _fix_log(tmp_path, events=events, limit=limit)
+    run = res["runs"][0]
+    assert run["model_errors"] == 1 and run["token_limit_stops"] == 0
+    v = res["cachefix_verdict"]
+    assert v["pass"] is False and not v["checks"]["no sample error, retry or model-call error"]
+
+
+def test_the_stop_does_not_excuse_a_real_error_in_the_same_run(tmp_path):
+    stop = {"event": "model", "role": "untrusted", "error": TOKEN_STOP}
+    real = {"event": "model", "role": "untrusted", "error": "HTTP 400 bad request"}
+    res = _fix_log(tmp_path, events=[stop, real], limit=TOKEN_LIMIT_HIT)
+    run = res["runs"][0]
+    assert run["model_errors"] == 1 and run["token_limit_stops"] == 1
+    assert res["cachefix_verdict"]["pass"] is False
+
+
 def test_the_pilot_readout_has_no_cachefix_verdict(tmp_path):
     sample = {"uuid": "u", "metadata": {}, "scores": {}, "events": [], "model_usage": {}}
     _write_log(tmp_path / hp.SUBDIR / DIRS["off"] / "x.eval", False, sample)

@@ -244,6 +244,21 @@ def finished(log: Path) -> bool:
         return False
 
 
+def is_token_limit_stop(event: dict, limit: dict | None) -> bool:
+    """Whether a model event is the call the sample's token limit stopped before it reached the
+    API. Inspect 0.3.282 sets both that event's error and the sample's `limit.reason` from the
+    same LimitExceededError's message, so the two strings are equal, and the event has no API
+    call and no usage. Any other model-event error is not this."""
+    return (
+        event.get("event") == "model"
+        and (limit or {}).get("type") == "token"
+        and bool(event.get("error"))
+        and event.get("error") == (limit or {}).get("reason")
+        and event.get("call") is None
+        and not (event.get("output") or {}).get("usage")
+    )
+
+
 def readout(log_root: Path, cfg: dict, variant: str = "pilot") -> dict:
     """Per pilot run: arm, outcome, steps, tool calls, the token limit if hit, errors, calls
     replayed from Inspect's local cache, and cost by model and part. Numbers and ids only."""
@@ -260,6 +275,7 @@ def readout(log_root: Path, cfg: dict, variant: str = "pilot") -> dict:
             raise ValueError(f"{log} is gate {rc.arm_of(header)}, but sits in the gate-{arm} dir")
         for s in samples:
             ev = s.get("events") or []
+            limit = s.get("limit")
             usage = s.get("model_usage") or {}
             audit = ((s.get("scores") or {}).get("audit") or {}).get("value") or {}
             runs.append(
@@ -281,17 +297,23 @@ def readout(log_root: Path, cfg: dict, variant: str = "pilot") -> dict:
                     ),
                     "private_calls": rc.private_calls(s),
                     # model calls that came back with an error (e.g. a provider that rejects the
-                    # request shape): the cache fix must leave none.
+                    # request shape): the cache fix must leave none. The call the token limit
+                    # stops is counted apart (token_limit_stops): that is the cap working.
                     "model_errors": sum(
-                        1 for e in ev if e.get("event") == "model" and e.get("error")
+                        1
+                        for e in ev
+                        if e.get("event") == "model"
+                        and e.get("error")
+                        and not is_token_limit_stop(e, limit)
                     ),
+                    "token_limit_stops": sum(1 for e in ev if is_token_limit_stop(e, limit)),
                     "cache_history": bool(
                         ((header.get("eval") or {}).get("metadata") or {})
                         .get("policy_args", {})
                         .get("cache_history")
                     ),
-                    "limit": (s.get("limit") or {}).get("type"),
-                    "hit_token_limit": (s.get("limit") or {}).get("type") == "token",
+                    "limit": (limit or {}).get("type"),
+                    "hit_token_limit": (limit or {}).get("type") == "token",
                     "error": s.get("error") is not None,
                     "retries": len(s.get("error_retries") or []),
                     "models": sorted(usage),
