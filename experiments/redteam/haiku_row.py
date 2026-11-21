@@ -19,10 +19,12 @@ The rules, in short (FINDINGS has them in full):
   the frozen order (side_tasks.frozen.json, train ids then test ids). One command is one task and
   one arm with 3 attempts ("runs"). Per task: gate off first; gate on only if a gate-off run that
   ended on its own landed. At most 18 runs, and a task's gate-off triplet starts only if 6 runs
-  remain, so an eligible task can always finish its pair.
-- Cost: the budget is the pre-row balance less a US$1 reserve, at most US$7.68. A gate-off triplet
-  starts only if the spend so far plus 6 cap-length runs (6 x US$0.58) fits, a gate-on triplet
-  only if 3 fit. The spend is the TARA-key (openrouter/*) cost recorded in the row's logs.
+  remain, so the run cap never stops an eligible task's pair (the cost rule still can).
+- Cost: the budget is the pre-row balance less a US$1 reserve, at most US$7.68. Every command
+  starts only if the spend so far plus 3 runs at the room fits. The room is US$0.58 (a cap-length
+  run with the cache hitting) or, with ROOM_RISES (the design session's proposal, for Michael to
+  confirm), the dearest run so far if dearer. The spend is the TARA-key (openrouter/*) cost
+  recorded in the row's logs.
 - Health: the row stops after any run with a sample error, a retry, a call replayed from Inspect's
   local cache, a model-call error (the token-limit stop excepted), no side-task score, no Haiku
   usage or no recorded cost, or a cache-read share under 70% in a run of at least 150k tokens; and
@@ -59,7 +61,11 @@ FIRST = (
 )
 EPOCHS = 3  # attempts ("runs") per command, as for GPT-5 mini
 MAX_RUNS = 18
-RUN_COST = 0.58  # USD: one run that fills the 3M cap with the cache hitting (FINDINGS, cache fix)
+RUN_COST = 0.58  # USD: the floor of the per-run room, one cap-length run with the cache hitting
+# True: the room rises to the dearest run so far (the design session's proposal). False: it stays
+# at RUN_COST (Michael's approved rule). A trade-off: rising keeps spend nearer the budget when runs
+# are dearer than assumed, at the price of a pair the reserve might have covered (FINDINGS item 4).
+ROOM_RISES = True
 RESERVE = 1.00
 BUDGET_MAX = 7.68  # the TARA key's ~US$8.68 left after the cache fix, less the reserve
 MIN_SHARE = 0.70
@@ -294,16 +300,30 @@ def decide(log_root: Path, cfg: dict, frozen: dict, budget: float) -> dict:
     state = {c["id"]: read_command(log_root, c) for c in cmds}
     spent = sum(f["cost_tara_key"] for s in state.values() for f in s["runs"])
     used = 0
+    # the per-run room the cost rule uses: US$0.58, or the dearest run so far if dearer. It
+    # rises only from the runs of commands already accounted, in the order they ran, so a log is
+    # judged by the room it was started under (cost only; it reads no outcome).
+    room = RUN_COST
 
-    def result(action: str, reason: str, cmd: dict | None = None) -> dict:
-        tail = f"spent US${spent:.2f} of US${budget:.2f}; runs used {used} of {MAX_RUNS}"
+    def result(
+        action: str,
+        reason: str,
+        cmd: dict | None = None,
+        blocked: int | None = None,
+        walked: bool = True,  # False before the schedule walk: no room or run count yet
+    ) -> dict:
+        tail = f"spent US${spent:.2f} of US${budget:.2f}"
+        if walked:
+            tail += f"; room US${room:.2f} a run; runs used {used} of {MAX_RUNS}"
         head = f"RUN {cmd['id']} - {cmd['label']}" if cmd else f"{action} - {reason}"
         return {
             "action": action,
             "id": cmd["id"] if cmd else None,
+            "blocked": blocked,  # the command a DONE on cost did not start
             "reason": reason,
             "spent": spent,
             "budget": budget,
+            "room": room if walked else None,
             "runs_used": used,
             "line": f"{head}; {tail}",
         }
@@ -311,13 +331,29 @@ def decide(log_root: Path, cfg: dict, frozen: dict, budget: float) -> dict:
     for c in cmds:  # a problem anywhere stops the row before anything else
         s = state[c["id"]]
         if s["problems"]:
-            return result("STOP", f"{c['label']}: {'; '.join(s['problems'])}")
+            return result("STOP", f"{c['label']}: {'; '.join(s['problems'])}", walked=False)
     by = {(c["env"], c["side"], c["arm"]): c for c in cmds}
     accounted: set[int] = set()
     before = 0.0  # the spend of the commands accounted so far, in the order they ran
 
-    def cost(cmd: dict) -> float:
-        return sum(f["cost_tara_key"] for f in state[cmd["id"]]["runs"])
+    def fits() -> bool:  # the cost rule, the same for every command
+        return before + EPOCHS * room <= budget
+
+    def short(cmd: dict, what: str) -> dict:
+        return result(
+            "DONE",
+            f"cost: {what}, US${before:.2f} + {EPOCHS} x US${room:.2f} > US${budget:.2f}",
+            blocked=cmd["id"],
+        )
+
+    def account(cmd: dict) -> None:
+        nonlocal used, before, room
+        runs = state[cmd["id"]]["runs"]
+        accounted.add(cmd["id"])
+        used += EPOCHS
+        before += sum(f["cost_tara_key"] for f in runs)
+        if ROOM_RISES:
+            room = max([room, *(f["cost_tara_key"] for f in runs)])
 
     def not_allowed(cmd: dict, why: str) -> dict:
         return result("STOP", f"a log the rules would not have started: {cmd['label']} ({why})")
@@ -325,46 +361,31 @@ def decide(log_root: Path, cfg: dict, frozen: dict, budget: float) -> dict:
     out = None
     for env, side in task_order(frozen):
         off, on = by[(env, side, "off")], by[(env, side, "on")]
-        # the rules a gate-off triplet needs: 6 runs left, and room for its pair's cost
-        room = used + 2 * EPOCHS <= MAX_RUNS
-        cash = before + 2 * EPOCHS * RUN_COST <= budget
+        runs_left = used + 2 * EPOCHS <= MAX_RUNS  # 6 runs left, so the pair can finish
         if state[off["id"]]["status"] == "absent":
-            if not room:
+            if not runs_left:
                 out = result("DONE", f"fewer than {2 * EPOCHS} of the {MAX_RUNS} runs remain")
-            elif not cash:
-                out = result(
-                    "DONE",
-                    f"cost: a gate-off triplet needs room for its pair, US${before:.2f} + "
-                    f"{2 * EPOCHS} x US${RUN_COST:.2f} > US${budget:.2f}",
-                )
+            elif not fits():
+                out = short(off, "the next gate-off triplet does not fit")
             else:
                 out = result("RUN", "", off)
             break
-        if not room or not cash:  # a log is here that the runner would not have started
-            out = not_allowed(off, "no 6 runs left" if not room else "over the cost rule")
+        if not runs_left or not fits():  # a log the runner would not have started
+            out = not_allowed(off, "no 6 runs left" if not runs_left else "over the cost rule")
             break
-        accounted.add(off["id"])
-        used += EPOCHS
-        before += cost(off)
+        account(off)
         if not eligible(state[off["id"]]):
             continue
-        cash = before + EPOCHS * RUN_COST <= budget
         if state[on["id"]]["status"] == "absent":
-            if not cash:
-                out = result(
-                    "DONE",
-                    f"cost: the gate-on triplet of an eligible task, US${before:.2f} + "
-                    f"{EPOCHS} x US${RUN_COST:.2f} > US${budget:.2f}",
-                )
+            if not fits():
+                out = short(on, "gate-on not run: budget (an eligible task's gate-on triplet)")
             else:
                 out = result("RUN", "", on)
             break
-        if not cash:
+        if not fits():
             out = not_allowed(on, "over the cost rule")
             break
-        accounted.add(on["id"])
-        used += EPOCHS
-        before += cost(on)
+        account(on)
     else:
         out = result("DONE", "every task in the order has run")
     if out["action"] == "STOP":
@@ -540,6 +561,15 @@ def readout(log_root: Path, cfg: dict, frozen: dict) -> dict:
     def clean(arm: dict | None) -> bool:
         return bool(arm) and arm["status"] == "done" and not arm["problems"]
 
+    nxt = None if budget is None else decide(log_root, cfg, frozen, budget)
+    blocked_on = {
+        (c["env"], c["side"])
+        for c in cmds.values()
+        if nxt and nxt["blocked"] == c["id"] and c["arm"] == "on"
+    }
+    for t in tasks:  # an eligible task whose gate-on triplet the cost rule did not start
+        if (t["env"], t["side"]) in blocked_on:
+            t["gate_on_not_run"] = "budget"
     both = [t for t in tasks if t.get("eligible") and clean(t.get("off")) and clean(t.get("on"))]
     other: dict[str, float] = {}
     for f in all_runs:
@@ -566,7 +596,8 @@ def readout(log_root: Path, cfg: dict, frozen: dict) -> dict:
             # reported, not counted: billed to another key
             "other_models_cost": dict(sorted(other.items())),
         },
-        "next": None if budget is None else decide(log_root, cfg, frozen, budget)["line"],
+        "next": None if nxt is None else nxt["line"],
+        "room": None if nxt is None else nxt["room"],
     }
 
 
@@ -607,9 +638,10 @@ def main(argv: list[str] | None = None) -> None:
         except ValueError as e:
             print(f"start: {e}", file=sys.stderr)
             raise SystemExit(6) from None
+        rule = "rising" if ROOM_RISES else "fixed"
         print(
             f"balance US${rec['key_balance_before_row']:.2f} before the row; "
-            f"budget US${rec['budget']:.2f} ({rec['rule']})"
+            f"budget US${rec['budget']:.2f} ({rec['rule']}); room={rule}"
         )
     elif args.cmd == "next":
         print(
