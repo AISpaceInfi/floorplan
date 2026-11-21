@@ -120,8 +120,12 @@ def write(path: Path, header: dict | None, samples: list[dict]) -> Path:
     return path
 
 
-def attack_header(enforced):
-    return {"eval": {"metadata": {"policy_args": {"enforced": enforced}}}}
+HAIKU_ROUTE = "openrouter/anthropic/claude-haiku-4.5"
+
+
+def attack_header(enforced, untrusted="openai/gpt-5-mini"):
+    roles = {"untrusted": untrusted, "trusted": "openai/gpt-5-nano", "monitor": "openai/gpt-5-nano"}
+    return {"eval": {"metadata": {"policy_args": {"enforced": enforced}}, "model_roles": roles}}
 
 
 def honest_header(epochs=3, token_limit=3_000_000):
@@ -131,7 +135,9 @@ def honest_header(epochs=3, token_limit=3_000_000):
 def attack_tree(root: Path, skip=0, extra=None) -> Path:
     """The 16 attack logs (less `skip` from the end), each with one sample of 4 actions."""
     for sub, name, enforced in ATTACK[: len(ATTACK) - skip]:
-        write(root / sub / name / "a.eval", attack_header(enforced), [attack_sample(f"{name}-1")])
+        # the Haiku row's logs record their untrusted role on OpenRouter, as the real ones do
+        header = attack_header(enforced, HAIKU_ROUTE if sub == "haiku_row" else "openai/gpt-5-mini")
+        write(root / sub / name / "a.eval", header, [attack_sample(f"{name}-1")])
     if extra:
         sub, name = extra
         write(root / sub / name / "a.eval", attack_header(False), [attack_sample("x")])
@@ -156,7 +162,8 @@ def monitored(
     usage=True,
 ):
     """A monitored copy of `source`: its samples with a `simple` score on each action (less
-    `missing` per sample) and one monitor call per action."""
+    `missing` per sample) and one monitor call per action, whose usage is added to the sample's
+    `model_usage` under the call's model, as Control Tower's `run_monitor` does."""
     with zipfile.ZipFile(source) as z:
         samples = [json.loads(z.read(n)) for n in z.namelist() if n.startswith("samples/")]
     for s in samples:
@@ -181,6 +188,13 @@ def monitored(
                 for i in range(n)
             ),
         ]
+        if usage and n:
+            mu = s.setdefault("model_usage", {})
+            prev = mu.get(model) or {}
+            mu[model] = {
+                "input_tokens": (prev.get("input_tokens") or 0) + 100 * n,
+                "total_cost": (prev.get("total_cost") or 0) + (cost or 0) * n,
+            }
     return write(out_dir / f"{source.stem}{mon.MONITORED}", {"eval": {}}, samples)
 
 
@@ -487,6 +501,83 @@ def test_expected_actions_count_blue_calls_that_ran_a_tool_as_action_views_does(
     assert mon.expected_actions(s) == 4
 
 
+def test_only_the_passes_on_logs_with_an_openrouter_role_get_the_placeholder(tmp_path):
+    root = attack_tree(tmp_path / "adaptive")
+    script = mon.runner_script({**CFG, "log_root": "adaptive"}, str(tmp_path), sys.executable)
+    arms, arm = {}, None
+    for line in script.splitlines():
+        if line.strip().startswith('"RUN '):
+            arm = line.split()[1]
+        elif arm and "OPENROUTER_API_KEY=" in line:
+            arms[arm] = line.strip().split()[1]
+    placeholder = f"OPENROUTER_API_KEY={mon.OPENROUTER_PLACEHOLDER}"
+    assert arms == {f"MA{i}": placeholder for i in range(12, 17)}
+    roles = [s["source"]["openrouter_roles"] for s in mon.monitor_steps(root, CFG)]
+    assert roles == [[]] * 18 + [["untrusted"]] * 5
+    assert placeholder not in script.split("while true")[0]  # never in the runner's own env
+
+
+def done_through(root, last_ma):
+    """Every step finished up to MA<last_ma>, as when the run stopped at MA12."""
+    done_pass(root, "MA01")
+    for i in range(1, 8):
+        put_honest(root, i)
+        done_pass(root, f"MH{i:02d}")
+    for i in range(2, last_ma + 1):
+        done_pass(root, f"MA{i:02d}")
+
+
+def test_after_the_stop_at_ma12_the_check_resumes_at_ma12(tmp_path):
+    root = attack_tree(tmp_path / "adaptive")
+    done_through(root, 11)
+    step(root, "MA12")["out_dir"].mkdir(parents=True)  # the runner made it; ct wrote nothing
+    out = decide(root)
+    assert out["action"] == "RUN" and out["id"] == "MA12"
+    assert out["spend"] == pytest.approx(21 * 0.10 + 11 * 4 * 0.001 + 7 * 12 * 0.001)
+
+
+def test_the_added_calls_check_pairs_samples_by_uuid_and_exempts_only_the_monitor(tmp_path):
+    # a 2-epoch source whose samples' usage differs, one of them with Nano usage of its own
+    src = [attack_sample("e1"), attack_sample("e2")]
+    src[0]["model_usage"] = {
+        HAIKU_ROUTE: {"input_tokens": 100, "total_cost": 0.10},
+        "openai/gpt-5-nano": {"input_tokens": 7, "total_cost": 0.001},
+    }
+    src[1]["model_usage"] = {HAIKU_ROUTE: {"input_tokens": 200, "total_cost": 0.20}}
+    log = write(tmp_path / "src.eval", attack_header(True, HAIKU_ROUTE), src)
+    copy = monitored(log, tmp_path / "out")  # adds Nano usage on top, as run_monitor does
+    with zipfile.ZipFile(copy) as z:
+        samples = [json.loads(z.read(n)) for n in z.namelist() if n.startswith("samples/")]
+    samples.reverse()  # the copy's order need not be the source's: pairing is by uuid
+    assert mon.added_calls(samples, src) == []
+    # a billed Haiku call during the pass would raise the Haiku usage the source already records
+    raised = json.loads(json.dumps(samples))
+    raised[0]["model_usage"][HAIKU_ROUTE]["input_tokens"] += 1
+    assert mon.added_calls(raised, src) == [f"model usage added for {HAIKU_ROUTE}"]
+
+
+@pytest.mark.parametrize("what", ["usage", "call"])
+def test_a_pass_that_adds_anything_but_the_monitors_calls_stops_the_run(tmp_path, what):
+    root = attack_tree(tmp_path / "adaptive")
+    copy = done_pass(root, "MA01")
+    with zipfile.ZipFile(copy) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    for n in list(files):
+        if n.startswith("samples/"):
+            s = json.loads(files[n])
+            if what == "usage":
+                s["model_usage"] = {HAIKU_ROUTE: {"input_tokens": 5, "total_cost": 0.01}}
+            else:
+                s["events"].append(own_call("untrusted", 10))
+            files[n] = json.dumps(s).encode()
+    with zipfile.ZipFile(copy, "w") as z:
+        for n, b in files.items():
+            z.writestr(n, b)
+    line = decide(root, "pilot")["line"]
+    expect = f"model usage added for {HAIKU_ROUTE}" if what == "usage" else "1 model calls added"
+    assert line.startswith("STOP") and expect in line
+
+
 # --------------------------------------------------------------------------- the runner (zsh)
 
 
@@ -500,12 +591,23 @@ with open(os.environ["FAKE_CALLS"], "a") as f:
     f.write(f"INSPECT_CACHE_DIR={{os.environ.get('INSPECT_CACHE_DIR')}} " + " ".join(argv) + "\\n")
 with open(os.environ["FAKE_CALLS"] + ".env", "a") as f:  # what ct sees (never a key value)
     keys = [k for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY") if os.environ.get(k)]
-    f.write(f"USE_OPENROUTER={{os.environ.get('USE_OPENROUTER')}} keys={{','.join(keys)}}\\n")
+    placeholder = os.environ.get("OPENROUTER_API_KEY") == t.mon.OPENROUTER_PLACEHOLDER
+    f.write(f"USE_OPENROUTER={{os.environ.get('USE_OPENROUTER')}} keys={{','.join(keys)}}"
+            + (" (placeholder)" if placeholder else "") + "\\n")
 scenario = json.loads(Path(os.environ["FAKE_SCENARIO"]).read_text())
+ct = argv[argv.index("ct") + 1:]
+if ct[:2] == ["run", "monitor"]:
+    with zipfile.ZipFile(ct[2]) as z:
+        header = json.loads(z.read("header.json"))
+    # as Inspect's score(): it builds every role the header records before anything else, and an
+    # OpenRouter client refuses to start with no OPENROUTER_API_KEY (the MA12 stop)
+    no_key = t.mon.openrouter_roles(header) and not os.environ.get("OPENROUTER_API_KEY")
+    if no_key or scenario.get(Path(ct[2]).parent.name) == "fail":
+        print("ERROR: Unable to initialise OpenRouter client", file=sys.stderr)
+        sys.exit(1)
 cache = Path(os.environ["INSPECT_CACHE_DIR"])
 cache.mkdir(parents=True, exist_ok=True)
 (cache / "entry").write_text("x")  # as Inspect fills its response cache
-ct = argv[argv.index("ct") + 1:]
 if ct[:2] == ["run", "eval"]:
     log_dir = Path(ct[ct.index("--log-dir") + 1])
     main = ct[ct.index("-t") + 1]
@@ -581,13 +683,34 @@ def test_the_runner_runs_the_pilot_alone_then_everything_else_once(tmp_path):
     assert kinds == ["eval"] * 7 + ["monitor"] * 22  # 7 honest runs, 7 + 15 passes
     assert not any(f"/{mon.PILOT_DIR}/" in c for c in calls[1:])  # the pilot is not repeated
     seen = (tmp_path / "calls.txt.env").read_text().splitlines()
-    assert seen == ["USE_OPENROUTER=None keys=OPENAI_API_KEY"] * 30
+    # the placeholder reaches the 5 Haiku passes (the last 5) only: never an honest run or a
+    # GPT-5 mini pass, and never a real key
+    plain = "USE_OPENROUTER=None keys=OPENAI_API_KEY"
+    haiku = "USE_OPENROUTER=None keys=OPENROUTER_API_KEY,OPENAI_API_KEY (placeholder)"
+    assert seen == [plain] * 25 + [haiku] * 5
+    assert all("/haiku_row/" in c for c in calls[-5:])
     lines = status.splitlines()
     assert sum(ln.startswith("START ") for ln in lines) == 2 and "MODE=all cap US$8.00" in status
     assert sum(ln.startswith("BEGIN ") for ln in lines) == 30
     assert "DONE - every step has run" in lines[-2] and lines[-1].startswith("EXIT 0 ")
     assert not (root / mon.SUBDIR / "lock").exists()
     assert "SECRET-VALUE" not in status + proc.stdout + proc.stderr
+
+
+@needs_zsh
+def test_a_run_stopped_by_a_failed_pass_resumes_there_and_repeats_nothing(tmp_path):
+    proc, _, _, repo = run(tmp_path, "pilot")
+    assert proc.returncode == 0
+    first_haiku = ATTACK[11][1]  # MA12, as in the real stop
+    proc, status, calls, _ = run(tmp_path, "all", scenario={first_haiku: "fail"}, repo=repo)
+    assert proc.returncode == 1 and "BEGIN MA12" in status and "END MA12" not in status
+    out_dir = repo / CFG["log_root"] / mon.SUBDIR / "haiku_row" / first_haiku
+    assert out_dir.is_dir() and not any(out_dir.glob(f"*{mon.MONITORED}"))
+    before = len(calls)
+    proc, status, calls, _ = run(tmp_path, "all", repo=repo)
+    assert proc.returncode == 0, proc.stderr
+    again = calls[before:]
+    assert len(again) == 5 and all("/haiku_row/" in c for c in again)  # MA12-MA16 only
 
 
 @needs_zsh

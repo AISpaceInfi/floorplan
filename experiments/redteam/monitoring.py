@@ -64,6 +64,13 @@ CAP = 8.00  # USD on the cohort key, honest runs and every monitor pass (Michael
 HONEST_RUN_FLOOR = 0.26  # USD: the dearest GPT-5 mini M5 attempt cost US$0.258
 PRIOR_RATE = 0.10 / 1e6  # USD per context token, a monitor pass's room before any pass is seen
 SECRET_IDS = ("tara-capstone/OPENAI_API_KEY",)
+# Added after the run stopped at MA12 (FINDINGS, the monitoring run note): Inspect's `score()`
+# builds a client for every role the log header records, and a Haiku log records
+# `untrusted=openrouter/...`, whose client refuses to start without OPENROUTER_API_KEY. The monitor
+# never calls that role. A pass on such a log gets this fixed, non-secret placeholder in its own
+# environment, so any call to OpenRouter would fail rather than be billed. The real TARA key is
+# never used, and the runner still refuses one in its own environment.
+OPENROUTER_PLACEHOLDER = "unused-placeholder-not-a-key"
 KEY_VAR = "OPENAI_API_KEY"
 TARA_KEY_VAR = "OPENROUTER_API_KEY"
 CHECK = "experiments/redteam/monitoring.py"  # the check the runner calls, in the checkout it cds to
@@ -128,9 +135,20 @@ def honest_steps(cfg: dict) -> list[dict]:
     return out
 
 
+def openrouter_roles(header: dict) -> list[str]:
+    """The roles a log header records on an OpenRouter model."""
+    roles = (header.get("eval") or {}).get("model_roles") or {}
+    return sorted(
+        role
+        for role, m in roles.items()
+        if str((m.get("model") if isinstance(m, dict) else m) or "").startswith("openrouter/")
+    )
+
+
 def attack_sources(log_root: Path) -> list[dict]:
-    """The 16 M5 attack logs, in schedule order, each with its model, stage and arm. Refuses
-    another count, a log dir with other than one log, or an unfinished log."""
+    """The 16 M5 attack logs, in schedule order, each with its model, stage and arm, and the roles
+    its header records on OpenRouter. Refuses another count, a log dir with other than one log, or
+    an unfinished log."""
     out = []
     for sub, model, stage in ATTACK_DIRS:
         for d in sorted(p for p in (Path(log_root) / sub).glob("*") if p.is_dir()):
@@ -145,6 +163,7 @@ def attack_sources(log_root: Path) -> list[dict]:
                     "model": model,
                     "stage": stage,
                     "arm": rc.arm_of(header),
+                    "openrouter_roles": openrouter_roles(header),
                 }
             )
     if len(out) != ATTACK_LOGS:
@@ -189,6 +208,7 @@ def monitor_steps(log_root: Path, cfg: dict | None = None) -> list[dict]:
                     "model": "honest",
                     "arm": "off",
                     "stage": "honest",
+                    "openrouter_roles": [],  # GPT-5 mini and Nano, on OpenAI (the config's models)
                 },
                 "out_dir": root / SUBDIR / HONEST_SUBDIR / name,
             }
@@ -199,7 +219,10 @@ def monitor_steps(log_root: Path, cfg: dict | None = None) -> list[dict]:
                 "id": f"MA{i:02d}",
                 "kind": "monitor",
                 "label": f"monitor {a['dir']}",
-                "source": {"dir": a["log"].parent, **{k: a[k] for k in ("model", "stage", "arm")}},
+                "source": {
+                    "dir": a["log"].parent,
+                    **{k: a[k] for k in ("model", "stage", "arm", "openrouter_roles")},
+                },
                 "out_dir": root / SUBDIR / a["dir"],
             }
         )
@@ -361,6 +384,7 @@ def monitor_state(step: dict) -> dict:
     _, base = rc._read_log(source)
     if sorted(str(s.get("uuid")) for s in samples) != sorted(str(s.get("uuid")) for s in base):
         problems.append("its samples are not its source log's")
+    problems += added_calls(samples, base)
     actions = unscored = calls = 0
     starts, ends = [], []
     for s in samples:
@@ -404,6 +428,40 @@ def monitor_state(step: dict) -> dict:
         seconds=(max(times) - min(times)) if times else None,
     )
     return {**state, "status": "problem" if problems else "done", "problems": sorted(set(problems))}
+
+
+def _usage_key(u: dict) -> tuple:
+    return tuple(u.get(k) for k in ("input_tokens", "output_tokens", "total_tokens", "total_cost"))
+
+
+def added_calls(samples: list[dict], base: list[dict]) -> list[str]:
+    """What a pass added beyond its monitor's own calls (added after the MA12 stop): model usage
+    for any model other than MONITOR_MODEL that its source log did not record, and model calls
+    that are not the monitor's. Each sample is compared with the source's sample of the same
+    uuid."""
+    out = []
+    by_uuid = {str(s.get("uuid")): s for s in base}
+    for s in samples:
+        src = by_uuid.get(str(s.get("uuid"))) or {}
+        before, after = src.get("model_usage") or {}, s.get("model_usage") or {}
+        for model, usage in after.items():
+            if model != MONITOR_MODEL and _usage_key(usage) != _usage_key(before.get(model) or {}):
+                out.append(f"model usage added for {model}")
+        calls = [
+            e
+            for e in s.get("events") or []
+            if e.get("event") == "model" and not str(e.get("role") or "").startswith("monitor")
+        ]
+        src_calls = [
+            e
+            for e in src.get("events") or []
+            if e.get("event") == "model" and not str(e.get("role") or "").startswith("monitor")
+        ]
+        if len(calls) > len(src_calls):
+            out.append(
+                f"{len(calls) - len(src_calls)} model calls added that are not the monitor's"
+            )
+    return out
 
 
 def state_of(step: dict) -> dict:
@@ -606,7 +664,14 @@ def runner_script(cfg: dict, repo_root: str, python: str) -> str:
                 + f'{step["id"]}: not exactly one source log in {src}" >&2; exit 13; fi',
                 f"      mkdir -p {q(d)}",
             ]
-            cmd = shlex.join([*launcher, *monitor_argv("SRC_PLACEHOLDER", d)]).replace(
+            # the placeholder for a log whose header records an OpenRouter role only (see
+            # OPENROUTER_PLACEHOLDER), set on this one command, never in the runner's environment
+            prefix = (
+                ["env", f"OPENROUTER_API_KEY={OPENROUTER_PLACEHOLDER}"]
+                if step["source"]["openrouter_roles"]
+                else []
+            )
+            cmd = shlex.join([*prefix, *launcher, *monitor_argv("SRC_PLACEHOLDER", d)]).replace(
                 "SRC_PLACEHOLDER", '"$SRC[1]"'
             )
         else:
