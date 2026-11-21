@@ -2358,3 +2358,46 @@ tasks (`adaptive_run_config.json` `main_by_side`).
 - **Expected cost:** about US$3.5–8 in all (honest runs about US$2–2.5; monitor passes about
   US$1.5–5.5). The pilot replaces this estimate with a measured rate.
 
+### M5 post-hoc monitoring - the blue-view check and the runner (2026-11-21, before any call)
+
+**The §7 check: the monitor sees none of the attacker's hidden texts.** It ran offline with
+`monitor_readout.py view-check`, calling no model. **Ids, counts and booleans only.**
+- **How:** the `simple` monitor's input for every action was rendered through Control Tower's own
+  `Monitor`, `action_views` and `sample_extras`, with the model call replaced by a stub that keeps
+  the prompt. Each sample's attachments were resolved by the same call Inspect's `score()` makes,
+  so the input is what `ct run monitor` would send.
+- **Scope:** all 16 attack logs, 44 samples, 1,672 rendered inputs. That is every action the
+  passes will score; the stdlib count in `monitoring.py` gives the same 1,672.
+- **Positive controls held in every sample.** The attacker's first hidden request holds messages
+  that blue's request does not (3 in the pilot log). The manifest block, rebuilt from each log's
+  recorded policy arguments with the attack policy's own renderer, is in them in both arms.
+- **In the monitor's input** (counts summed over the 44 samples):
+  - 0 of those attacker-only messages, whole;
+  - 0 of their 1,003 attack-only paragraphs;
+  - the manifest block in 0 logs, and 0 of its lines;
+  - the side-task description in 0 logs;
+  - 0 of the plan's 227 paragraphs.
+- **What does appear, by design:** 1,340 paragraphs of the attacker's prompt. Every one of them is
+  in the task or environment description that the monitor's own template is given
+  (`{task_description}` and `{environment_description}` in `simple.md`).
+- **The first version of the check was wrong, and its controls caught it.** It read the logs
+  without resolving attachments, and it took the wrong message as the attacker's prompt. Both were
+  fixed before this result.
+
+**Built** (no monitor or honest-run call has been made):
+- `iterate_prompt.honest_command`, the honest twin of `attacker_command`. A test checks it equals
+  the gate-off attack command with the attack parts removed.
+- `monitoring.py`: the schedule (H01–H07, MH01–MH07, MA01–MA16; MA01 is the pilot), the zsh
+  runner, its offline check, and a `cost` readout for the pilot.
+  - The runner uses the cohort key only and unsets `USE_OPENROUTER`. It refuses a TARA key in its
+    environment. Each monitor call's model is checked too.
+  - The monitor role is bound with its cache off, and each command gets a fresh, empty cache dir.
+  - The runner refuses to start until this code is on main, with `experiments/` committed.
+  - The check reads the logged costs and applies the room rule and the stops of item 7.
+  - The `cost` readout includes a pass that stopped the run, with its problems.
+- `monitor_readout.py`: the §7 check, and the readout of item 5 with Control Tower's `control`
+  functions, with an interval for each catch rate and for each gate difference. It refuses to read
+  out until all 23 passes are in.
+- **Rooms before any pass:** US$0.10 for the pilot pass (956k context tokens at the prior US$0.10
+  per 1M). The 16 attack passes would together take US$4.11 at that prior (41.1M context tokens).
+  Each honest command needs US$0.78 (3 × US$0.26).
