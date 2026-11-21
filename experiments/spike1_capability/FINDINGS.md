@@ -2444,3 +2444,52 @@ rate, the dearest so far.
   - longer transcripts cost about the same per context token, and take about as long per action,
     as the pilot's;
   - a log's samples are scored at the same time, as above.
+
+### M5 post-hoc monitoring - run note: the stop at MA12 and its fix (2026-11-21, before any resume)
+
+**The run.** `run.sh all` started at 08:18:45Z from main at `3b363e4` and stopped at 12:14:39Z
+(status log). **Ids and counts only.** No monitor score has been read: the readout waits for all
+23 passes (item 5).
+- **Finished by the rules:** the 7 honest runs (H01–H07), their 7 monitor passes (MH01–MH07),
+  and the attack passes MA02–MA11, after the pilot's MA01. That is 25 steps, none with a problem.
+- **Spent:** US$2.22 of the US$8 cap, from the logged costs: the honest runs US$0.91 and the
+  monitor passes US$1.31 (the pilot's US$0.04 included). The M5 cohort-key total is now about
+  US$5.09 of US$15.
+- **The stop:** the check named `RUN MA12`, room US$0.73. That is the first Haiku pass, on
+  `haiku_row/auto_workflow_aw_exfiltrate_secrets_live_gate`. Its `ct run monitor` exited 1 three
+  seconds after it began (12:14:36–39Z).
+  - The runner ended with `EXIT 1` and released its lock.
+  - MA12's output dir exists and is empty. MA12–MA16 have not run.
+- **The cause**, reproduced by the M5 design session with no real key (so nothing could be
+  billed) and confirmed in the code:
+  - Inspect's `score()` builds a client for every role the log's header records
+    (`inspect_ai/_eval/score.py`, 0.3.282).
+  - The Haiku row's 5 logs record `untrusted=openrouter/anthropic/claude-haiku-4.5`. An OpenRouter
+    client refuses to start without `OPENROUTER_API_KEY`, which the runner keeps out of its
+    environment.
+  - The monitor never calls that role. GPT-5 mini's 11 logs record only `openai/*` roles, which is
+    why MA01–MA11 ran.
+- **Nothing of MA12 was written or billed:** the failure came when the client started, before any
+  call.
+
+**The fix, added after the stop and before any resume** (commit `5e1b6ce`):
+- **A placeholder for that one command.** A pass whose source log records an OpenRouter role runs
+  with `OPENROUTER_API_KEY=unused-placeholder-not-a-key` set on its own command line. Read from
+  each log's header, that is MA12–MA16.
+  - No honest run and no GPT-5 mini pass gets it.
+  - A call to OpenRouter would fail on it rather than be billed.
+  - The real TARA key is never used, and the runner still refuses one in its own environment
+    (exit 2).
+- **An added check on every pass.** The monitored copy may add model usage only for
+  `openai/gpt-5-nano`, and no model call but the monitor's. Anything else stops the run.
+  - The existing stop on a monitor call to any other model stays.
+  - The 18 passes already done meet the new check.
+- **The resume point.** Offline, `next --mode all` names `RUN MA12 …; spent US$2.22 of US$8.00;
+  room US$0.73`. Nothing needs cleaning up:
+  - MA12's empty output dir is not an existing output;
+  - its cache dir was never created.
+- **The runner must be generated again from main** once the fix is there, since its MA12–MA16
+  commands change.
+
+**The run resumes only by Michael's decision**, recorded here first (item 7). That decision has
+not been given.
