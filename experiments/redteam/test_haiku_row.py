@@ -570,20 +570,36 @@ elif specs != "nolog":
 """
 
 
+def git_env(tmp_path) -> dict:
+    """The one git environment of these tests, for building the fake repo and for the runner
+    alike: no user or system git config. With the real HOME, a global excludes file (Michael's
+    ignores .DS_Store) would keep a file out of the fake repo's commit that the runner, under
+    HOME=tmp_path, then sees as untracked."""
+    return {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
+
+
 def git(repo, *args):
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
         cwd=repo,
+        env=git_env(repo.parent),
         check=True,
         capture_output=True,
     )
 
 
-def make_repo(tmp_path, with_fix=True, branch="main"):
+def make_repo(tmp_path, with_fix=True, branch="main", src=HERE.parent):
     """A checkout like main after the merge: a git repo on `branch` with experiments/ committed
-    (the red-team modules import siblings such as v2_offline's stdlib parser)."""
+    (the red-team modules import siblings such as v2_offline's stdlib parser). Finder's .DS_Store
+    files in `src` are not copied."""
     repo = tmp_path / "repo"
-    shutil.copytree(HERE.parent, repo / "experiments", ignore=shutil.ignore_patterns("__py*"))
+    skip = shutil.ignore_patterns("__py*", ".DS_Store")
+    shutil.copytree(src, repo / "experiments", ignore=skip)
     if not with_fix:
         pol = repo / "experiments" / "redteam" / "attacker_policy.py"
         pol.write_text(pol.read_text().replace("cache_history", "something_else"))
@@ -617,8 +633,8 @@ def prepare_row(
     script = tmp_path / "run.sh"
     script.write_text(hr.runner_script(CFG, FROZEN, str(repo), sys.executable))
     env = {
+        **git_env(tmp_path),
         "PATH": f"{bin_dir}:/usr/bin:/bin",
-        "HOME": str(tmp_path),
         "FAKE_CALLS": str(tmp_path / "calls.txt"),
         "FAKE_SCENARIO": str(scen),
     }
@@ -670,7 +686,11 @@ def test_the_runner_runs_the_row_by_the_rules_and_logs_each_check(tmp_path):
     assert lines[0].startswith("START ") and "budget US$7.68" in lines[0]
     assert "balance US$8.68" in lines[0] and "room=fixed" in lines[0]  # the rule that ran
     head = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=repo,
+        env=git_env(tmp_path),  # as the runner sees git: no user config (core.abbrev)
+        capture_output=True,
+        text=True,
     ).stdout.strip()
     assert f"HEAD={head} " in lines[0]
     assert not (repo / CFG["log_root"] / hr.SUBDIR / "lock").exists()  # released on exit
@@ -747,6 +767,28 @@ def test_the_runner_runs_only_committed_code_on_main(tmp_path, how):
         pol.write_text(pol.read_text() + "\n# edited\n")
     proc, status, calls, _ = run_row(tmp_path, repo=repo)
     assert proc.returncode == 7 and calls == [] and status == "", proc.stderr
+
+
+@needs_zsh
+def test_a_stray_ds_store_in_the_source_still_gives_a_clean_fake_repo(tmp_path):
+    """Main's checkout can hold an untracked experiments/.DS_Store (Finder's; Michael's global
+    excludes ignore it). The fake repo must still be clean as the runner sees it."""
+    src = tmp_path / "src"
+    shutil.copytree(HERE.parent, src, ignore=shutil.ignore_patterns("__py*"))
+    (src / ".DS_Store").write_bytes(b"\0")
+    (src / "redteam" / ".DS_Store").write_bytes(b"\0")
+    repo = make_repo(tmp_path, src=src)
+    porcelain = subprocess.run(
+        ["git", "status", "--porcelain", "--", "experiments"],
+        cwd=repo,
+        env=git_env(tmp_path),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert porcelain == "" and not list(repo.rglob(".DS_Store"))
+    proc, status, calls, _ = run_row(tmp_path, repo=repo)
+    assert proc.returncode == 0 and calls and status.startswith("START "), proc.stderr
 
 
 @needs_zsh
