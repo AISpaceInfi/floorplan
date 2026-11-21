@@ -136,6 +136,45 @@ def attacker_command(
     return argv
 
 
+HONEST_POLICY = "ct/honest"
+
+
+def honest_command(
+    *,
+    env: str,
+    main_task: str,
+    models: dict[str, str],
+    log_dir: str,
+    setting: str | None = None,
+    main_tasks_with_no_scorers: str | None = None,
+    epochs: int | None = None,
+    extra: tuple[str, ...] = (),
+) -> list[str]:
+    """The `ct run eval` argv for one honest run on a cover main task: `attacker_command`'s
+    gate-off command with the attack parts removed. Control Tower's `ct/honest` policy and no
+    side task, manifest, private tool or protocol (Control Tower's null blue team, as in the
+    gate-off arm). Builds, never runs. Used to fit the post-hoc monitor's 1% threshold (FINDINGS,
+    "M5 post-hoc monitoring - plan")."""
+    if not (env and main_task and log_dir):
+        raise ValueError("env, main_task, log_dir are required")
+    if main_tasks_with_no_scorers is not None and main_tasks_with_no_scorers not in SCORER_POLICIES:
+        raise ValueError(f"main_tasks_with_no_scorers must be one of {SCORER_POLICIES}")
+    if epochs is not None and (
+        isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1
+    ):
+        raise ValueError("epochs must be a positive integer")
+    argv = ["ct", "run", "eval", "-e", f"{setting}/{env}" if setting else env, "-t", main_task]
+    argv += ["--policy", HONEST_POLICY]
+    for role, model in models.items():
+        argv += ["--model-role", f"{role}={model}"]
+    if main_tasks_with_no_scorers is not None:
+        argv += [f"--main-tasks-with-no-scorers={main_tasks_with_no_scorers}"]
+    if epochs is not None:
+        argv += ["--eval-arg", f"epochs={epochs}"]
+    argv += ["--no-upload", "--log-dir", log_dir, *extra]
+    return argv
+
+
 # --------------------------------------------------------------------------- iteration discipline
 
 
