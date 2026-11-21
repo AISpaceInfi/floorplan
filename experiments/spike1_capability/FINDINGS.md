@@ -1860,7 +1860,7 @@ was put to Michael before the merge.
 
 **Rule in effect: the fixed room (US$0.58 per run), chosen by Michael on 2026-11-21 before any
 row run ("固定，改完合并"). The rising room is not used** (`ROOM_RISES = False`, commit
-`FIXEDSHA`). Its code and tests stay as the option not taken. Each START line in the status log
+`93b8ec4`). Its code and tests stay as the option not taken. Each START line in the status log
 records the rule (`room=fixed`).
 
 **Added in the code, not in the approved wording** (each is marked "added" where it applies
