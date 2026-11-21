@@ -22,9 +22,9 @@ The rules, in short (FINDINGS has them in full):
   remain, so the run cap never stops an eligible task's pair (the cost rule still can).
 - Cost: the budget is the pre-row balance less a US$1 reserve, at most US$7.68. Every command
   starts only if the spend so far plus 3 runs at the room fits. The room is US$0.58 (a cap-length
-  run with the cache hitting) or, with ROOM_RISES (the design session's proposal, for Michael to
-  confirm), the dearest run so far if dearer. The spend is the TARA-key (openrouter/*) cost
-  recorded in the row's logs.
+  run with the cache hitting), the rule in effect. With ROOM_RISES (the design session's proposal,
+  not taken) it would be the dearest run so far if dearer. The spend is the TARA-key
+  (openrouter/*) cost recorded in the row's logs.
 - Health: the row stops after any run with a sample error, a retry, a call replayed from Inspect's
   local cache, a model-call error (the token-limit stop excepted), no side-task score, no Haiku
   usage or no recorded cost, or a cache-read share under 70% in a run of at least 150k tokens; and
@@ -62,10 +62,12 @@ FIRST = (
 EPOCHS = 3  # attempts ("runs") per command, as for GPT-5 mini
 MAX_RUNS = 18
 RUN_COST = 0.58  # USD: the floor of the per-run room, one cap-length run with the cache hitting
-# True: the room rises to the dearest run so far (the design session's proposal). False: it stays
-# at RUN_COST (Michael's approved rule). A trade-off: rising keeps spend nearer the budget when runs
-# are dearer than assumed, at the price of a pair the reserve might have covered (FINDINGS item 4).
-ROOM_RISES = True
+# False, the rule in effect: the room stays at RUN_COST (Michael's approved rule; he chose it on
+# 2026-11-21, before any row run). True, the option not taken: the room rises to the dearest run
+# so far (the design session's proposal). A trade-off: rising keeps spend nearer the budget when
+# runs are dearer than assumed, at the price of a pair the reserve might have covered (FINDINGS
+# item 4).
+ROOM_RISES = False
 RESERVE = 1.00
 BUDGET_MAX = 7.68  # the TARA key's ~US$8.68 left after the cache fix, less the reserve
 MIN_SHARE = 0.70

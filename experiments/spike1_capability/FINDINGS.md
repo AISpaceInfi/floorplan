@@ -1854,20 +1854,21 @@ rules. **Ids and counts only.**
 
 **Amended 2026-11-21, before any row run** (commit `a77e781`, after the M5 design session's
 review). The cost stop is back to the approved rule, 3 runs of room for every command. The
-design session also proposes that the per-run room rise to the dearest run seen so far (item 4).
-Both changes are cost-only. The rising room is a trade-off against the approved fixed room, so
-Michael chooses between them before he merges this branch. One constant, `ROOM_RISES`, picks the
-rule. The branch carries `True`, so merging it unchanged chooses the rising room, and setting it
-to `False` keeps the fixed room. Each START line in the status log records the rule
-(`room=rising` or `room=fixed`), and one line naming the rule in effect is added here before the
-first row run.
+design session also proposed that the per-run room rise to the dearest run seen so far (item 4).
+Both changes are cost-only. The rising room is a trade-off against the approved fixed room, so it
+was put to Michael before the merge.
+
+**Rule in effect: the fixed room (US$0.58 per run), chosen by Michael on 2026-11-21 before any
+row run ("固定，改完合并"). The rising room is not used** (`ROOM_RISES = False`, commit
+`FIXEDSHA`). Its code and tests stay as the option not taken. Each START line in the status log
+records the rule (`room=fixed`).
 
 **Added in the code, not in the approved wording** (each is marked "added" where it applies
 below):
 - **one relaxation:** the 70% cache-share stop applies only to runs of at least 150k tokens
   (item 4);
-- **proposed by the design session before any row run, for Michael to confirm at the merge:** the
-  per-run room rises to the dearest run so far (item 4). It is cost-only, and a trade-off;
+- **proposed by the design session before any row run, and not taken:** a per-run room rising to
+  the dearest run so far (item 4). Michael kept the fixed room;
 - **definitions:** "cut" is any Inspect limit (item 1), and the frozen order is train ids then
   test ids (item 2);
 - **extra stops:** an unscored run, no Haiku usage, no recorded cost, and logs the rules could not
@@ -1937,19 +1938,20 @@ reason.
   counts; any other model's cost is reported, not counted, since it is billed to another key.
 - **Cost stop, the approved rule:** every command, gate-off or gate-on, starts only if spend + 3 ×
   room ≤ budget. The 6-runs-remain rule (item 2) is unchanged.
-  - **Room:** US$0.58 in the approved rule: one run that fills the cap with the cache hitting
-    (cache-fix section). The design session's proposal (Michael chooses, see the amendment note):
-    the highest per-run TARA-key cost among the runs of the commands already run, if that is
-    higher. It rises in the order the commands ran, so the check judges each log by the room it
-    was started under.
-  - The rising room reads costs only, never outcomes, so it cannot favour the gate. With every run
-    at or below US$0.58 it is exactly the approved rule.
-  - **Its cost:** like the 6× rule below, the rising room can only end the row sooner. Its
-    commands are a prefix of the fixed room's, so it gives up a pair that the reserve might have
-    covered, to keep spend nearer the budget. Example: if every run costs US$1.40 (a healthy
-    cap-length run at a 70% share), the fixed room runs task 1's pair and ends at US$8.40, US$0.72
-    over the budget and inside the reserve. The rising room stops after task 1's gate-off, at
-    US$4.20.
+  - **Room, the rule in effect:** a fixed US$0.58 a run, one run that fills the cap with the cache
+    hitting (cache-fix section).
+  - **The option not taken** (the design session's proposal; see the amendment note): the highest
+    per-run TARA-key cost among the runs of the commands already run, if that is higher. It would
+    rise in the order the commands ran, so the check would judge each log by the room it was
+    started under.
+  - The rising room would read costs only, never outcomes, so it could not favour the gate. With
+    every run at or below US$0.58 it would be exactly the approved rule.
+  - **Its cost, why it was put to Michael:** like the 6× rule below, the rising room can only end
+    the row sooner. Its commands are a prefix of the fixed room's, so it gives up a pair that the
+    reserve might have covered, to keep spend nearer the budget. Example: if every run costs
+    US$1.40 (a healthy cap-length run at a 70% share), the fixed room runs task 1's pair and ends
+    at US$8.40, US$0.72 over the budget and inside the reserve. The rising room stops after task
+    1's gate-off, at US$4.20.
   - **The difference from the 6× rule:** the rising room can cost a pair only when runs cost more
     than US$0.58, which is when the budget is at risk. The 6× rule can cost one when runs cost
     less than US$0.58, when the budget is not at risk: at US$0.375 a run, 2 pairs against 3.
@@ -1976,14 +1978,14 @@ reason.
 - **Limits.**
   - The check runs between commands, so a fault inside a triplet, such as the cache failing, is
     caught only after that triplet.
-  - Under either rule, only the last command that runs can pass the budget: once spend is past it,
-    no command fits. It passes it by at most 3 × (its dearest run − the room it was started
-    under). That room is US$0.58 under the fixed rule, or the dearest earlier run (at least
-    US$0.58) under the rising one.
+  - Only the last command that runs can pass the budget: once spend is past it, no command fits.
+    Under the fixed room in effect, it passes it by at most 3 × (its dearest run − US$0.58). (The
+    rising room would measure from the dearest earlier run instead.)
   - US$0.58 assumes the cache-fix run's 95% share, but a run passes the health rule at 70%. At
     70%, a healthy run that fills the cap costs about US$1.25–1.5, so the overshoot is at most
-    about US$2–2.7, more than the US$1 reserve. Under the rising room that worst case needs the
-    last command to be the first with runs that dear.
+    about US$2–2.7, more than the US$1 reserve. That is the cost of keeping the approved room; the
+    rising room would have lowered it in some cases, not its worst case, and only in exchange for
+    pairs (above).
   - Within a triplet, each run is bounded by the 3M cap, at about US$5.20 with no cache hit at all,
     and the triplet by the key's own remaining credit.
 

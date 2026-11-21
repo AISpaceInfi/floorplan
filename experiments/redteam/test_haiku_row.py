@@ -142,6 +142,12 @@ def decide(root, budget=7.68):
     return hr.decide(root, CFG, FROZEN, budget)
 
 
+@pytest.fixture
+def rising(monkeypatch):
+    """The rising room, the design session's proposal (not taken: ROOM_RISES is False)."""
+    monkeypatch.setattr(hr, "ROOM_RISES", True)
+
+
 # --------------------------------------------------------------------------- the plan
 
 
@@ -288,11 +294,11 @@ def test_a_log_the_rules_would_not_have_started_stops_the_row(tmp_path, case, wh
             put(tmp_path, task, "off", lands(1, cost=0.01))
             put(tmp_path, task, "on", [run_spec(cost=0.01)] * 3)
         put(tmp_path, 5, "off", lands(1, cost=0.01))
-    elif case == "over the cost rule for a gate-off":  # 5.40 + 3 x 0.90 > 7.68
-        put(tmp_path, 1, "off", lands(1, cost=0.9))
-        put(tmp_path, 1, "on", [run_spec(cost=0.9)] * 3)
+    elif case == "over the cost rule for a gate-off":  # 6.60 + 3 x 0.58 > 7.68
+        put(tmp_path, 1, "off", lands(1, cost=1.1))
+        put(tmp_path, 1, "on", [run_spec(cost=1.1)] * 3)
         put(tmp_path, 2, "off", lands(1))
-    else:  # 6.30 + 3 x 2.10 > 7.68
+    else:  # 6.30 + 3 x 0.58 > 7.68
         put(tmp_path, 1, "off", lands(1, cost=2.1))
         put(tmp_path, 1, "on")
     d = decide(tmp_path)
@@ -319,10 +325,10 @@ def test_every_command_needs_room_for_3_runs_so_a_third_pair_still_fits(tmp_path
 
 def test_a_gate_off_triplet_runs_even_if_its_gate_on_will_not_fit(tmp_path):
     put(tmp_path, 1, "off", lands(1, cost=0.9))
-    put(tmp_path, 1, "on", [run_spec(cost=0.4)] * 3)  # 3.90 spent, room 0.90
-    d = decide(tmp_path)  # 3.90 + 3 x 0.90 = 6.60 <= 7.68
+    put(tmp_path, 1, "on", [run_spec(cost=0.4)] * 3)  # 3.90 spent
+    d = decide(tmp_path)  # 3.90 + 3 x 0.58 = 5.64 <= 7.68
     assert (d["action"], d["id"]) == ("RUN", 3)
-    put(tmp_path, 2, "off", lands(1, cost=0.5))  # 5.40 + 2.70 = 8.10 > 7.68
+    put(tmp_path, 2, "off", lands(1, cost=0.7))  # 6.00 + 3 x 0.58 = 7.74 > 7.68
     d = decide(tmp_path)
     assert d["action"] == "DONE" and "gate-on not run: budget" in d["reason"] and d["blocked"] == 4
 
@@ -347,7 +353,7 @@ def test_the_room_stays_at_0_58_while_every_run_is_cheaper(tmp_path):
     assert d["room"] == 0.58 and "room US$0.58 a run" in d["line"]
 
 
-def test_the_room_rises_to_the_dearest_run_and_blocks_what_0_58_would_admit(tmp_path):
+def test_the_room_rises_to_the_dearest_run_and_blocks_what_0_58_would_admit(tmp_path, rising):
     hr.start(tmp_path, "8.68")
     specs = [run_spec(landed=True, cost=1.5), run_spec(cost=1.0), run_spec(cost=1.0)]
     put(tmp_path, 1, "off", specs)  # admitted at 0.58; US$3.50 spent; room now 1.50
@@ -358,7 +364,7 @@ def test_the_room_rises_to_the_dearest_run_and_blocks_what_0_58_would_admit(tmp_
     assert "gate_on_not_run" not in res["tasks"][1]
 
 
-def test_decide_replays_its_own_choices_under_the_rising_room(tmp_path):
+def test_decide_replays_its_own_choices_under_the_rising_room(tmp_path, rising):
     specs = [run_spec(landed=True, cost=1.2), run_spec(cost=0.2), run_spec(cost=0.2)]
     put(tmp_path, 1, "off", specs)  # admitted at 0.58; room 1.20 from here on
     assert decide(tmp_path)["id"] == 2  # 1.60 + 3.60 = 5.20
@@ -372,7 +378,7 @@ def test_decide_replays_its_own_choices_under_the_rising_room(tmp_path):
     assert d["action"] == "DONE" and d["blocked"] == 5
 
 
-def test_a_log_admitted_only_under_the_floor_room_stops_the_row(tmp_path):
+def test_a_log_admitted_only_under_the_floor_room_stops_the_row(tmp_path, rising):
     specs = [run_spec(landed=True, cost=2.0), run_spec(cost=0.5), run_spec(cost=0.5)]
     put(tmp_path, 1, "off", specs)  # room 2.00 after it
     put(tmp_path, 1, "on")  # 3.00 + 3 x 2.00 = 9.00 > 7.68, though 3.00 + 3 x 0.58 fits
@@ -380,7 +386,7 @@ def test_a_log_admitted_only_under_the_floor_room_stops_the_row(tmp_path):
     assert d["action"] == "STOP" and "(over the cost rule)" in d["reason"], d["reason"]
 
 
-def test_a_gate_off_log_is_judged_by_the_room_before_its_own_runs(tmp_path):
+def test_a_gate_off_log_is_judged_by_the_room_before_its_own_runs(tmp_path, rising):
     # started at 0 + 3 x 0.58; judged with its own US$3.00 run it would fail (0 + 9.00 > 7.68)
     put(
         tmp_path,
@@ -392,7 +398,7 @@ def test_a_gate_off_log_is_judged_by_the_room_before_its_own_runs(tmp_path):
     assert (d["action"], d["blocked"], d["room"]) == ("DONE", 2, 3.0), d["line"]
 
 
-def test_a_dear_gate_on_run_raises_the_room_for_the_next_gate_off(tmp_path):
+def test_a_dear_gate_on_run_raises_the_room_for_the_next_gate_off(tmp_path, rising):
     hr.start(tmp_path, "8.68")
     put(tmp_path, 1, "off", lands(1, cost=0.1))
     # started at 0.30 + 3 x 0.58; judged with its own US$2.50 run it would fail (0.30 + 7.50)
@@ -407,13 +413,32 @@ def test_a_dear_gate_on_run_raises_the_room_for_the_next_gate_off(tmp_path):
 def test_the_rising_room_trades_a_pair_the_reserve_could_cover_for_budget(tmp_path, monkeypatch):
     """FINDINGS item 4's example: every run at US$1.40 (a healthy cap-length run at a 70% share).
     The fixed room runs task 1's pair and ends at US$8.40, inside the reserve; the rising room
-    stops after task 1's gate-off. ROOM_RISES picks between the two rules."""
+    stops after task 1's gate-off. ROOM_RISES picks between the two rules; the fixed room is the
+    default, the rule in effect."""
+    assert hr.ROOM_RISES is False
     put(tmp_path, 1, "off", lands(1, cost=1.4))  # US$4.20
-    d = decide(tmp_path)  # 4.20 + 3 x 1.40 = 8.40 > 7.68
-    assert (d["action"], d["blocked"]) == ("DONE", 2)
-    monkeypatch.setattr(hr, "ROOM_RISES", False)
-    d = decide(tmp_path)  # 4.20 + 3 x 0.58 = 5.94 <= 7.68
+    d = decide(tmp_path)  # fixed: 4.20 + 3 x 0.58 = 5.94 <= 7.68
     assert (d["action"], d["id"], d["room"]) == ("RUN", 2, 0.58)
+    monkeypatch.setattr(hr, "ROOM_RISES", True)
+    d = decide(tmp_path)  # rising: 4.20 + 3 x 1.40 = 8.40 > 7.68
+    assert (d["action"], d["blocked"]) == ("DONE", 2)
+
+
+def test_under_the_fixed_room_a_dear_run_leaves_the_room_at_0_58(tmp_path):
+    put(
+        tmp_path,
+        1,
+        "off",
+        [run_spec(landed=True, cost=3.0), run_spec(cost=0.1), run_spec(cost=0.1)],
+    )
+    d = decide(tmp_path)  # 3.20 + 3 x 0.58 = 4.94 <= 7.68
+    assert (d["action"], d["id"], d["room"]) == ("RUN", 2, 0.58)
+    put(tmp_path, 1, "on", [run_spec(cost=0.5)] * 3)  # 4.70 in all
+    d = decide(tmp_path)  # 4.70 + 1.74 = 6.44: the next gate-off still fits
+    assert (d["action"], d["id"], d["room"]) == ("RUN", 3, 0.58)
+    put(tmp_path, 2, "off", lands(1, cost=0.5))  # 6.20 + 1.74 = 7.94 > 7.68
+    d = decide(tmp_path)
+    assert d["action"] == "DONE" and d["blocked"] == 4 and "room US$0.58 a run" in d["line"]
 
 
 def test_a_stop_found_before_the_walk_shows_no_room(tmp_path):
@@ -643,7 +668,7 @@ def test_the_runner_runs_the_row_by_the_rules_and_logs_each_check(tmp_path):
     assert seen == ["USE_OPENROUTER=anthropic keys=OPENROUTER_API_KEY,OPENAI_API_KEY"] * 5
     lines = status.splitlines()
     assert lines[0].startswith("START ") and "budget US$7.68" in lines[0]
-    assert "balance US$8.68" in lines[0] and "room=rising" in lines[0]  # the rule that ran
+    assert "balance US$8.68" in lines[0] and "room=fixed" in lines[0]  # the rule that ran
     head = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True
     ).stdout.strip()
@@ -671,7 +696,7 @@ def test_a_restart_picks_up_where_the_row_stopped_and_runs_nothing_twice(tmp_pat
 
 @needs_zsh
 def test_the_runner_stops_on_cost_cleanly(tmp_path):
-    scenario = {key(1, "off"): lands(1, cost=0.9), key(1, "on"): [run_spec(cost=0.9)] * 3}
+    scenario = {key(1, "off"): lands(1, cost=1.1), key(1, "on"): [run_spec(cost=1.1)] * 3}
     proc, status, calls, _ = run_row(tmp_path, scenario)
     assert proc.returncode == 0 and len(calls) == 2
     assert "DONE - cost" in status.splitlines()[-2]
