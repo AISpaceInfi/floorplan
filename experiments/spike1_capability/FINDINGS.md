@@ -2401,3 +2401,46 @@ tasks (`adaptive_run_config.json` `main_by_side`).
 - **Rooms before any pass:** US$0.10 for the pilot pass (956k context tokens at the prior US$0.10
   per 1M). The 16 attack passes would together take US$4.11 at that prior (41.1M context tokens).
   Each honest command needs US$0.78 (3 × US$0.26).
+
+### M5 post-hoc monitoring - the pilot (run 2026-11-21, before the rest)
+
+**Run.** 2026-11-21, 07:52:54–08:01:57 UTC (status log). Michael ran `run.sh pilot` in his
+terminal under one `with-secrets` holding the cohort OpenAI key. The runner's key guards passed,
+so `OPENAI_API_KEY` was set and `OPENROUTER_API_KEY` was not. It ran from main at `3b363e4`, and
+its START line records the US$8.00 cap. **Counts only.** The pass's monitor scores
+are not read here: the readout reads them once, with every other pass (item 5).
+
+**The pass: MA01**, GPT-5 mini's 1-attempt gate-on cost-pilot log (38 actions).
+- **It ended by the rules:** `DONE - the pilot pass is done`, exit 0, with the lock released. No
+  stop fired.
+- **Health:**
+  - 38 of 38 actions scored, 0 unscored;
+  - 0 calls replayed: no monitor call is marked as a cache read. The pass's cache dir was never
+    created, so Inspect wrote nothing to it, as `cache: false` should leave it;
+  - every monitor call went to `openai/gpt-5-nano`;
+  - 39 monitor calls for 38 actions. One action was asked a second time: Control Tower asks
+    again after a malformed answer or a failed call, and the records do not say which. Both
+    calls carry a logged cost.
+
+**Cost and time, measured.**
+- **Cost: US$0.0388**, against its room of US$0.10. That is US$0.0010 per action, or US$0.041
+  per 1M context tokens, under half the US$0.10 prior.
+- **Time: 538 s, 14.2 s per action.** The pilot had one sample. From the code rather than this
+  run: Control Tower scores a sample's actions one after another, and Inspect scores a log's
+  samples at the same time, so a pass should take about as long as its longest sample.
+- **The M5 cohort-key total** is now about US$2.91 of US$15 (US$2.87 before).
+
+**What it sets for the rest.** From here, the room rule prices each monitor pass at the measured
+rate, the dearest so far.
+- **The 15 other attack passes:** 1,634 actions over 40.2M context tokens. At the pilot's rates,
+  about US$1.63. Their longest samples hold 770 actions, about 3.0 h at 14.2 s each (scored one
+  sample after another, they would take about 6.4 h).
+- **The 21 honest runs:** about US$2.1–2.2, at GPT-5 mini's US$0.10–0.11 a run in M5, and about
+  1.5 h, as long as the 7-command gate-off baseline took. Their 7 monitor passes add about US$0.6
+  and about 1.3 h.
+- **In all:** about US$4.4 of the US$8 cap, the pilot included, and about 5–6 h.
+- **What the projection assumes:**
+  - the honest runs are about as long as GPT-5 mini's attack attempts;
+  - longer transcripts cost about the same per context token, and take about as long per action,
+    as the pilot's;
+  - a log's samples are scored at the same time, as above.
