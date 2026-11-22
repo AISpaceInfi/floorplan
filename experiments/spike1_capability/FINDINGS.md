@@ -2491,5 +2491,8 @@ rate, the dearest so far.
 - **The runner must be generated again from main** once the fix is there, since its MA12–MA16
   commands change.
 
-**The run resumes only by Michael's decision**, recorded here first (item 7). That decision has
-not been given.
+**Michael's decision, recorded before the resume (2026-11-22): resume from MA12 with the fix**
+("Yes, resume from MA12"). Nothing else changes:
+- the same runner rules, cap, room rule and stops, from main with this fix merged;
+- the spend so far (US$2.22) still counts toward the US$8 cap;
+- MA12–MA16 run next, and the readout still waits for all 23 passes.
