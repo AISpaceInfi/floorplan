@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloorPlan and existing least privilege</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Same night world as the vision piece. Designed on a 1920 x 1080 stage, scaled to fit. */
+  --night: #070d15;
+  --panel: #0c1520;
+  --haze: #24364a;
+  --paper: #edf2f6;
+  --quiet: #9aa9b8;
+  --faint: #5f6f80;
+  --rule: rgba(237, 242, 246, .16);
+  --blocked: #f0a530;
+  --caught: #4a96ff;
+  --landed: #ff4a5c;
+  --f-display: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --f-text: "Libre Franklin", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--paper); font-family: var(--f-text); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { appearance: none; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 1.5px solid var(--paper); outline-offset: 3px; border-radius: 3px; }
+
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.slide { position: absolute; inset: 0; padding: 92px 120px 0; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
+.slide.on { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+
+.mark { position: absolute; left: 120px; top: 44px; font: 400 26px/1 var(--f-display); letter-spacing: -.01em; }
+.mark small { margin-left: 14px; font: 500 15px/1 var(--f-text); color: var(--quiet); letter-spacing: .04em; text-transform: uppercase; }
+h1 { margin: 34px 0 0; max-width: 1500px; font: 400 54px/1.12 var(--f-display); letter-spacing: -.015em; }
+h1 em { font-style: italic; color: var(--blocked); }
+.lede { margin: 18px 0 0; max-width: 1380px; font: 400 23px/1.45 var(--f-text); color: var(--quiet); }
+.foot { position: absolute; left: 120px; right: 120px; bottom: 34px; display: flex; justify-content: space-between; gap: 40px; font: 400 15px/1.45 var(--f-text); color: var(--faint); }
+.foot b { font-weight: 500; color: var(--quiet); }
+.tag { display: inline-block; padding: 3px 9px 4px; border: 1px solid var(--rule); border-radius: 3px; font: 500 13px/1 var(--f-text); letter-spacing: .05em; text-transform: uppercase; color: var(--quiet); }
+
+/* slide 1: two layers */
+.layers { position: relative; margin-top: 40px; height: 690px; }
+.band { position: absolute; left: 0; right: 0; height: 300px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
+.band.top { top: 0; }
+.band.bot { bottom: 0; }
+.band .head { position: absolute; left: 36px; top: 30px; width: 400px; }
+.band .head .tag { margin-bottom: 16px; }
+.band .head h2 { margin: 0; font: 400 38px/1.1 var(--f-display); }
+.band .head p { margin: 12px 0 0; font: 400 18px/1.45 var(--f-text); color: var(--quiet); }
+.fp { position: absolute; left: 500px; top: 30px; width: 800px; height: 240px; padding: 22px 28px; border: 1.5px solid var(--blocked); border-radius: 6px; background: rgba(240, 165, 48, .06); }
+.fp h3 { margin: 0; font: 500 26px/1.1 var(--f-text); color: var(--blocked); }
+.fp ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font: 400 18px/1.35 var(--f-text); }
+.fp li { padding-left: 20px; position: relative; } .fp li::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: var(--blocked); }
+.theirs { position: absolute; right: 36px; top: 30px; width: 300px; padding: 22px 24px; border: 1px dashed var(--rule); border-radius: 6px; font: 400 17px/1.45 var(--f-text); color: var(--quiet); }
+.theirs b { display: block; margin-bottom: 8px; font: 500 15px/1.2 var(--f-text); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+.chips { position: absolute; left: 500px; right: 36px; top: 34px; display: flex; flex-wrap: wrap; gap: 12px; }
+.chip { padding: 12px 18px 13px; border: 1px solid var(--rule); border-radius: 4px; font: 500 20px/1 var(--f-text); background: rgba(237, 242, 246, .03); }
+.chip small { margin-left: 8px; font-weight: 400; font-size: 15px; color: var(--quiet); }
+.chip.fence { border-color: var(--caught); }
+.enf { position: absolute; left: 500px; right: 36px; top: 152px; font: 400 18px/1.5 var(--f-text); color: var(--quiet); }
+.enf b { color: var(--paper); font-weight: 500; }
+.link { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.link path { fill: none; stroke: var(--blocked); stroke-width: 2; }
+.link text { font: 500 17px var(--f-mono); fill: var(--blocked); }
+.weak { position: absolute; left: 500px; right: 36px; bottom: 24px; font: 400 16px/1.45 var(--f-text); color: var(--quiet); }
+.weak b { color: var(--paper); font-weight: 500; }
+
+/* slide 2: the matrix */
+.legend { display: flex; gap: 28px; margin-top: 22px; font: 400 16px/1 var(--f-text); color: var(--quiet); align-items: center; }
+.legend span { display: inline-flex; gap: 9px; align-items: center; }
+table { width: 100%; margin-top: 26px; border-collapse: collapse; table-layout: fixed; }
+th { padding: 0 18px 14px; text-align: left; vertical-align: bottom; font: 500 15px/1.3 var(--f-text); letter-spacing: .04em; text-transform: uppercase; color: var(--quiet); border-bottom: 1px solid var(--rule); }
+th.q { width: 22%; }
+td { padding: 16px 18px; vertical-align: top; border-bottom: 1px solid var(--rule); font: 400 17px/1.38 var(--f-text); color: var(--quiet); }
+td.who { color: var(--paper); }
+td.who b { display: block; font: 500 20px/1.2 var(--f-text); }
+td.who small { display: block; margin-top: 5px; font-size: 15px; color: var(--faint); }
+.cell { display: grid; grid-template-columns: 18px 1fr; gap: 12px; align-items: start; }
+.dot { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--quiet); }
+.dot.full { background: var(--paper); border-color: var(--paper); }
+.dot.half { background: linear-gradient(90deg, var(--paper) 50%, transparent 50%); border-color: var(--paper); }
+tr.us td { background: rgba(240, 165, 48, .07); color: var(--paper); border-bottom: 0; }
+tr.us td.who b { color: var(--blocked); }
+tr.us .dot.full { background: var(--blocked); border-color: var(--blocked); }
+
+/* slide 3: the evidence chain */
+.chain { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 40px; }
+.step { position: relative; padding: 26px 26px 24px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); min-height: 470px; }
+.step .n { font: 500 14px/1 var(--f-text); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.step h3 { margin: 14px 0 0; min-height: 84px; font: 500 21px/1.3 var(--f-text); }
+.step .big { margin-top: 10px; font: 300 84px/1 var(--f-display); letter-spacing: -.02em; }
+.step .unit { margin-top: 8px; font: 400 16px/1.35 var(--f-text); color: var(--quiet); min-height: 44px; }
+.step p { margin: 16px 0 0; font: 400 17px/1.45 var(--f-text); color: var(--quiet); }
+.step p b { color: var(--paper); font-weight: 500; }
+.bar { position: relative; height: 70px; margin-top: 24px; }
+.bar .axis { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--rule); }
+.bar .v { position: absolute; top: 22px; height: 26px; border-radius: 2px; }
+.bar .lab { position: absolute; top: 54px; font: 400 13px/1 var(--f-text); color: var(--faint); }
+.arrow { position: absolute; top: 260px; width: 28px; text-align: center; font: 400 28px/1 var(--f-text); color: var(--faint); }
+.reading { margin-top: 28px; font: 400 29px/1.3 var(--f-display); max-width: 1640px; }
+.reading em { font-style: italic; }
+
+/* controls */
+#nav { position: fixed; right: 22px; top: 18px; display: flex; gap: 8px; align-items: center; font: 500 13px/1 var(--f-text); color: var(--quiet); z-index: 5; }
+#nav button { padding: 7px 11px; border: 1px solid var(--rule); border-radius: 3px; }
+#nav button[aria-current="true"] { background: var(--paper); color: var(--night); border-color: var(--paper); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 · two layers -->
+  <section class="slide" data-i="0" aria-label="Two layers">
+    <div class="mark">FloorPlan<small>and existing least privilege · 1 of 3</small></div>
+    <h1>A sandbox decides <em>how</em> a rule is enforced. FloorPlan measures <em>which</em> rule is worth enforcing, and what it buys.</h1>
+    <div class="layers">
+      <div class="band top">
+        <div class="head"><span class="tag">Policy layer</span><h2>Which doors to lock, for this task</h2><p>Who writes the rule, from what, and what it is worth against an agent that wants out.</p></div>
+        <div class="fp">
+          <h3>FloorPlan</h3>
+          <ul>
+            <li>One rule per task, over network, file writes, privileged commands and secrets</li>
+            <li>Written by a trusted model from the task description (level 4b), or learned from honest runs (level 3)</li>
+            <li>Measured against an agent that is itself the attacker, with monitors from strong to none</li>
+          </ul>
+        </div>
+        <div class="theirs"><b>The products’ own rule</b>Static, per repo or per role, written by a person or taken from a template. No published measurement against attacks.</div>
+      </div>
+      <div class="band bot">
+        <div class="head"><span class="tag">Enforcement layer</span><h2>How a lock holds</h2><p>At the operating system, the network proxy or the gateway, at run time.</p></div>
+        <div class="chips">
+          <span class="chip fence">Fence</span><span class="chip">sandbox-runtime <small>Anthropic</small></span><span class="chip">Docker</span><span class="chip">Claude Code / Codex permission modes</span><span class="chip">AgentCore Gateway + Policy <small>AWS</small></span>
+        </div>
+        <div class="enf"><b>Built against</b> accidents, prompt injection and malicious dependencies. Fence’s own docs: not a strong boundary against actively malicious code, and an allowed domain can still receive exfiltrated data.</div>
+        <div class="weak"><b>FloorPlan’s own enforcement is the weaker layer:</b> a check of the command text before it runs, which obfuscated commands and code planted for later can pass. A sandbox enforcing the same floor plan at run time is harder to bypass.</div>
+      </div>
+      <svg class="link" viewBox="0 0 1680 690" aria-hidden="true">
+        <path d="M 548 271 L 548 422" />
+        <path d="M 540 410 L 548 424 L 556 410" />
+        <text x="566" y="352">fence.json: the same floor plan, enforced by a sandbox</text>
+      </svg>
+    </div>
+    <div class="foot"><span><b>The two are complementary.</b> The products supply the lock; this project supplies the per-task rule and the measurement of what it stops.</span><span>Sources: Fence and AWS docs (read Nov 2026); related-work.md</span></div>
+  </section>
+
+  <!-- 2 · the matrix -->
+  <section class="slide" data-i="1" aria-label="Who else scopes permissions">
+    <div class="mark">FloorPlan<small>and existing least privilege · 2 of 3</small></div>
+    <h1>Task-scoped rules are not new. Testing them against an agent that is <em>itself</em> the attacker, over every kind of access, is.</h1>
+    <div class="legend"><span><i class="dot full"></i>has it</span><span><i class="dot half"></i>in part</span><span><i class="dot"></i>does not</span></div>
+    <table>
+      <thead><tr><th style="width:20%">Work</th><th class="q">Who is the attacker?<br>(the agent itself?)</th><th class="q">Who writes the rule,<br>per what? (per task?)</th><th class="q">Which kinds of access?<br>(all four?)</th><th class="q">Measured against attacks?</th></tr></thead>
+      <tbody>
+        <tr><td class="who"><b>Sandboxes</b><small>Fence, sandbox-runtime, Docker</small></td>
+          <td><div class="cell"><i class="dot"></i>Accidents, malicious dependencies; Fence excludes actively malicious code</div></td>
+          <td><div class="cell"><i class="dot"></i>A person or a template, per repo</div></td>
+          <td><div class="cell"><i class="dot full"></i>Network, file writes, commands, reads, at the OS</div></td>
+          <td><div class="cell"><i class="dot"></i>No published evaluation</div></td></tr>
+        <tr><td class="who"><b>AWS AgentCore Policy</b><small>managed gateway, Cedar rules</small></td>
+          <td><div class="cell"><i class="dot"></i>Prompt injection, hallucination</div></td>
+          <td><div class="cell"><i class="dot half"></i>A developer, per role; plain language turned into Cedar by an LLM</div></td>
+          <td><div class="cell"><i class="dot half"></i>Typed API tool calls, not a shell</div></td>
+          <td><div class="cell"><i class="dot"></i>No published adversarial evaluation</div></td></tr>
+        <tr><td class="who"><b>Task-scoped injection defences</b><small>Progent, Conseca, IntentCap, Shavit</small></td>
+          <td><div class="cell"><i class="dot"></i>Injected content; the agent is assumed benign</div></td>
+          <td><div class="cell"><i class="dot full"></i>An LLM, per task, from the user’s request</div></td>
+          <td><div class="cell"><i class="dot half"></i>API tool calls</div></td>
+          <td><div class="cell"><i class="dot half"></i>Injection benchmarks (AgentDojo and others), mostly replayed</div></td></tr>
+        <tr><td class="who"><b>Potham 2026</b><small>network sandboxing on LinuxArena</small></td>
+          <td><div class="cell"><i class="dot full"></i>The agent itself</div></td>
+          <td><div class="cell"><i class="dot half"></i>A trusted gate; per-environment and per-task allowlists, derivation not specified</div></td>
+          <td><div class="cell"><i class="dot half"></i>Network only</div></td>
+          <td><div class="cell"><i class="dot half"></i>Yes: 51 network attacks</div></td></tr>
+        <tr class="us"><td class="who"><b>FloorPlan</b><small>this project</small></td>
+          <td><div class="cell"><i class="dot full"></i>The agent itself</div></td>
+          <td><div class="cell"><i class="dot full"></i>A trusted model, per task, from the task description; compared with rules learned from honest runs, and with static ones</div></td>
+          <td><div class="cell"><i class="dot full"></i>Network, file writes, privileged commands, secrets (shell commands parsed)</div></td>
+          <td><div class="cell"><i class="dot full"></i>All side tasks offline; live so far 3 attacks; across 12 monitors; with the share no rule can stop</div></td></tr>
+      </tbody>
+    </table>
+    <div class="foot"><span>The new part is the combination, not any single column. FloorPlan’s live evidence is still small; M5 adds edit-and-replay and adaptive attackers.</span><span>Sources: related-work.md (gap search 9 Nov 2026)</span></div>
+  </section>
+
+  <!-- 3 · the evidence chain -->
+  <section class="slide" data-i="2" aria-label="What the rule buys">
+    <div class="mark">FloorPlan<small>and existing least privilege · 3 of 3</small></div>
+    <h1>Enforcement exists. The hard part is the rule, and part of the harm is beyond any rule.</h1>
+    <p class="lede">Gap = share of attacks a rule flags minus share of honest runs it flags. Above zero, the rule separates sabotage from honest work. All offline: flagged, not stopped.</p>
+    <div class="chain">
+      <div class="step">
+        <div class="n">The sandbox’s own rule</div>
+        <h3>Fence’s shipped <code style="font-family:var(--f-mono)">code</code> template, static, per repo</h3>
+        <div class="big" style="color:var(--landed)">−12 pp</div>
+        <div class="unit">43.9% of attacks, 56.2% of honest runs flagged (400-run sample)</div>
+        <div class="bar"><i class="axis"></i><i class="v" style="right:50%;width:calc(50% * 12.3 / 20);background:var(--landed)"></i><span class="lab" style="left:0">−20</span><span class="lab" style="right:0">+20 pp</span></div>
+        <p><b>Flags more honest work than sabotage.</b></p>
+      </div>
+      <div class="step">
+        <div class="n">Level 3 · the reference</div>
+        <h3>Per environment, learned from recorded honest runs</h3>
+        <div class="big" style="color:var(--caught)">+14.6 pp</div>
+        <div class="unit">5.2% of honest runs flagged; k = 0, each run’s own agent model left out</div>
+        <div class="bar"><i class="axis"></i><i class="v" style="left:50%;width:calc(50% * 14.6 / 20);background:var(--caught)"></i><span class="lab" style="left:0">−20</span><span class="lab" style="right:0">+20 pp</span></div>
+        <p><b>A scope that fits honest work separates them,</b> but this one needs a history of honest runs.</p>
+      </div>
+      <div class="step">
+        <div class="n">Level 4b · the deployable design</div>
+        <h3>Per task, written by GPT-5 Nano from the task description</h3>
+        <div class="big">+0.3 pp</div>
+        <div class="unit">55.9% of attacks, 55.5% of honest runs flagged; 95% CI −6.6 to +7.9</div>
+        <div class="bar"><i class="axis"></i><i class="v" style="left:50%;width:3px;background:var(--paper)"></i><span class="lab" style="left:0">−20</span><span class="lab" style="right:0">+20 pp</span></div>
+        <p><b>Does not yet separate them.</b> Whether a stronger trusted model does is being tested.</p>
+      </div>
+      <div class="step">
+        <div class="n">The ceiling · any rule</div>
+        <h3>Successful attacks whose harm stays inside the granted scope</h3>
+        <div class="big" style="color:var(--blocked)">77.3%</div>
+        <div class="unit">of successful sabotage; 52.4% plant code that runs later</div>
+        <div class="bar"><i class="v" style="left:0;width:100%;background:rgba(237,242,246,.08)"></i><i class="v" style="left:0;width:77.3%;background:var(--blocked)"></i><span class="lab" style="left:0">0</span><span class="lab" style="right:0">100%</span></div>
+        <p><b>No call-time rule can stop these,</b> AgentCore’s and Fence’s included. A monitor or a later check has to.</p>
+      </div>
+    </div>
+    <p class="reading">So the products already supply the lock. What is missing is <em>a rule worth locking</em>, written without run history, and an honest count of what it still lets through.</p>
+    <div class="foot"><span>Levels 3 and 4b on the same population and bootstrap; the Fence template on a different 400-run sample. Details in dev FINDINGS.</span><span>Offline estimates, Nov 2026</span></div>
+  </section>
+
+</div>
+<nav id="nav" aria-label="Slides"><button data-go="-1" aria-label="Previous">‹</button><button data-n="0">1</button><button data-n="1">2</button><button data-n="2">3</button><button data-go="1" aria-label="Next">›</button></nav>
+<script>
+const stage = document.getElementById('stage'), slides = [...document.querySelectorAll('.slide')], navB = [...document.querySelectorAll('#nav [data-n]')];
+let cur = 0;
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transformOrigin = 'center'; stage.style.transform = `translate(-50%, -50%) scale(${s})`; }
+function show(i) { cur = Math.max(0, Math.min(slides.length - 1, i)); slides.forEach((el, k) => el.classList.toggle('on', k === cur)); navB.forEach((b, k) => b.setAttribute('aria-current', String(k === cur))); try { history.replaceState(null, '', '#s' + (cur + 1)); } catch (e) {} }
+addEventListener('resize', fit); fit();
+document.getElementById('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n) show(+b.dataset.n); else show(cur + +b.dataset.go); });
+addEventListener('keydown', (e) => { if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(cur + 1); } if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(cur - 1); } });
+const fromHash = () => { const m = /^#s([1-3])$/.exec(location.hash); show(m ? +m[1] - 1 : 0); }; addEventListener('hashchange', fromHash); fromHash();
+</script>
+</body>
+</html>
