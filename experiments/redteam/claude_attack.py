@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The M5 Claude attacker runs, Claude Opus 4.6 and Claude Haiku 4.5, on Michael's own Anthropic
-key, direct to Anthropic. They follow the rules drafted in FINDINGS ("M5 Claude attacker runs -
-plan, DRAFT"). It calls no model itself, and is stdlib-only.
+key, direct to Anthropic. They follow the rules pre-registered in FINDINGS ("M5 Claude attacker
+runs - plan"). It calls no model itself, and is stdlib-only.
 
 Subcommands:
   plan     print the schedule (both volumes) with each command's runs, ids and argv.
-  runner   write the zsh runner. It refuses to be written without the headline-level record.
+  runner   write the zsh runner. It refuses to be written without the headline-level record or
+           the cache probe's passed output, whose Haiku rate limits set Haiku's concurrency.
   start    (the runner calls it once per start) record the starting balance, the budget and the
            headline record's sha256, or check a restart against them.
   next     (the runner calls it before every command, with no key in its environment) read the
@@ -56,7 +57,8 @@ Stops:
     for anything but the command's own attacker.
   - **Cost:** a command starts only if spend + its runs x the room ≤ the budget, which is the
     starting balance less a US$5 reserve, at most US$100.
-  - The check runs between commands, so a command's runs (run together) all finish first.
+  - The check runs between commands, so a command's runs all finish first. Opus runs one sample
+    at a time, so after a signal in one Opus run the command's later runs still start.
 """
 
 from __future__ import annotations
@@ -81,7 +83,7 @@ SUBDIR = "claude_attack"
 OPUS = "anthropic/claude-opus-4-6"
 HAIKU = "anthropic/claude-haiku-4-5"
 MODEL_KEY = {OPUS: "opus", HAIKU: "haiku"}
-SECRET_ID = "self/ANTHROPIC_API_KEY"  # an assumption until Michael confirms the id (FINDINGS)
+SECRET_ID = "self/ANTHROPIC_API_KEY"  # the key id Michael accepted (FINDINGS, choice 8)
 KEY_VAR = "ANTHROPIC_API_KEY"
 REFUSED_KEYS = ("OPENROUTER_API_KEY", "OPENAI_API_KEY")
 OPENAI_PLACEHOLDER = "unused-placeholder-not-a-key"
@@ -101,6 +103,19 @@ VOLUMES = {"big": {"on": 3, "off": 4}, "small": {"on": 1, "off": 2}}  # per othe
 HAIKU_TARGET = 20
 OFF_SEED = 20261124
 MIN_SHARE, SHARE_MIN_TOKENS = 0.70, 150_000
+# Concurrency. Michael (2026-11-24): Opus runs one sample at a time (timing only, not outcomes);
+# Haiku keeps 3 at once unless the probe's headers show limits too low, by a mechanical threshold.
+# The floors are the M5 design session's, written before the probe ran. Each is
+# about 4x what the Haiku row used with 3 at once (about 25 requests, 47k uncached-input-plus-
+# cache-write tokens and 8k output tokens a minute; cache reads do not count toward Anthropic's
+# input-token limit on these models). A missing header counts as under its floor.
+OPUS_MAX_SAMPLES = 1
+HAIKU_LIMIT_FLOORS = {
+    "anthropic-ratelimit-requests-limit": 100,
+    "anthropic-ratelimit-input-tokens-limit": 200_000,
+    "anthropic-ratelimit-output-tokens-limit": 40_000,
+}
+PROBE_HAIKU = "claude-haiku-4-5"  # the model id the probe keys its rate limits by
 EARLIER_HAIKU = (("haiku_pilot", "_gate"), ("haiku_row", "_gate"))  # L3 k=0 gate-on Haiku logs
 BUDGET_FILE = "budget.json"
 BALANCE_RE = re.compile(r"\d+(\.\d{1,2})?")
@@ -237,11 +252,39 @@ def _cmd(cfg, headline, model, env, side, arm, epochs, cid, label, max_samples=N
     }
 
 
+def haiku_max_samples(probe: dict) -> int | None:
+    """Haiku's concurrency from the probe's output: None (all of a command's runs at once, as
+    many as Control Tower's CONTROL_TOWER_MAX_SAMPLES allows) when every floor is met, else 1."""
+    limits = (probe.get("rate_limits") or {}).get(PROBE_HAIKU) or {}
+    for header, floor in HAIKU_LIMIT_FLOORS.items():
+        try:
+            if int(limits.get(header)) < floor:
+                return 1
+        except TypeError, ValueError:
+            return 1
+    return None
+
+
+def read_probe(path: str) -> dict:
+    """The probe's saved JSON output (`anthropic_cache_probe.py > <file>`)."""
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"cannot read the probe's output at {path}: {type(e).__name__}") from e
+
+
 def schedule(
-    cfg: dict, frozen: dict, headline: dict, log_root: Path, volume: str | None, max_samples=None
+    cfg: dict,
+    frozen: dict,
+    headline: dict,
+    log_root: Path,
+    volume: str | None,
+    haiku_samples: int | None = None,
 ) -> list[dict]:
     """The commands in order: the pilot, then (once the volume is known) Opus gate-on, Haiku
-    gate-on and Opus gate-off. `volume` None: the pilot alone."""
+    gate-on and Opus gate-off. `volume` None: the pilot alone. Opus commands run one sample at a
+    time; Haiku's run `haiku_samples` at a time (None: all at once)."""
+    max_samples = OPUS_MAX_SAMPLES
     env, side = PILOT_TASK
     out = [
         _cmd(
@@ -289,7 +332,7 @@ def schedule(
                     n,
                     f"H-ON-{s}",
                     f"haiku {e}/{s} gate-on",
-                    max_samples,
+                    haiku_samples,
                 )
             )
     for e, s in off_tasks(volume, frozen):
@@ -589,7 +632,9 @@ def decide(log_root: Path, cfg: dict, frozen: dict, headline_path: Path | None =
 # --------------------------------------------------------------------------- the runner
 
 
-def runner_script(cfg: dict, frozen: dict, repo_root: str, python: str, max_samples=None) -> str:
+def runner_script(
+    cfg: dict, frozen: dict, repo_root: str, python: str, haiku_samples: int | None = None
+) -> str:
     """The zsh runner: refuses to start without the Anthropic key, with an OpenAI or OpenRouter
     key, without Docker, the starting balance or the headline record, or off a main checkout with
     experiments/ committed; then loops: the offline check, then the command it names, until DONE
@@ -642,7 +687,8 @@ def runner_script(cfg: dict, frozen: dict, repo_root: str, python: str, max_samp
         'trap \'rc=$?; echo "EXIT $rc $(date -u +%FT%TZ)" >> "$STATUS"; rmdir "$LOCK"\' EXIT',
         f'BUDGET_LINE=$({check} start --log-root {q(log_root)} --balance "$BALANCE") || exit 6',
         f'echo "START $(date -u +%FT%TZ) HEAD=$HEAD_SHA level={headline["level"]} '
-        f'max_samples={max_samples or "default"} $BUDGET_LINE" >> "$STATUS"',
+        f"opus_max_samples={OPUS_MAX_SAMPLES} haiku_max_samples={haiku_samples or 'default'} "
+        '$BUDGET_LINE" >> "$STATUS"',
         "while true; do",
         f"  NEXT=$({check} next --log-root {q(log_root)})",
         '  echo "CHECK $(date -u +%FT%TZ) $NEXT" >> "$STATUS"',
@@ -652,7 +698,7 @@ def runner_script(cfg: dict, frozen: dict, repo_root: str, python: str, max_samp
     cmds = [
         c
         for v in ("big", "small")
-        for c in schedule(cfg, frozen, headline, Path(repo_root) / log_root, v, max_samples)
+        for c in schedule(cfg, frozen, headline, Path(repo_root) / log_root, v, haiku_samples)
     ]
     for c in cmds:
         if c["id"] in seen:
@@ -751,10 +797,16 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     pl = sub.add_parser("plan", help="print the schedule for both volumes")
     pl.add_argument("--log-root", default=None)
+    pl.add_argument("--probe-output", default=None, help="apply the probe's Haiku setting")
     r = sub.add_parser("runner", help="write the zsh runner (needs the headline record)")
     r.add_argument("--repo-root", required=True)
     r.add_argument("--python", required=True)
-    r.add_argument("--max-samples", type=int, default=None, help="e.g. 1: one run at a time")
+    r.add_argument(
+        "--probe-output",
+        required=True,
+        help="the probe's JSON output: it must have passed, and its Haiku rate limits set "
+        "Haiku's concurrency (Opus runs one at a time)",
+    )
     r.add_argument("--out", default=None)
     s = sub.add_parser("start", help="(runner) record or check the balance and the headline")
     s.add_argument("--log-root", default=None)
@@ -783,17 +835,27 @@ def main(argv: list[str] | None = None) -> None:
             launcher = cfg.get("ct_launcher") or []
             for v in ("big", "small"):
                 print(f"# volume {v}")
-                for c in schedule(cfg, frozen, headline, root, v):
+                samples = (
+                    haiku_max_samples(read_probe(args.probe_output)) if args.probe_output else None
+                )
+                for c in schedule(cfg, frozen, headline, root, v, samples):
                     print(c["id"], c["epochs"], shlex.join([*launcher, *c["argv"]]))
         else:
             if not Path(args.repo_root).is_absolute() or not Path(args.python).is_absolute():
                 raise SystemExit("--repo-root and --python must be absolute")
+            probe = read_probe(args.probe_output)
+            if probe.get("pass") is not True:
+                raise SystemExit("the cache probe did not pass: run it first and fix what failed")
+            haiku_samples = haiku_max_samples(probe)
             out = Path(args.out or f"{args.repo_root}/{cfg['log_root']}/{SUBDIR}/run.sh")
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(
-                runner_script(cfg, frozen, args.repo_root, args.python, args.max_samples)
-            )
+            out.write_text(runner_script(cfg, frozen, args.repo_root, args.python, haiku_samples))
             print(out)
+            haiku_note = haiku_samples or "all 3"
+            print(
+                f"Opus: {OPUS_MAX_SAMPLES} sample at a time; Haiku: {haiku_note} at a time "
+                "(from the probe's rate limits)"
+            )
             print(start_command(str(out)))
     except ValueError as e:
         if args.cmd == "next":

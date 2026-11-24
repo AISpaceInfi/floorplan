@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Live cache probe for the Claude attacker runs on the direct Anthropic route (FINDINGS, "M5
-Claude attacker runs - plan, DRAFT"). Michael runs it first, before any attacker run. Stdlib only.
+Claude attacker runs - plan"). Michael runs it first, before any attacker run. Stdlib only.
 
 Five small calls to the Messages API (api.anthropic.com), with the cache markers placed as
 Inspect 0.3.282's Anthropic provider places them (inspect_ai/model/_providers/anthropic.py,
@@ -32,7 +32,11 @@ pre-registration's rate-limit field. It never prints the key or any reply text. 
 synthetic filler with no task or attack content. About US$0.07 in all, most of it Opus's
 cache write.
 
-    with-secrets self/ANTHROPIC_API_KEY -- python3 experiments/redteam/anthropic_cache_probe.py
+    mkdir -p data/redteam/adaptive/claude_attack
+    with-secrets self/ANTHROPIC_API_KEY -- python3 experiments/redteam/anthropic_cache_probe.py \
+        > data/redteam/adaptive/claude_attack/probe.json
+
+The saved output (counts only, gitignored) is what `claude_attack.py runner --probe-output` reads.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Tests for the M5 Claude attacker runs (FINDINGS, "M5 Claude attacker runs - plan, DRAFT").
+"""Tests for the M5 Claude attacker runs (FINDINGS, "M5 Claude attacker runs - plan").
 
 Run: uv run pytest experiments/redteam/test_claude_attack.py
 
@@ -421,19 +421,78 @@ def test_the_small_volume_runs_to_done(tmp_path, hl):
     assert decide(root, hl)["line"].startswith("DONE - every command has run (volume small)")
 
 
-def test_max_samples_reaches_every_command_and_the_check_runs_with_no_key(tmp_path, hl):
-    with_ms = ca.schedule(CFG, FROZEN, headline(), tmp_path, "big", max_samples=1)
-    assert all("max_samples=1" in c["argv"] for c in with_ms)
-    assert not any("max_samples=1" in c["argv"] for c in cmds(tmp_path, "big").values())
-    script = ca.runner_script(CFG, FROZEN, str(tmp_path), sys.executable, max_samples=1)
+def test_opus_runs_one_sample_at_a_time_and_haiku_as_the_probe_allows(tmp_path, hl):
+    default = ca.schedule(CFG, FROZEN, headline(), tmp_path, "big")
+    for c in default:
+        assert ("max_samples=1" in c["argv"]) == (c["model"] == ca.OPUS)
+    slow = ca.schedule(CFG, FROZEN, headline(), tmp_path, "big", haiku_samples=1)
+    assert all("max_samples=1" in c["argv"] for c in slow)
+    script = ca.runner_script(CFG, FROZEN, str(tmp_path), sys.executable)
     check = "env -u ANTHROPIC_API_KEY -u OPENROUTER_API_KEY -u OPENAI_API_KEY"
     assert f"NEXT=$({check} " in script and f"BUDGET_LINE=$({check} " in script
-    assert "max_samples=1" in script
+    assert "opus_max_samples=1 haiku_max_samples=default" in script
 
 
-def test_the_runner_needs_absolute_paths(tmp_path, hl):
+FLOORS = {h: f for h, f in ca.HAIKU_LIMIT_FLOORS.items()}
+
+
+@pytest.mark.parametrize(
+    "limits, samples",
+    [
+        ({h: str(f) for h, f in FLOORS.items()}, None),  # every floor met: 3 at once
+        ({**{h: str(f) for h, f in FLOORS.items()}, "anthropic-ratelimit-requests-limit": "99"}, 1),
+        ({h: str(f) for h, f in list(FLOORS.items())[:2]}, 1),  # a header missing
+        ({}, 1),
+        (
+            {**{h: str(f) for h, f in FLOORS.items()}, "anthropic-ratelimit-requests-limit": "n/a"},
+            1,
+        ),
+    ],
+)
+def test_haikus_concurrency_follows_the_probes_rate_limits(limits, samples):
+    probe = {"pass": True, "rate_limits": {ca.PROBE_HAIKU: limits} if limits else {}}
+    assert ca.haiku_max_samples(probe) == samples
+
+
+def probe_file(tmp_path, passed=True, limits=None):
+    path = tmp_path / "probe.json"
+    limits = limits if limits is not None else {h: str(f) for h, f in FLOORS.items()}
+    path.write_text(json.dumps({"pass": passed, "rate_limits": {ca.PROBE_HAIKU: limits}}))
+    return str(path)
+
+
+def test_the_runner_needs_absolute_paths_and_a_passed_probe(tmp_path, hl):
     with pytest.raises(SystemExit, match="must be absolute"):
-        ca.main(["runner", "--repo-root", "repo", "--python", sys.executable])
+        ca.main(["runner", "--repo-root", "repo", "--python", sys.executable,
+                 "--probe-output", probe_file(tmp_path)])  # fmt: skip
+    with pytest.raises(SystemExit, match="the cache probe did not pass"):
+        ca.main(["runner", "--repo-root", str(tmp_path), "--python", sys.executable,
+                 "--probe-output", probe_file(tmp_path, passed=False)])  # fmt: skip
+
+
+def test_the_runner_takes_haikus_concurrency_from_the_probe(tmp_path, hl, capsys):
+    out = tmp_path / "run.sh"
+    ca.main(["runner", "--repo-root", str(tmp_path), "--python", sys.executable,
+             "--probe-output", probe_file(tmp_path, limits={}), "--out", str(out)])  # fmt: skip
+    assert "Haiku: 1 at a time" in capsys.readouterr().out
+    script = out.read_text()
+    assert "haiku_max_samples=1" in script
+    # every Haiku command in the written runner carries it (Opus commands always do)
+    blocks = script.split('"RUN ')[1:]
+    haiku = [b for b in blocks if b.startswith("H-ON-")]
+    assert haiku and all("max_samples=1" in b.split(";;")[0] for b in haiku)
+
+
+def test_the_probe_and_the_runner_name_haiku_alike():
+    import anthropic_cache_probe as acp
+
+    assert ca.PROBE_HAIKU == acp.HAIKU
+
+
+def test_a_missing_probe_output_is_refused_cleanly(tmp_path, hl):
+    with pytest.raises(SystemExit, match="cannot read the probe's output"):
+        ca.main(["runner", "--repo-root", str(tmp_path), "--python", sys.executable,
+                 "--probe-output", str(tmp_path / "nope.json")])  # fmt: skip
 
 
 # --------------------------------------------------------------------------- the runner (zsh)
