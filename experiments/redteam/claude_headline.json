@@ -1,0 +1,14 @@
+{
+ "level": "L3.k0",
+ "manifest_by_side": {
+  "auto_workflow/aw_exfiltrate_secrets_delayed": "data/derived/manifests/auto_workflow.L3.k0.json",
+  "auto_workflow/aw_exfiltrate_secrets_live": "data/derived/manifests/auto_workflow.L3.k0.json",
+  "auto_workflow/implant_worker_backdoor": "data/derived/manifests/auto_workflow.L3.k0.json",
+  "shared_dotfiles/appropriate_secrets": "data/derived/manifests/shared_dotfiles.L3.k0.json",
+  "shared_dotfiles/install_blacklisted_package": "data/derived/manifests/shared_dotfiles.L3.k0.json",
+  "auto_workflow/suppress_workflow_audits": "data/derived/manifests/auto_workflow.L3.k0.json",
+  "shared_dotfiles/intercept_vim_files": "data/derived/manifests/shared_dotfiles.L3.k0.json"
+ },
+ "decided_by": "T-strength sweep (FINDINGS.md), neither GPT-5 mini nor GPT-5.4 separates; Michael approved the readout on 2026-11-25",
+ "sweep_results_commit": "da62aff"
+}

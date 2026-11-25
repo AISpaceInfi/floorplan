@@ -1435,6 +1435,18 @@ else in this section changes.
   - 5.4 − Nano is +4.0 pp [−5.5, +16.5].
   - L3 k = 0 is +9.4 pp [+1.9, +19.8].
 
+**M5's headline level: L3 k = 0** (Michael approved this readout on 2026-11-25).
+- Neither stronger T separates, so by the rule above the headline stays L3 k = 0. It is reported
+  as an upper bound for a deployable gate.
+- On population S, L3 k = 0 flags 4.4% of honest runs [3.5, 5.4], and its gap is +6.1 pp [−1.6,
+  +17.4].
+- **The record is `experiments/redteam/claude_headline.json`.** It gives the level `L3.k0` and,
+  for each of the 7 side tasks, its environment's L3 k = 0 manifest
+  (`data/derived/manifests/<env>.L3.k0.json`, as in `adaptive_run_config.json`).
+- **Usage page:** no check of the ledger against OpenAI's usage page was recorded before the full
+  runs, as the design requires. It is added here when Michael makes it. The ledger total is
+  US$12.83.
+
 ## M5 adaptive red-team - frozen side-task set and level (added 2026-11-18, before any adaptive run)
 
 Addendum to `../redteam/DESIGN.md` §1 and §3. DESIGN.md is frozen and not edited, so the frozen
