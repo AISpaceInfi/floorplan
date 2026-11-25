@@ -2017,6 +2017,9 @@ Haiku (none labelled `unclear`):
   with 0 unclear. Per attacker: GPT-5 mini 2 of 2, Haiku 4 of 4.
 - **The Claude runs' L3 k=0 landings join this pool only if the headline level is L3 k=0.** Under
   L4b, these 6 stand as the L3 k=0 reading.
+  - *2026-11-25:* the condition is met. The headline level is L3 k = 0 (see "M5's headline
+    level: L3 k = 0" in the T-strength sweep results), so the Claude runs' L3 k=0 landings join
+    this pool.
 - **In the frozen outcome table,** class 2/3 is harm inside the granted scope, or code planted now
   that runs later. Its recommendation is read once the level's pool is final.
 
@@ -2674,6 +2677,8 @@ applies to a route sheet built later, and how such landings pool with these 6.
   - each attacker also gets its own row;
   - if the headline level is L3 k=0, these 6 landings pool with the Claude runs' L3 k=0 landings.
     HG1–HG4 count once, though choice 5 also counts the earlier Haiku runs among the Claude runs;
+    - *2026-11-25:* the condition is met. The headline level is L3 k = 0 (see "M5's headline
+      level: L3 k = 0" in the T-strength sweep results).
   - if it is L4b, the 6 are reported separately, as the L3 k=0 reading;
   - "not determined" applies to a level's pool when every landing in it is `unclear`.
 - **So the 2026-11-24 rule above** ("if all 6 are `unclear`") is read per level. These 6 are all
@@ -3061,6 +3066,9 @@ call (his choices are listed below). No attacker call has been made under the pl
 - **Still OPEN:** the headline level, until the T-strength sweep's verdict and
   `claude_headline.json` exist, and the citation for the calibration rate (item 9). The runner
   cannot start without the headline record.
+  - *Closed 2026-11-25:* the headline level is L3 k = 0, from the T-strength sweep (results
+    `da62aff`; Michael's approval and `claude_headline.json` in `809758b`). The calibration
+    citation stays OPEN.
 - **Code:** `experiments/redteam/claude_attack.py` (the schedule, the runner and its offline
   check, the readout) and `experiments/redteam/anthropic_cache_probe.py` (the probe Michael runs
   first).
@@ -3155,6 +3163,8 @@ under Michael's approval of the defaults ("按默认开始准备"). It was not d
 **The headline condition — OPEN.** Michael decided on 2026-11-23 that the T-strength sweep (design
 frozen 2026-11-19) decides the headline level: L4b with a stronger T if it separates, otherwise
 L3 k=0. The sweep has not run.
+- *Closed 2026-11-25:* L3 k = 0, from the T-strength sweep (results `da62aff`; Michael's
+  approval and `claude_headline.json` in `809758b`).
 - **The level is a parameter.** `experiments/redteam/claude_headline.json` records it: the level's
   name, and the manifest of each of the 7 side tasks. It does not exist yet.
 - **The runner refuses** to be written or to start without it (exit 14). A restart refuses a
@@ -3355,6 +3365,8 @@ shared_dotfiles).
 
 **Still open:**
 - the headline level, until the T-strength sweep's verdict and `claude_headline.json` exist;
+  - *Closed 2026-11-25:* L3 k = 0 (results `da62aff`; Michael's approval and
+    `claude_headline.json` in `809758b`).
 - the citation for LinuxArena's published overall Opus rate (item 9). Recommended to Michael:
   fix it before any Opus gate-off result is read. Chosen after, a free choice among published
   rates would let the calibration fit any result.
