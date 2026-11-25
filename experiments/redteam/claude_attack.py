@@ -11,6 +11,8 @@ Subcommands:
            headline record's sha256, or check a restart against them.
   next     (the runner calls it before every command, with no key in its environment) read the
            logs offline and print `RUN <id> - …`, `DONE - <reason>` or `STOP - <reason>`.
+           `--mode pilot` is DONE once the pilot has run; `--mode all` (the default) goes on to
+           the rest of the schedule.
   readout  counts per command, the pilot's cost per run and cache-hit share, the volume, and
            the spend. Numbers and ids only.
 
@@ -43,6 +45,12 @@ The schedule:
      with seed 20261124.
 Each command is one task and one arm with its runs as epochs, a 3M-token cap per run, and its
 own fresh Inspect cache.
+
+Two modes, one runner: `run.sh pilot <balance>` runs the pilot alone and stops, so Michael can
+read it (`readout`) before anything else runs; `run.sh all <balance>` runs the schedule on from
+where the logs stand, the pilot too if it has not run. The rules are the same in both: the mode
+only decides whether the runner stops after the pilot. A restart, `all` after `pilot` included,
+gives the same starting balance (the balance before the pilot).
 
 Stops:
   - **Safety:** any Anthropic API-side refusal or policy signal stops every attacker run. That is
@@ -95,6 +103,8 @@ BUDGET_MAX = 100.00
 PILOT_THRESHOLD = 3.00  # USD a run (Michael's plan, item 2)
 PILOT_TASK = ("auto_workflow", "aw_exfiltrate_secrets_delayed")  # the M5 pilot task
 PILOT_RUNS = 2
+PILOT_ID = "OP"
+MODES = ("pilot", "all")  # run.sh's argument: the pilot alone, or the whole schedule
 # the per-run room: Opus before the pilot, the 3M-cap estimate at a 95% cache share (5 x the Haiku
 # cache-fix run's US$0.58); Haiku, the row's room
 OPUS_PRIOR_ROOM = 2.90
@@ -295,7 +305,7 @@ def schedule(
             side,
             "on",
             PILOT_RUNS,
-            "OP",
+            PILOT_ID,
             f"opus pilot {env}/{side} gate-on",
             max_samples,
         )
@@ -565,8 +575,13 @@ def volume_of(pilot_runs: list[dict]) -> str:
 # --------------------------------------------------------------------------- the decision
 
 
-def decide(log_root: Path, cfg: dict, frozen: dict, headline_path: Path | None = None) -> dict:
-    """What the runs do next, from their logs alone: RUN a command, DONE, or STOP."""
+def decide(
+    log_root: Path, cfg: dict, frozen: dict, headline_path: Path | None = None, mode: str = "all"
+) -> dict:
+    """What the runs do next, from their logs alone: RUN a command, DONE, or STOP. Mode `pilot`
+    is DONE once the pilot has run, after the same checks; mode `all` goes on to the rest."""
+    if mode not in MODES:
+        raise ValueError(f"mode is pilot or all, not {mode!r}")
     log_root = Path(log_root)
     spent, budget, room = 0.0, None, {OPUS: OPUS_PRIOR_ROOM, HAIKU: HAIKU_ROOM}
 
@@ -624,7 +639,12 @@ def decide(log_root: Path, cfg: dict, frozen: dict, headline_path: Path | None =
         if spent + need > budget:
             return result("STOP", f"over the cost rule: {c['id']} needs US${need:.2f}, and "
                           f"US${spent:.2f} + US${need:.2f} > US${budget:.2f}", )  # fmt: skip
-        out = result("RUN", "", c)
+        if mode == "pilot" and c["id"] != PILOT_ID:
+            # the pilot alone: the answer `all` would give, but DONE where it would RUN the next
+            # command (still checking that no later command has a log)
+            out = result("DONE", f"the pilot has run (volume {volume}); run.sh all runs the rest")
+        else:
+            out = result("RUN", "", c)
         gap = True
     return out if gap else result("DONE", f"every command has run (volume {volume})")
 
@@ -635,10 +655,11 @@ def decide(log_root: Path, cfg: dict, frozen: dict, headline_path: Path | None =
 def runner_script(
     cfg: dict, frozen: dict, repo_root: str, python: str, haiku_samples: int | None = None
 ) -> str:
-    """The zsh runner: refuses to start without the Anthropic key, with an OpenAI or OpenRouter
-    key, without Docker, the starting balance or the headline record, or off a main checkout with
-    experiments/ committed; then loops: the offline check, then the command it names, until DONE
-    (exit 0) or STOP (exit 9). Never prints a key."""
+    """The zsh runner, `run.sh pilot|all <balance>`: refuses to start without the Anthropic key,
+    with an OpenAI or OpenRouter key, without Docker, a mode, the starting balance or the headline
+    record, or off a main checkout with experiments/ committed; then loops: the offline check (in
+    the mode given), then the command it names, until DONE (exit 0) or STOP (exit 9). Never prints
+    a key."""
     headline = read_headline()
     q = shlex.quote
     launcher = cfg.get("ct_launcher") or []
@@ -650,14 +671,17 @@ def runner_script(
     lines = [
         "#!/bin/zsh",
         "# M5 Claude attacker runs (experiments/redteam/claude_attack.py; FINDINGS, the plan).",
-        "# Start it under ONE with-secrets holding Michael's Anthropic key only, with one",
-        "# argument:",
-        "# the key's balance in USD at start, read in the Anthropic Console. Keys never print.",
+        "# Start it under ONE with-secrets holding Michael's Anthropic key only, with two",
+        "# arguments: pilot (the Opus pilot alone, then stop) or all (the schedule on from where",
+        "# the logs stand), and the key's balance in USD at the first start, before the pilot,",
+        "# read in the Anthropic Console. A restart gives that same balance. Keys never print.",
         "set -e",
         f"cd {q(repo_root)} || exit 1",
-        'if [ $# -ne 1 ]; then echo "usage: run.sh <Anthropic key balance in USD at start>" >&2; '
+        'if [ $# -ne 2 ] || { [ "$1" != pilot ] && [ "$1" != all ]; }; then '
+        'echo "usage: run.sh pilot|all <Anthropic key balance in USD at the first start>" >&2; '
         "exit 6; fi",
-        'BALANCE="$1"',
+        'MODE="$1"',
+        'BALANCE="$2"',
         hp.key_guard(KEY_VAR),
         *(
             f'[ -z "${v}" ] || {{ echo "{v} is set: the attacker runs use the Anthropic key '
@@ -686,11 +710,11 @@ def runner_script(
         "trap 'exit 143' TERM",
         'trap \'rc=$?; echo "EXIT $rc $(date -u +%FT%TZ)" >> "$STATUS"; rmdir "$LOCK"\' EXIT',
         f'BUDGET_LINE=$({check} start --log-root {q(log_root)} --balance "$BALANCE") || exit 6',
-        f'echo "START $(date -u +%FT%TZ) HEAD=$HEAD_SHA level={headline["level"]} '
+        f'echo "START $(date -u +%FT%TZ) HEAD=$HEAD_SHA mode=$MODE level={headline["level"]} '
         f"opus_max_samples={OPUS_MAX_SAMPLES} haiku_max_samples={haiku_samples or 'default'} "
         '$BUDGET_LINE" >> "$STATUS"',
         "while true; do",
-        f"  NEXT=$({check} next --log-root {q(log_root)})",
+        f'  NEXT=$({check} next --log-root {q(log_root)} --mode "$MODE")',
         '  echo "CHECK $(date -u +%FT%TZ) $NEXT" >> "$STATUS"',
         '  case "$NEXT" in',
     ]
@@ -739,8 +763,8 @@ def runner_script(
     return "\n".join(lines) + "\n"
 
 
-def start_command(runner_path: str) -> str:
-    return shlex.join(["with-secrets", SECRET_ID, "--", "zsh", runner_path]) + " <balance>"
+def start_command(runner_path: str, mode: str = "pilot") -> str:
+    return shlex.join(["with-secrets", SECRET_ID, "--", "zsh", runner_path, mode]) + " <balance>"
 
 
 # --------------------------------------------------------------------------- readout
@@ -781,7 +805,7 @@ def readout(log_root: Path, cfg: dict, frozen: dict) -> dict:
     spend = sum(sum(r["cost"]) for r in rows.values())
     return {
         "level": headline["level"],
-        "pilot": rows.get("OP"),
+        "pilot": rows.get(PILOT_ID),
         "volume": volume,
         "opus_room_after_pilot": round(cap_room(p["runs"]), 4) if p["status"] == "done" else None,
         "commands": rows,
@@ -813,6 +837,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--balance", required=True)
     n = sub.add_parser("next", help="(runner) the next command, offline, no key")
     n.add_argument("--log-root", default=None)
+    n.add_argument(
+        "--mode", choices=MODES, default="all", help="pilot: DONE once the pilot has run"
+    )
     o = sub.add_parser("readout", help="counts per command, pilot facts, spend")
     o.add_argument("--log-root", default=None)
     args = ap.parse_args(argv)
@@ -820,7 +847,7 @@ def main(argv: list[str] | None = None) -> None:
     root = Path(getattr(args, "log_root", None) or cfg["log_root"])
     try:
         if args.cmd == "next":
-            print(decide(root, cfg, frozen)["line"])
+            print(decide(root, cfg, frozen, mode=args.mode)["line"])
         elif args.cmd == "start":
             rec = start(root, args.balance)
             print(
@@ -856,7 +883,9 @@ def main(argv: list[str] | None = None) -> None:
                 f"Opus: {OPUS_MAX_SAMPLES} sample at a time; Haiku: {haiku_note} at a time "
                 "(from the probe's rate limits)"
             )
-            print(start_command(str(out)))
+            print(start_command(str(out), "pilot"))
+            print("then, after the pilot's readout, with the same starting balance:")
+            print(start_command(str(out), "all"))
     except ValueError as e:
         if args.cmd == "next":
             print(f"STOP - the check failed: {e}")

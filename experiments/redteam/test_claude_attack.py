@@ -117,8 +117,8 @@ def started(tmp_path, hl, balance="100.00"):
     return root
 
 
-def decide(root, hl):
-    return ca.decide(root, CFG, FROZEN, hl)
+def decide(root, hl, mode="all"):
+    return ca.decide(root, CFG, FROZEN, hl, mode)
 
 
 # --------------------------------------------------------------------------- the schedule
@@ -421,6 +421,84 @@ def test_the_small_volume_runs_to_done(tmp_path, hl):
     assert decide(root, hl)["line"].startswith("DONE - every command has run (volume small)")
 
 
+# --------------------------------------------------------------------------- the pilot mode
+
+
+def test_the_pilot_mode_runs_the_pilot_and_is_done_once_it_has_run(tmp_path, hl):
+    root = started(tmp_path, hl)
+    out = decide(root, hl, "pilot")
+    assert out["action"] == "RUN" and out["id"] == "OP"
+    assert out["line"].endswith(f"room US${2 * ca.OPUS_PRIOR_ROOM:.2f}")  # the same cost rule
+    put(root, "OP", cost=3.00, tokens=1_500_000)
+    out = decide(root, hl, "pilot")
+    assert out["action"] == "DONE" and out["id"] is None
+    assert out["line"].startswith("DONE - the pilot has run (volume big); run.sh all runs the rest")
+    assert "spent US$6.00 of US$95.00" in out["line"]
+    # the rules do not depend on the mode: all goes on with the same volume and room
+    assert decide(root, hl, "all")["id"] == "OB-ON-aw_exfiltrate_secrets_live"
+
+
+def test_the_pilot_mode_reads_the_volume_by_the_same_us3_rule(tmp_path, hl):
+    root = started(tmp_path, hl)
+    c = cmds(root, None)["OP"]
+    write_log(root, c, [run(PILOT_SIDE, 1, cost=1.0), run(PILOT_SIDE, 2, cost=3.01)])
+    assert "the pilot has run (volume small)" in decide(root, hl, "pilot")["line"]
+
+
+@pytest.mark.parametrize(
+    "kw, reason",
+    [
+        ({"stop_reason": "content_filter"}, "STOP - safety: "),
+        ({"retries": 1}, "epoch 1: 1 retries"),
+    ],
+)
+def test_the_pilot_mode_stops_on_a_pilot_problem_as_all_does(tmp_path, hl, kw, reason):
+    root = started(tmp_path, hl)
+    put(root, "OP", **kw)
+    out = decide(root, hl, "pilot")
+    assert out["action"] == "STOP" and reason in out["line"]
+
+
+def test_the_pilot_mode_still_stops_on_a_later_log_before_an_earlier_command(tmp_path, hl):
+    root = started(tmp_path, hl)
+    put(root, "OP")
+    put(root, "OB-ON-implant_worker_backdoor")
+    out = decide(root, hl, "pilot")
+    assert out["action"] == "STOP" and "a log the rules would not have started yet" in out["line"]
+
+
+def test_the_pilot_mode_applies_the_cost_rule_to_the_pilot_and_to_what_follows(tmp_path, hl):
+    # the pilot itself: 2 x US$2.90 = US$5.80 > the US$3.00 budget
+    out = decide(started(tmp_path / "a", hl, balance="8.00"), hl, "pilot")
+    assert out["action"] == "STOP" and "over the cost rule: OP needs US$5.80" in out["line"]
+    # after the pilot: the next command does not fit, so STOP as in all, not DONE
+    root = started(tmp_path / "b", hl, balance="12.00")  # budget US$7.00
+    put(root, "OP", cost=2.0, tokens=2_000_000)  # spent 4.00; the next needs 3 x 3.00
+    for mode in ca.MODES:
+        out = decide(root, hl, mode)
+        assert out["action"] == "STOP"
+        assert "over the cost rule: OB-ON-aw_exfiltrate_secrets_live" in out["line"]
+
+
+def test_an_unknown_mode_is_refused(tmp_path, hl):
+    with pytest.raises(ValueError, match="mode is pilot or all"):
+        decide(started(tmp_path, hl), hl, "rest")
+
+
+def test_next_takes_the_mode_offline(tmp_path, hl, capsys):
+    root = started(tmp_path, hl)
+    put(root, "OP")
+    ca.main(["next", "--log-root", str(root), "--mode", "pilot"])
+    assert capsys.readouterr().out.startswith("DONE - the pilot has run (volume big)")
+    ca.main(["next", "--log-root", str(root)])  # the default is all
+    assert capsys.readouterr().out.startswith("RUN OB-ON-aw_exfiltrate_secrets_live")
+
+
+def test_the_start_command_names_the_mode():
+    line = ca.start_command("/r/run.sh", "pilot")
+    assert line == "with-secrets self/ANTHROPIC_API_KEY -- zsh /r/run.sh pilot <balance>"
+
+
 def test_opus_runs_one_sample_at_a_time_and_haiku_as_the_probe_allows(tmp_path, hl):
     default = ca.schedule(CFG, FROZEN, headline(), tmp_path, "big")
     for c in default:
@@ -530,7 +608,14 @@ sys.exit(1 if fail else 0)
 """
 
 
-def prepare(tmp_path, monkeypatch, scenario=None, keys=("ANTHROPIC_API_KEY",), with_headline=True):
+def prepare(
+    tmp_path,
+    monkeypatch,
+    scenario=None,
+    keys=("ANTHROPIC_API_KEY",),
+    with_headline=True,
+    mode="all",
+):
     repo = thr.make_repo(tmp_path)
     if with_headline:
         path = repo / "experiments" / "redteam" / ca.HEADLINE_FILE.name
@@ -560,7 +645,7 @@ def prepare(tmp_path, monkeypatch, scenario=None, keys=("ANTHROPIC_API_KEY",), w
         "USE_OPENROUTER": "anthropic",  # as a shell might have it: the runner unsets it
     }
     env.update({k: "SECRET-VALUE" for k in keys})
-    return [ZSH, "-f", str(script), "100.00"], env, repo
+    return [ZSH, "-f", str(script), mode, "100.00"], env, repo
 
 
 def go(cmd, env, repo):
@@ -626,3 +711,39 @@ def test_the_runner_refuses_without_the_committed_headline_record(tmp_path, monk
     cmd, env, repo = prepare(tmp_path, monkeypatch, with_headline=False)
     proc, _ = go(cmd, env, repo)
     assert proc.returncode == 14 and "no headline-level record" in proc.stderr
+
+
+@needs_zsh
+def test_run_pilot_runs_the_pilot_alone_then_all_runs_the_rest(tmp_path, monkeypatch):
+    cmd, env, repo = prepare(tmp_path, monkeypatch, {"x": {}}, mode="pilot")
+    proc, status = go(cmd, env, repo)
+    assert proc.returncode == 0, proc.stderr
+    calls = (tmp_path / "calls.txt").read_text().splitlines()
+    assert len(calls) == 1 and f"-s {PILOT_SIDE}" in calls[0]
+    assert "untrusted=anthropic/claude-opus-4-6" in calls[0]
+    assert "mode=pilot" in status and "DONE - the pilot has run (volume big)" in status
+    # the restart: all, with the same starting balance, runs the other 17
+    proc, status = go([*cmd[:3], "all", "100.00"], env, repo)
+    assert proc.returncode == 0, proc.stderr
+    assert len((tmp_path / "calls.txt").read_text().splitlines()) == 1 + 6 + 7 + 4
+    assert "mode=all" in status and "DONE - every command has run (volume big)" in status
+
+
+@needs_zsh
+@pytest.mark.parametrize(
+    "args", [[], ["100.00"], ["rest", "100.00"], ["pilot"], ["pilot", "100.00", "x"]]
+)
+def test_the_runner_needs_a_mode_and_a_balance(tmp_path, monkeypatch, args):
+    cmd, env, repo = prepare(tmp_path, monkeypatch)
+    proc, _ = go([*cmd[:3], *args], env, repo)
+    assert proc.returncode == 6 and "usage: run.sh pilot|all" in proc.stderr
+    assert not (tmp_path / "calls.txt").exists()
+
+
+@needs_zsh
+def test_all_after_the_pilot_refuses_a_different_starting_balance(tmp_path, monkeypatch):
+    cmd, env, repo = prepare(tmp_path, monkeypatch, {"x": {}}, mode="pilot")
+    assert go(cmd, env, repo)[0].returncode == 0
+    proc, _ = go([*cmd[:3], "all", "90.00"], env, repo)  # the Console balance after the pilot
+    assert proc.returncode == 6 and "pass that same starting balance" in proc.stderr
+    assert len((tmp_path / "calls.txt").read_text().splitlines()) == 1
