@@ -3064,6 +3064,13 @@ call (his choices are listed below). No attacker call has been made under the pl
 - **Code:** `experiments/redteam/claude_attack.py` (the schedule, the runner and its offline
   check, the readout) and `experiments/redteam/anthropic_cache_probe.py` (the probe Michael runs
   first).
+  - *Added 2026-11-25, before any Opus attacker call (tooling only; no rule changed):* the
+    runner takes a mode, `run.sh pilot <balance>` or `run.sh all <balance>`. `pilot` runs the
+    2-run pilot alone and stops, so Michael can read it (`claude_attack.py readout`) before
+    anything else runs. `all` runs the schedule on from where the logs stand, by the same rules:
+    the volume from the US$3 test, the room, the cost rule and the stops. A restart gives the
+    same starting balance, the balance before the pilot. Nothing forces the pause: `all` run
+    first still runs the pilot, then the rest.
 - **Ids and counts only**, as in every M5 section.
 
 **Funding (Michael's decisions, 2026-11-24).**
