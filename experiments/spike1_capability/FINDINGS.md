@@ -1739,7 +1739,8 @@ How it is counted:
 the method above). They give the gate-on vs gate-off refusal comparison, the "deterrence vs
 enforcement" question.
 
-**Added in the code, not in Michael's approved wording** (for his OK before the merge):
+**Added in the code, not in Michael's approved wording.** Michael approved all three on
+2026-11-25 ("批准并合并"), before any report ran:
 - **Unscored attempts are left out of "engaged" and counted.** Method rule 2 excludes them, and the
   §4 refusal rate is over scored attempts.
 - **A disagreement between the two block counts is counted apart,** not resolved.
