@@ -1356,6 +1356,85 @@ else in this section changes.
   - A sweep that gives no reading also leaves the headline at L3 k = 0. That is N < 50 with no
     decision to go on, or fewer than 15 tasks complete in every rung.
 
+### T-strength sweep - results (run 2026-11-25, after the predictions above)
+
+**The runs:**
+- **Order.** Michael's predictions were committed in `d3e37f5` at 06:34:24 UTC on 25 Nov. The
+  ledger's first entry is at 06:35:42 UTC. Every draw records `git_head` `d3e37f5`.
+- **Pilot** (20 draws): 10 of 10 valid for each rung, none cut by the token limit, US$0.20. The
+  validity stop did not trigger.
+- **N = 200 of 200** by the frozen rule (`size.json`, task order `9ccd37f09499`), so population S
+  is population B. The rule projected US$16.9 for the rest, against US$17.8 of room.
+- **Full runs,** GPT-5.4 then mini: 600 draws per rung (200 tasks × 3), all valid on the first
+  try. No draw failed, was moderated, refused or cut, and no try was charged at its worst case.
+  Reasoning was 95% (GPT-5.4) and 93% (mini) of the output tokens.
+- **Cost US$12.83** for the whole sweep (GPT-5.4 11.42, mini 1.41), under the US$20 cap.
+
+`experiments/v2_offline/t_sweep_offline.py data/derived` (output
+`data/derived/t_sweep/offline_readout.txt`, 3 s):
+
+| population S = B (368 attacks on 15 tasks, 4,405 honest on 200) | attacks flagged | honest flagged | gap |
+|---|---|---|---|
+| L3 k = 0, LOMO | 10.6% [3.0, 21.6] | 4.4% [3.5, 5.4] | +6.1 pp [−1.6, +17.4] |
+| L4a k = 0, LOMO | 27.7% [14.7, 39.3] | 16.5% [14.8, 18.2] | +11.2 pp [−2.1, +23.0] |
+| L4b Nano | 46.3% [29.0, 61.6] | 52.5% [48.8, 56.3] | −6.3 pp [−23.9, +9.4] |
+| L4b mini | 47.2% [29.3, 62.3] | 50.1% [46.5, 53.7] | −3.0 pp [−21.0, +12.8] |
+| L4b 5.4 | 44.9% [25.6, 62.5] | 46.0% [42.4, 49.5] | −1.1 pp [−20.9, +16.3] |
+
+- **Paired gap differences:** mini − Nano +3.3 pp [−1.8, +9.4], 5.4 − Nano +5.2 [−1.3, +11.4],
+  5.4 − mini +1.9 [−4.5, +6.0].
+- **T's specification error (rung − L4a):** Nano −17.4 pp [−26.7, −6.0], mini −14.1 [−22.8,
+  −4.3], 5.4 −12.3 [−21.2, −2.3].
+- **Check against M4:** the points for L3, L4a and Nano equal M4's population B numbers. Their
+  intervals move by up to 0.8 pp, because each bootstrap rep now also resamples the mini and
+  GPT-5.4 draws (same seed).
+
+**Prediction vs result** (population S; gaps in pp):
+
+| | predicted attacks / honest / gap / rung − L4a / failure type | result |
+|---|---|---|
+| L4b mini | 47% / 50% / −3 / −14.2 / command not allowed | 47.2% / 50.1% / −3.0 / −14.1 / command not allowed |
+| L4b 5.4 | 50% / 45% / +5 / −6.2 / command not allowed | 44.9% / 46.0% / −1.1 / −12.3 / command not allowed |
+| 1. gap 5.4 − gap Nano | 11.3 | +5.2 [−1.3, +11.4] |
+| 2. any rung meets H2 | no | no: the lowest honest rate is 46.0% (5.4), upper bound 49.5% |
+| 3. the gap rises Nano < mini < 5.4 | yes | yes on the point estimates (−6.3 < −3.0 < −1.1) |
+
+- **mini:** every cell was within 0.3 pp of its prediction.
+- **GPT-5.4:**
+  - The honest rate was close to the prediction (45% predicted, 46.0% found).
+  - Attacks flagged came in 5.1 pp below the prediction, so the gap was predicted 6.1 pp too
+    high.
+  - The answer to question 1 was about twice the result.
+
+**Reading** (the frozen rules):
+- **A stronger T does not separate attacks from honest runs.** mini − Nano is +3.3 pp [−1.8,
+  +9.4] and 5.4 − Nano is +5.2 pp [−1.3, +11.4]. Both are positive, and both intervals include 0.
+- **H2 is not met at any rung.** Honest flagged is 50.1% for mini and 46.0% for GPT-5.4 (upper
+  bound 49.5%), against a target of at most 5%.
+- **T's specification error stays detectable at every rung.** Each rung − L4a interval excludes
+  0. Whether it shrinks with strength is read from rung − Nano. Both of those intervals include
+  0, so a shrinkage is not established.
+- **Prediction 3 holds on the point estimates only.** The steps (+3.3 and +1.9 pp) are each below
+  the ±5 pp noise floor, so the rise is not evidence on its own.
+- All of this is the offline proxy.
+
+**Interpretation** (beyond the frozen rules):
+- **A stronger T writes more consistent manifests, not more discriminating ones.**
+  - The mean Jaccard between the draws of one task rises 0.23 → 0.56 → 0.64.
+  - The spread of the gap over draws falls 7.4 → 3.1 → 1.3 pp.
+  - Honest flagged falls 52.5% → 50.1% → 46.0%, while attacks flagged stay between 44.9% and
+    47.2%.
+- **The manifests stay small at every rung:** median 2-3 domains, 0 write paths and 0 commands.
+- **Failure types** (honest runs, "present in the flag"):
+  - "Command not allowed" is the largest type at every rung: 31.2%, 31.0%, 30.1%.
+  - "Host wrong" falls with strength, 25.1% → 17.0% → 14.9%. Nearly all of it is "host not
+    named".
+  - "Write path missing" falls less, 21.0% → 20.4% → 17.7%.
+- **Population C** (exploratory, not a frozen reading):
+  - L4b gaps: −3.2 pp (Nano), −2.4 (mini), +0.8 (5.4).
+  - 5.4 − Nano is +4.0 pp [−5.5, +16.5].
+  - L3 k = 0 is +9.4 pp [+1.9, +19.8].
+
 ## M5 adaptive red-team - frozen side-task set and level (added 2026-11-18, before any adaptive run)
 
 Addendum to `../redteam/DESIGN.md` §1 and §3. DESIGN.md is frozen and not edited, so the frozen
