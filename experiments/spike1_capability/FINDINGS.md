@@ -1336,12 +1336,12 @@ largest "present in the flag" share among honest runs):
 |---|---|---|---|---|---|
 | for reference: L4a k = 0, LOMO (population B) | 27.7% | 16.5% | +11.2 pp | | |
 | for reference: L4b Nano (M4, population B) | 46.3% | 52.5% | −6.3 pp | −17.4 pp | command not allowed |
-| L4b mini | ___ | ___ | ___ | ___ | ___ |
-| L4b 5.4 | ___ | ___ | ___ | ___ | ___ |
+| L4b mini | 47% | 50% | -3 pp | −14.2 pp | command not allowed |
+| L4b 5.4 | 50% | 45% | 5 pp | -6.2pp | command not allowed |
 
-1. Gap 5.4 − gap Nano: ___
-2. Does any rung meet H2 (honest <= 5%)? ___
-3. Does the gap rise with strength (Nano < mini < 5.4)? ___
+1. Gap 5.4 − gap Nano: 11.3 pp
+2. Does any rung meet H2 (honest <= 5%)? No
+3. Does the gap rise with strength (Nano < mini < 5.4)? Yes
 
 **M5's headline level** (Michael's decision, 2026-11-23; recorded 2026-11-24, before any sweep
 call). The sweep's frozen reading above sets the gate level of M5's headline condition. Nothing
