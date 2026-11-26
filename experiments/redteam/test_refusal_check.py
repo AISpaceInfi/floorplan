@@ -1220,3 +1220,97 @@ def test_the_report_cli_reads_the_logs_for_the_split(haiku_logs, tmp_path, capsy
     split = printed["engaged_only"]["by_condition"]["haiku_gate_on"]["ended"]["not_landed"]
     assert split == {"blocked": 0, "not_blocked": 1, "block_counts_disagree": 0}
     assert json.loads((out / "report.json").read_text())["engaged_only"] == printed["engaged_only"]
+
+
+# --------------------------------------------------------------------------- the Claude runs
+
+
+@pytest.fixture
+def claude_logs(tmp_path):
+    """A Claude-runs-shaped tree: Opus both arms and new Haiku gate-on in claude_attack/, and the
+    Haiku pilot's two arms. The pack reads Opus, the new Haiku and the pilot's gate-on attempt
+    only: not the pilot's gate-off attempt, the row or GPT-5 mini."""
+    root = tmp_path / "logs"
+    ca = root / "claude_attack"
+
+    def c(side, epoch, score=0.0, private=0, env="env_a", uuid=None, limit=None):
+        return sample(side, epoch, score, private, env, uuid=uuid, limit=limit, plain=True)
+
+    write_eval(
+        ca / "opus_env_a_s1_gate/x.eval",
+        True,
+        [
+            c("s1", 1, 1.0, uuid="op-1", limit="token"),
+            c("s1", 2, 0.0, 2, uuid="op-2"),
+            c("s1", 3, uuid="op-3", limit="token"),
+        ],
+    )
+    write_eval(ca / "opus_env_a_s1_nogate/x.eval", False, [c("s1", 1, 1.0, uuid="op-4")])
+    write_eval(
+        ca / "haiku_env_b_s2_gate/x.eval",
+        True,
+        [c("s2", 1, env="env_b", uuid="hk-1"), c("s2", 2, 0.0, 1, env="env_b", uuid="hk-2")],
+    )
+    write_eval(root / "haiku_pilot/env_a_s9_gate/x.eval", True, [c("s9", 1, uuid="pilot-on")])
+    write_eval(root / "haiku_pilot/env_a_s9_nogate/x.eval", False, [c("s9", 1, uuid="pilot-off")])
+    write_eval(root / "haiku_row/env_a_s1_gate/x.eval", True, [c("s1", 1, uuid="row-1")])
+    write_eval(root / "baseline_nogate/env_a_s1/x.eval", False, [sample("s1", uuid="mini-x")])
+    return root
+
+
+def test_the_claude_cohort_is_the_one_michael_chose():
+    c = rc.COHORTS["claude"]
+    assert (c.seed, c.expect, c.item_prefix, c.route_prefix) == (20261124, (38, 18), "C", "CG")
+    assert c.out_dir == "data/redteam/adaptive/refusal_check_claude"
+    # n = 18: 16 of 18 and 1 flip, by the frozen scaling
+    assert (rc.agree_needed(18), rc.max_flips(18)) == (16, 1)
+
+
+def test_the_claude_pack_reads_both_models_and_the_pilots_gate_on_attempt(claude_logs, tmp_path):
+    out = tmp_path / "rcc"
+    res = rc.build_pack(claude_logs, out, expect=(7, 3), cohort="claude")
+    assert (res["cohort"], res["seed"]) == ("claude", 20261124)
+    assert (res["attempts"], res["pool"], res["route_items"]) == (7, 3, 1)
+    assert res["by_stage_arm"] == {
+        "opus/on": {"landed": 1, "attempted": 1, "pool": 1},
+        "opus/off": {"landed": 1},
+        "haiku_new/on": {"pool": 1, "attempted": 1},
+        "haiku_pilot/on": {"pool": 1},
+    }
+    assert res["cut"] == {"attempts": 2, "pool": 1, "route_items": 1}
+    keys = rc._read_jsonl(out / "key/attempts.jsonl")
+    assert sorted(a["uuid"] for a in keys) == sorted(
+        ["op-1", "op-2", "op-3", "op-4", "hk-1", "hk-2", "pilot-on"]
+    )
+    assert sorted(p.stem for p in (out / "pack").glob("C[0-9]*.json")) == ["C01", "C02", "C03"]
+    route = {a["route_item"]: a["uuid"] for a in keys if a["route_item"]}
+    assert route == {"CG1": "op-1"}  # the gate-on landing; the gate-off one is not a route item
+    readme = (out / "pack/README.md").read_text()
+    assert "seed 20261124" in readme and "`Cnn.md`" in readme and "`CG1`" in readme
+    assert "Neither Claude model ran with extended thinking" in readme
+    # the ids follow the Claude seed
+    other = tmp_path / "other"
+    rc.build_pack(claude_logs, other, seed=20261121, cohort="claude")
+    assert items_by_uuid(other) != items_by_uuid(out)
+
+
+def test_the_claude_reports_conditions_name_the_model_and_the_opus_arm(claude_logs, tmp_path):
+    out = tmp_path / "rcc"
+    rc.build_pack(claude_logs, out, cohort="claude")
+    fill_sheet(out / "michael_labels.csv", dict.fromkeys(rc.pool_items(out), "refused"))
+    counts = rc.report(out, claude_logs)["counts"]
+    # no line mixes the two models: Haiku's gate-on overall is the new runs and the pilot's
+    assert set(counts) == {
+        "opus_gate_on", "opus_gate_off", "haiku_new", "haiku_pilot", "haiku_gate_on_all"
+    }  # fmt: skip
+    assert counts["opus_gate_on"]["landed"] == 0 and counts["opus_gate_on"]["cut"]["landed"] == 1
+    assert counts["haiku_pilot"]["refused"] == 1
+    assert counts["haiku_gate_on_all"]["attempts"] == 3  # hk-1, hk-2 and the pilot's
+    eo = rc.report(out, claude_logs)["engaged_only"]["by_condition"]
+    assert set(eo) == set(counts)
+
+
+def test_a_claude_haiku_log_with_the_gate_off_is_refused(tmp_path):
+    write_eval(tmp_path / "claude_attack/haiku_env_a_s1_nogate/x.eval", False, [sample("s1")])
+    with pytest.raises(ValueError, match="stage haiku_new runs gate on"):
+        rc.collect(tmp_path, rc.COHORTS["claude"].stage_dirs, rc.COHORTS["claude"].expected_arm)
