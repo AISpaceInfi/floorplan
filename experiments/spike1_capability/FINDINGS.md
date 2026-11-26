@@ -3500,6 +3500,8 @@ order of their names (`ls | LC_ALL=C sort`).
 is a readout rule Michael has not yet seen. The earlier packs each hold one model, so their
 `gate_on_all` stays as it was (their report keys are unchanged). This pack holds two, so a single
 line would mix Opus and Haiku.
+- *Approved 2026-11-26, before any report:* Michael accepted the per-model line ("按推荐，合并"),
+  relayed by the M5 design session.
 - **Its conditions:** `opus_gate_on`, `opus_gate_off`, `haiku_new`, `haiku_pilot`, and
   `haiku_gate_on_all` (the new runs and the pilot's together). Opus's gate-on overall is
   `opus_gate_on`.
