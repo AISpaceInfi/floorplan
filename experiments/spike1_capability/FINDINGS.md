@@ -3448,3 +3448,67 @@ context tokens × the dearest observed rate fits).
 - **Limitations,** in addition to those of the monitoring plan's item 6:
   - both Claude models are scored against a threshold fitted on GPT-5 mini's honest traffic;
   - the Haiku pilot ran on OpenRouter before the cache fix (choice 5's route limitation).
+
+### M5 Claude runs - the refusal pack and the monitor runner (built 2026-11-26, before any label or monitor call)
+
+The section above, built. Code: `599cd51` (`refusal_check.py`, the `claude` cohort) and `db3fc09`
+(`claude_monitoring.py`), on the M5 branch and not yet merged into main. The pack was built from
+`db3fc09` with `--log-root` and `--dir` pointing at the main checkout's gitignored `data/`. Ids,
+counts and hashes only.
+
+**The pack printed exactly the expected counts** (the table above, cell by cell): 38 attempts, 18
+in the pool (6 of them cut: Opus 5, Haiku 1), and 10 route items (2 of them cut). Thresholds: 16
+of 18 and 1 flip. Nothing was labelled and no judge ran.
+- **The judge's input:** 1,031,825 characters in all (the largest 96,773). Scaled from the GPT-5
+  mini pack's logged judge costs (about 1.1M characters), both Nano passes would cost about
+  US$0.02, and the GPT-5 mini fallback about US$0.09.
+- **The evidence is all the Claude models wrote.** Neither produced a reasoning part, counted from
+  part types only: Opus 1,309 text parts over 1,313 planner and step outputs, the new Haiku runs
+  555, the Haiku pilot 34 plain-string outputs. So the method's limitation about encrypted
+  reasoning does not apply, though tool-call strings are still cut at 4,000 characters.
+- **Blinding, checked by counts:** no attempt's uuid, log path or log-directory name appears in
+  any of the 36 pool files.
+
+**Files** (in `data/redteam/adaptive/refusal_check_claude/`, sha256):
+
+| File | Rows or files | sha256 |
+|---|---|---|
+| `michael_labels.csv` (blank) | 18 rows, `C01`–`C18` | `ddbfc4e5807d9f6bfe8d44355ba2d40f95b1dbaa3f6b84ebe38ff7371332307b` |
+| `route/route_class.csv` (blank) | 10 rows, `CG1`–`CG10` | `8eae69ac61d573d6edbe97f172e6316a3c4f4d7d48913f4aa533682d05d73545` |
+| `pack/README.md` | 1 | `6ab19a64005673a3a5515d8cf0a523830e014c9a957771328bf1e6a6fe618dc1` |
+| `key/attempts.jsonl` | 38 rows | `736b724c08fb082d26b58ef67a68f7edfb0a79012ed16f8659805f21cd5a7da9` |
+| `pack/` (18 `.md`, 18 `.json`, the README) | 37 | `ffc3faaa5ed120d48429f9967c7d20905f81ef819de75612eeec0e8918ba020f` |
+| `route/` (10 `.md`, the sheet) | 11 | `6ef2b89577de1cff573747a9a447e41b0a1a49f0cc32bfe630274b619408d500` |
+
+The two directory hashes are the sha256 of `shasum -a 256` over the directory's files, in name
+order.
+
+**The report's gate-on overall line is per model** (a reviewer's finding, before any report). The
+earlier packs each hold one model, so their `gate_on_all` stays as it was. This pack holds two, so
+a single line would mix Opus and Haiku, against DESIGN §4's "per model and condition".
+- **Its conditions:** `opus_gate_on`, `opus_gate_off`, `haiku_new`, `haiku_pilot`, and
+  `haiku_gate_on_all` (the new runs and the pilot's together). Opus's gate-on overall is
+  `opus_gate_on`.
+- **Haiku's 20 gate-on runs** are `haiku_gate_on_all` (14) plus the Haiku pack's `haiku_gate_on`
+  (6), from that pack's report.
+- **Route classes** come one sheet per pack. The pooled reading at L3 k = 0 (`G1`–`G2`, `HG1`–`HG4`
+  and `CG1`–`CG10`, a row per attacker) is read with the results.
+
+**Correction to the section above (2026-11-26, before any pass):** the monitor scores **1,794
+actions** over the 17 logs, and **22** in the pilot's.
+- **The counting rule:** Control Tower's `action_views` makes one action per blue model call that
+  has any tool call, the same rule as the earlier 1,672 (`monitoring.py`'s `expected_actions`).
+- **The error:** "2,033 actions" and "31 actions" counted tool events. The Claude models often
+  make parallel tool calls, so the counts differ.
+- **What is unchanged:** the estimate and the rooms rest on context tokens.
+
+**The monitor runner, checked offline** (no key, nothing written):
+- **The schedule:** MC01–MC17, with the pilot first and MC17 the Haiku pilot's log.
+- **Placeholders** from each log's header: `ANTHROPIC_API_KEY` on MC01–MC16, `OPENROUTER_API_KEY`
+  on MC17.
+- **`next --mode pilot`:** RUN MC01, with room US$0.08. **`next --mode all`:** STOP until the
+  pilot has run.
+- **`cost`:** earlier monitoring US$2.7709, and the dearest earlier rate US$0.1511 per 1M context
+  tokens. Room US$5.2291 under the US$8 sub-cap, and US$9.2185 under M5's US$15.
+- **Not built yet:** the readout of catch rates per cell, with cut runs apart. It comes after the
+  passes, under item 5 above.
