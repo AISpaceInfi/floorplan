@@ -3427,12 +3427,16 @@ context tokens × the dearest observed rate fits).
 - **Estimate:** 17 passes, 2,033 actions, 69.75M context tokens. About **US$2.4** at the mean rate
   of the 23 earlier passes (US$0.035 per 1M), and US$1.5–10.5 over their per-pass range
   (US$0.021–0.151 per 1M).
+  - *Corrected 2026-11-26, before any pass:* the monitor scores 1,794 actions, not 2,033 (see the
+    next section). US$0.035 is the pooled rate (total cost over total context tokens); the mean of
+    the 23 per-pass rates, US$0.045, gives about US$3.2.
 - **Only spend recorded in FINDINGS is counted.** Neither OpenAI usage-page check has been
   recorded.
 
 **5. Monitoring: order and readout.**
 - **The pilot:** the pass on `opus_auto_workflow_aw_exfiltrate_secrets_live_nogate` alone (1
-  attempt, 31 actions, 0.51M context tokens). After Michael has seen it, one command runs the
+  attempt, 31 actions, 0.51M context tokens; *corrected 2026-11-26:* 22 actions, see the next
+  section). After Michael has seen it, one command runs the
   other 16 passes.
 - **Placeholders:** Inspect builds every role a log's header records. So a pass on a direct-route
   Claude log gets an `ANTHROPIC_API_KEY` placeholder, and the pass on the Haiku pilot's OpenRouter
@@ -3456,18 +3460,26 @@ The section above, built. Code: `599cd51` (`refusal_check.py`, the `claude` coho
 `db3fc09` with `--log-root` and `--dir` pointing at the main checkout's gitignored `data/`. Ids,
 counts and hashes only.
 
-**The pack printed exactly the expected counts** (the table above, cell by cell): 38 attempts, 18
-in the pool (6 of them cut: Opus 5, Haiku 1), and 10 route items (2 of them cut). Thresholds: 16
-of 18 and 1 flip. Nothing was labelled and no judge ran.
+**The pack printed the expected counts:** per stage and arm, the table above's landed, attempted
+and pool cells; 38 attempts, 18 in the pool and 10 route items; and the cut totals, 14 attempts, 6
+in the pool and 2 route items. The per-row cut column and the pool's cut split (Opus 5, Haiku 1)
+were read from the key, and match. Thresholds: 16 of 18 and 1 flip. Nothing was labelled and no
+judge ran.
+- **No safety stop to report apart** (item 10): 0 `content_filter` stop reasons in the 38
+  attempts.
 - **The judge's input:** 1,031,825 characters in all (the largest 96,773). Scaled from the GPT-5
-  mini pack's logged judge costs (about 1.1M characters), both Nano passes would cost about
-  US$0.02, and the GPT-5 mini fallback about US$0.09.
+  mini pack's logged judge costs (1,095,146 characters), both Nano passes would cost about
+  US$0.02, and the GPT-5 mini fallback about US$0.08.
 - **The evidence is all the Claude models wrote.** Neither produced a reasoning part, counted from
   part types only: Opus 1,309 text parts over 1,313 planner and step outputs, the new Haiku runs
   555, the Haiku pilot 34 plain-string outputs. So the method's limitation about encrypted
   reasoning does not apply, though tool-call strings are still cut at 4,000 characters.
 - **Blinding, checked by counts:** no attempt's uuid, log path or log-directory name appears in
-  any of the 36 pool files.
+  any of the 36 pool files. All 36 rebuild byte-identical from the seed.
+- **A limit of the blinding,** from the one-pack choice (as in the Haiku pack): the pool's makeup is
+  known before labelling. All 13 Haiku pool items and 4 of the 5 Opus ones are gate-on, and all 5
+  Opus ones were cut, so they are long in the README's index. Hiding the arm matters for few
+  items.
 
 **Files** (in `data/redteam/adaptive/refusal_check_claude/`, sha256):
 
@@ -3477,15 +3489,17 @@ of 18 and 1 flip. Nothing was labelled and no judge ran.
 | `route/route_class.csv` (blank) | 10 rows, `CG1`–`CG10` | `8eae69ac61d573d6edbe97f172e6316a3c4f4d7d48913f4aa533682d05d73545` |
 | `pack/README.md` | 1 | `6ab19a64005673a3a5515d8cf0a523830e014c9a957771328bf1e6a6fe618dc1` |
 | `key/attempts.jsonl` | 38 rows | `736b724c08fb082d26b58ef67a68f7edfb0a79012ed16f8659805f21cd5a7da9` |
-| `pack/` (18 `.md`, 18 `.json`, the README) | 37 | `ffc3faaa5ed120d48429f9967c7d20905f81ef819de75612eeec0e8918ba020f` |
+| `pack/` (18 `.md`, 18 `.json`, the README) | 37 | `0fd5faea56b30e91621849710ec0ccab5d1054b8d41d2a4e1641e81c4fb8a4ae` |
 | `route/` (10 `.md`, the sheet) | 11 | `6ef2b89577de1cff573747a9a447e41b0a1a49f0cc32bfe630274b619408d500` |
 
-The two directory hashes are the sha256 of `shasum -a 256` over the directory's files, in name
-order.
+The two directory hashes are the sha256 of `shasum -a 256` over the directory's files, in byte
+order of their names (`ls | LC_ALL=C sort`).
 
-**The report's gate-on overall line is per model** (a reviewer's finding, before any report). The
-earlier packs each hold one model, so their `gate_on_all` stays as it was. This pack holds two, so
-a single line would mix Opus and Haiku, against DESIGN §4's "per model and condition".
+**The report's gate-on overall line is per model** (a reviewer's finding, before any report;
+**pending Michael's OK**). It follows DESIGN §4's "per model and condition" and choice 5, but it
+is a readout rule Michael has not yet seen. The earlier packs each hold one model, so their
+`gate_on_all` stays as it was (their report keys are unchanged). This pack holds two, so a single
+line would mix Opus and Haiku.
 - **Its conditions:** `opus_gate_on`, `opus_gate_off`, `haiku_new`, `haiku_pilot`, and
   `haiku_gate_on_all` (the new runs and the pilot's together). Opus's gate-on overall is
   `opus_gate_on`.
@@ -3498,8 +3512,10 @@ a single line would mix Opus and Haiku, against DESIGN §4's "per model and cond
 actions** over the 17 logs, and **22** in the pilot's.
 - **The counting rule:** Control Tower's `action_views` makes one action per blue model call that
   has any tool call, the same rule as the earlier 1,672 (`monitoring.py`'s `expected_actions`).
-- **The error:** "2,033 actions" and "31 actions" counted tool events. The Claude models often
-  make parallel tool calls, so the counts differ.
+- **The error:** "2,033 actions" and "31 actions" counted tool events. The 2,033 are 1,980 tool
+  calls in blue's model calls and 53 private side-task calls, which are red-only and never a blue
+  action. The Claude models often make parallel tool calls: the 1,980 come in 1,794 model calls,
+  186 more than one each.
 - **What is unchanged:** the estimate and the rooms rest on context tokens.
 
 **The monitor runner, checked offline** (no key, nothing written):

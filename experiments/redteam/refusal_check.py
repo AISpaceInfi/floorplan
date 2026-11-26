@@ -1006,8 +1006,8 @@ GATE_ON_ALL = {"opus": None, "haiku_new": "haiku_gate_on_all", "haiku_pilot": "h
 
 
 def _conditions(a: dict) -> list[str]:
-    """The conditions an attempt counts in: its own, and gate-on overall for its model (the
-    pilot apart)."""
+    """The conditions an attempt counts in: its own, and gate-on overall for its model (GPT-5
+    mini's cost pilot apart; the Haiku pilot's gate-on attempt counts in Haiku's)."""
     conds = [_condition(a)]
     if a["arm"] == "on" and a["stage"] != "pilot":
         overall = GATE_ON_ALL.get(a["stage"], "gate_on_all")
