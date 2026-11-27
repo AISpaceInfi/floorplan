@@ -4149,8 +4149,8 @@ Copied verbatim from D20's "Prediction" lines. The timing note above applies.
 
 ### D20 item 3 - the Opus paired runs: plan (DRAFT, 2026-11-27; for Michael's approval, before any paired call)
 
-**Status: DRAFT.** Claude wrote this on 2026-11-27 from the M5 design session's recommended design.
-Michael approved preparing it the same day. It is not frozen.
+**Status: approved 2026-11-27.** Claude wrote this on 2026-11-27 from the M5 design session's
+recommended design. Michael approved preparing it the same day. It is frozen (see "Approval").
 - Michael approves the text first. The approval commit then changes only this status line (to
   "approved", dated) and the "Approval" line at the end. From then on the plan changes only by
   dated notes.
@@ -4407,7 +4407,8 @@ Michael approved preparing it the same day. It is not frozen.
    env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u OPENROUTER_API_KEY python3 experiments/redteam/claude_paired.py readout
    ```
 
-**Approval:** _(empty until Michael approves the text)_
+**Approval:** Michael approved the text of `483ef79` on 2026-11-27 ("批准", "approve"), relayed by
+the M5 design session.
 - When he does, a dated line here names the commit of the text he approved.
 - A later commit then fills `preregistration_commit` with the commit that adds that line, since a
   commit cannot name itself.
