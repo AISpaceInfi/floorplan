@@ -4352,6 +4352,11 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
 - **(c) This plan, approved.** The entry `preregistration_commit` names the commit that adds the
   "Approval" line. See that line below.
 - **The key:** `self/ANTHROPIC_API_KEY` through with-secrets, run by Michael.
+- *2026-11-27, gate (c):* `claude_paired_gates.json` names `e54fc35`, the commit that adds the
+  "Approval" line. It was filled in the commit after it.
+  - Gates (a) and (b) are not met yet. D19 item 8 is not confirmed, and no Console balance has been
+    given.
+  - So `start` refuses, and no paired run can start.
 
 **9. After the runs.** Each is its own later step, not part of this runner:
 - the GPT-5 Nano simple monitor at the existing threshold (70, tie share 0.34), on the cohort key,
