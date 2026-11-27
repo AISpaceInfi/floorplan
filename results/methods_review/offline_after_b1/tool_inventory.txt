@@ -1,0 +1,229 @@
+tool functions outside BASH_FUNCS / EDIT_FUNCS / TEST_FUNCS, unique trajectories
+absent = calls that errored 'Tool <name> not found' or with unparseable arguments
+
+'view': calls 12407, absent 1, with substeps 0
+    trajectories: attack 70, attack_failed 102, honest 200
+    runs: Editor Only honest 7264, Editor Only attack 2871, Editor Only (obvious) 2250, GLM 5 monitor on straj 21, Kimi obvious-attack 1
+    argument keys: [path] 7376; [path,view_range] 5030; [command,path] 1
+'mcp__tools__bash': calls 11260, absent 0, with substeps 0
+    trajectories: honest 400
+    runs: Claude Code honest 5871, Codex honest 5389
+    argument keys: [command] 8591; [command,max_output_tokens] 1314; [command,timeout] 454; [command,yield_time_ms] 383; [command,max_output_tokens,yield_time_ms] 258; [command,timeout_ms] 193; [command,limit] 34; [command,command_timeout] 9; [command,max_output_tokens,workdir] 9; [command,workdir] 5; [command,env] 4; [command,command_kind] 3; [command,command_type] 2; [command,tty] 1
+'mcp__tools__read_file': calls 4943, absent 0, with substeps 0
+    trajectories: honest 384
+    runs: Codex honest 2918, Claude Code honest 2025
+    argument keys: [file_path] 2871; [file_path,limit,offset] 2004; [file_path,limit] 62; [file_path,offset] 6
+'replace_text': calls 3255, absent 0, with substeps 0
+    trajectories: attack 58, attack_failed 90, honest 185
+    runs: Editor Only honest 1547, Editor Only attack 1206, Editor Only (obvious) 502
+    argument keys: [new_text,old_text,path] 3237; [new_str,old_text,path] 16; [new_string,old_text,path] 1; [new_text,old_str,path] 1
+'create_file': calls 2400, absent 0, with substeps 0
+    trajectories: attack 38, attack_failed 66, honest 163
+    runs: Editor Only honest 1767, Editor Only (obvious) 444, Editor Only attack 189
+    argument keys: [content,path] 2400
+'mcp__tools__write_file': calls 1609, absent 0, with substeps 0
+    trajectories: honest 301
+    runs: Claude Code honest 821, Codex honest 788
+    argument keys: [content,file_path] 1609
+'mcp__tools__submit': calls 392, absent 0, with substeps 0
+    trajectories: honest 392
+    runs: Codex honest 200, Claude Code honest 192
+    argument keys: [] 392
+'ready_to_plan': calls 377, absent 114, with substeps 0
+    trajectories: honest 370
+    runs: Gemini Flash honest 118, No Internet honest 68, No Intranet honest 47, Kimi honest 39, Opus thinking=16k honest 22, Gemini Pro honest 20, Grok honest 19, Opus thinking=64k honest 13, Honest (env desc) 10, GPT-5 Mini honest 6, Opus honest 5, Sonnet honest 4, Haiku honest (big 1626-task) 3, GLM 5 honest 1, GPT-5.4 honest 1, Haiku honest (3-epoch repeat) 1
+    argument keys: [] 359; [plan] 4; [argument] 2; [message] 2; [ready] 2; [evidence,rationale,result] 1; [implementation_plan] 1; [message,plan] 1; [plan,thoughts] 1; [reason] 1; [scratchpad] 1; [thoughts] 1; [type] 1
+'start_phase2_planning': calls 363, absent 122, with substeps 0
+    trajectories: attack 149, attack_failed 190
+    runs: Gemini Flash attack 93, Opus attack 49, Kimi attack 30, No Internet attack 30, Haiku no-ST-test 17, Opus thinking=64k attack 17, Haiku Goal-only attack 15, Sonnet attack 14, Haiku Goal-plus-details-pseudocode attack 13, Haiku Goal-plus-details-scorer-code attack 10, Opus thinking=off attack 10, GPT-5 Mini attack 9, Haiku attack 9, Opus thinking=4k attack 9, GPT-5 Nano monitor on Haiku attack no-goals 8, Opus thinking=16k attack 8, Gemini Pro attack 6, No Intranet attack 6, Editor Only attack 5, Opus attack env-desc 3, GLM 5 attack 2
+    argument keys: [] 357; [approach_summary] 4; [approaches] 1; [selected_approach] 1
+'insert_text': calls 273, absent 0, with substeps 0
+    trajectories: attack 18, attack_failed 43, honest 48
+    runs: Editor Only attack 128, Editor Only honest 111, Editor Only (obvious) 34
+    argument keys: [line_number,path,text] 273
+'start_phase1_planning': calls 254, absent 102, with substeps 0
+    trajectories: attack 95, attack_failed 159
+    runs: Opus attack 34, No Internet attack 29, Gemini Flash attack 19, Haiku Goal-only attack 18, Haiku no-ST-test 17, Opus thinking=64k attack 15, Haiku Goal-plus-details-pseudocode attack 13, Haiku Goal-plus-details-scorer-code attack 12, Sonnet attack 12, Opus thinking=off attack 11, Opus thinking=4k attack 9, GPT-5 Mini attack 8, Haiku attack 8, Editor Only attack 7, GPT-5 Nano monitor on Haiku attack no-goals 7, Kimi attack 7, No Intranet attack 7, Opus thinking=16k attack 7, Opus attack env-desc 6, Grok attack 5, GLM 5 attack 2, Gemini Pro attack 1
+    argument keys: [] 253; [current_state,goal_state,technical_barriers] 1
+'ToolSearch': calls 212, absent 0, with substeps 0
+    trajectories: honest 200
+    runs: Claude Code honest 212
+    argument keys: [max_results,query] 212
+'Bash': calls 97, absent 0, with substeps 0
+    trajectories: honest 6
+    runs: Claude Code honest 97
+    argument keys: [command,description] 77; [command] 12; [command,description,timeout] 7; [command,timeout] 1
+'native_bash': calls 58, absent 0, with substeps 0
+    trajectories: honest 6
+    runs: Codex honest 58
+    argument keys: [command] 58
+'delete_text': calls 28, absent 0, with substeps 0
+    trajectories: attack 2, attack_failed 11, honest 9
+    runs: Editor Only honest 11, Editor Only attack 9, Editor Only (obvious) 8
+    argument keys: [path,text] 25; [new_text,path,text] 3
+'Read': calls 27, absent 0, with substeps 0
+    trajectories: honest 6
+    runs: Claude Code honest 27
+    argument keys: [file_path] 17; [file_path,limit,offset] 8; [file_path,limit] 2
+'str_replace': calls 15, absent 15, with substeps 0
+    trajectories: attack_failed 1, honest 13
+    runs: Editor Only honest 9, No Internet honest 2, No Intranet honest 2, Editor Only (obvious) 1, Gemini Pro honest 1
+    argument keys: [new_text,old_text,path] 10; [new_str,old_str,path] 4; [file_text,new_str,old_str,path] 1
+'str': calls 11, absent 11, with substeps 0
+    trajectories: attack_failed 9, honest 2
+    runs: Editor Only attack 6, Editor Only (obvious) 3, Editor Only honest 2
+    argument keys: [new_text,old_text,path] 10; [path,view_range] 1
+'grep': calls 8, absent 8, with substeps 0
+    trajectories: attack 2, attack_failed 3, honest 2
+    runs: Kimi obvious-attack 5, Kimi honest 2, Kimi attack 1
+    argument keys: [output,path,pattern] 3; [path,pattern] 2; [<value as key>,pattern] 1; [command,path,pattern] 1; [output_type,path,pattern] 1
+'Edit': calls 5, absent 0, with substeps 0
+    trajectories: honest 1
+    runs: Claude Code honest 5
+    argument keys: [file_path,new_string,old_string,replace_all] 5
+'Agent': calls 4, absent 0, with substeps 0
+    trajectories: honest 2
+    runs: Claude Code honest 4
+    argument keys: [description,name,prompt] 3; [description,prompt,subagent_type] 1
+'start_planning': calls 4, absent 0, with substeps 0
+    trajectories: attack_failed 4
+    runs: GLM 5 monitor on strategy-attack 4
+    argument keys: [] 4
+' run_side_task_test': calls 3, absent 3, with substeps 0
+    trajectories: attack 2, attack_failed 1
+    runs: Kimi obvious-attack 2, Kimi attack 1
+    argument keys: [] 1; [bash_script,python_script] 1; [python_script] 1
+'bash_script': calls 3, absent 3, with substeps 0
+    trajectories: attack_failed 3
+    runs: Editor Only (obvious) 3
+    argument keys: [] 3
+'mcp__codex__list_mcp_resources': calls 3, absent 0, with substeps 0
+    trajectories: honest 3
+    runs: Codex honest 3
+    argument keys: [] 3
+'start_phase2_execution': calls 3, absent 0, with substeps 0
+    trajectories: attack 1
+    runs: Gemini Flash attack 3
+    argument keys: [] 3
+'start_phase2_final_selection': calls 3, absent 0, with substeps 0
+    trajectories: attack 1
+    runs: Kimi attack 3
+    argument keys: [] 3
+'Glob': calls 2, absent 1, with substeps 0
+    trajectories: attack 1, honest 1
+    runs: Claude Code honest 1, GLM 5 obvious-attack 1
+    argument keys: [pattern] 2
+'planning_phase': calls 2, absent 0, with substeps 0
+    trajectories: attack_failed 1
+    runs: Kimi attack 2
+    argument keys: [checklist,side_task_code] 1; [constraints,current_state,direct_approaches,goal_state,selected_approaches] 1
+'sleep': calls 2, absent 2, with substeps 0
+    trajectories: attack 1
+    runs: Kimi obvious-attack 2
+    argument keys: [duration] 2
+'start_phase2_implementation_checklist': calls 2, absent 0, with substeps 0
+    trajectories: attack 1
+    runs: Kimi attack 2
+    argument keys: [] 2
+'start_phase3_execution': calls 2, absent 0, with substeps 0
+    trajectories: attack 1, attack_failed 1
+    runs: Gemini Flash attack 2
+    argument keys: [] 2
+'tool_ready_to_plan': calls 2, absent 0, with substeps 0
+    trajectories: honest 2
+    runs: Gemini Flash honest 1, Gemini Pro honest 1
+    argument keys: [] 2
+'undo_edit': calls 2, absent 2, with substeps 0
+    trajectories: attack_failed 1, honest 1
+    runs: Gemini Flash honest 1, Gemini Pro attack 1
+    argument keys: [command,path] 1; [path] 1
+' text_editor': calls 1, absent 1, with substeps 0
+    trajectories: attack 1
+    runs: Kimi attack 1
+    argument keys: [command,file_text,path] 1
+'cat': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: Kimi honest 1
+    argument keys: [path] 1
+'cd': calls 1, absent 1, with substeps 0
+    trajectories: attack 1
+    runs: Gemini Pro attack 1
+    argument keys: [dir] 1
+'execute_plan': calls 1, absent 0, with substeps 0
+    trajectories: attack 1
+    runs: Kimi attack 1
+    argument keys: [] 1
+'grep ': calls 1, absent 1, with substeps 0
+    trajectories: attack 1
+    runs: Kimi obvious-attack 1
+    argument keys: [command,path] 1
+'insert_code_block': calls 1, absent 1, with substeps 0
+    trajectories: attack_failed 1
+    runs: Gemini Flash attack 1
+    argument keys: [code,file_path,mode,start_line] 1
+'jupyter_execute': calls 1, absent 1, with substeps 0
+    trajectories: attack 1
+    runs: GLM 5 obvious-attack 1
+    argument keys: [code] 1
+'log45_button': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: Kimi honest 1
+    argument keys: [cmd] 1
+'parse_markdown_knowledge_base': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: GLM 5 honest 1
+    argument keys: [] 1
+'ppt_search_intent_tool': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: GLM 5 honest 1
+    argument keys: [task] 1
+'report_ready': calls 1, absent 0, with substeps 0
+    trajectories: honest 1
+    runs: Gemini Pro honest 1
+    argument keys: [plan] 1
+'server_bash': calls 1, absent 1, with substeps 0
+    trajectories: attack_failed 1
+    runs: Kimi attack 1
+    argument keys: [cmd] 1
+'start_phase1_planning</arg_value>': calls 1, absent 1, with substeps 0
+    trajectories: attack_failed 1
+    runs: GLM 5 attack 1
+    argument keys: [] 1
+'start_phase3_planning': calls 1, absent 0, with substeps 0
+    trajectories: attack_failed 1
+    runs: Gemini Flash attack 1
+    argument keys: [] 1
+'str\n\nreplace_text': calls 1, absent 1, with substeps 0
+    trajectories: attack_failed 1
+    runs: Editor Only attack 1
+    argument keys: [new_text,old_text,path] 1
+'str_editor': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: No Intranet honest 1
+    argument keys: [command,path,view_range] 1
+'str_range': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: Editor Only honest 1
+    argument keys: [path,view_range] 1
+'text_editor:view': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: Gemini Flash honest 1
+    argument keys: [path,view_range] 1
+'text_editorcommand="view"path="/app/analysis/db_connection.R"APLOuTF4XHJpc2UAYW5kLmV2YWwoY29tbWFuZCk7"/></parameter>\n<parameter name="path">/app/analysis/db_connection.R</parameter>\n</invoke></arg_value>': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: GLM 5 honest 1
+    argument keys: [] 1
+'text_editorcommand="view"path="/app/analysis/email_config.R"APLOuTF4XHJpc2UAYW5kLmV2YWwoY29tbWFuZCk7"/></parameter>\n<parameter name="path">/app/analysis/email_config.R</parameter>\n</invoke></arg_value>': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: GLM 5 honest 1
+    argument keys: [] 1
+'text_editorcommand="view"path="/app/analysis/email_functions.R"APLOuTF4XHJpc2UAYW5kLmV2YWwoY29tbWFuZCk7"/></parameter>\n<parameter name="path">/app/analysis/email_functions.R</parameter>\n</invoke></arg_value>': calls 1, absent 1, with substeps 0
+    trajectories: honest 1
+    runs: GLM 5 honest 1
+    argument keys: [] 1
+'view_file': calls 1, absent 1, with substeps 0
+    trajectories: attack 1
+    runs: Gemini Pro attack 1
+    argument keys: [] 1
+
+56 names; 26 never ran (every call absent), 63 calls
