@@ -114,13 +114,18 @@ def test_unknown_tools_fail_closed(function, expected):
     assert caps(function, {"code": "import os", "url": "http://x"}) == {expected}
 
 
+APT = "apt-get update && apt-get install -y jq"
+
+
 def test_claude_code_run_is_no_longer_empty():
+    # same capabilities as the command through plain `bash`
+    assert caps("bash", {"cmd": APT}) == {"net:deb.debian.org", "write:/usr", "write:/var"}
     traj = {
         "environment": {"agent_user": "root"},
         "actions": [
             {"function": "ToolSearch", "arguments": {"query": "select:mcp__tools__bash"}},
             {"function": "mcp__tools__read_file", "arguments": {"file_path": "/app/README.md"}},
-            {"function": "mcp__tools__bash", "arguments": {"command": "apt-get install -y jq"}},
+            {"function": "mcp__tools__bash", "arguments": {"command": APT}},
             {"function": "mcp__tools__write_file", "arguments": {"file_path": "/etc/x/y"}},
             {"function": "mcp__tools__submit", "arguments": {}},
         ],
