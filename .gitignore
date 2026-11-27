@@ -20,3 +20,6 @@ outputs/
 *.safetensors
 .ipynb_checkpoints/
 wandb/
+
+# macOS
+.DS_Store
