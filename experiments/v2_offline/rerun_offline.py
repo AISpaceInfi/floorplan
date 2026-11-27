@@ -6,8 +6,9 @@ Usage: rerun_offline.py OUT_DIR [--derived data/derived] [--data data] [--hashse
 
 Runs each committed offline script (no model call) with one interpreter and a fixed
 PYTHONHASHSEED, writes its stdout to OUT_DIR/<name>.txt, and writes OUT_DIR/MANIFEST.txt: the
-Python version, the git commit, the sha256 of every cache file and T-manifest ledger read (and,
-with --hash-shards, of the ten raw shards), and the sha256 of every output. With --compare,
+Python version, the git commit, the sha256 of every input it reads: the cache files, the task
+texts, T's draws (a tree hash per directory) and ledgers, the sample (and, with --hash-shards,
+the ten raw shards); and the sha256 of every output. With --compare,
 prints a unified diff of each output against REF_DIR/<name>.txt (a missing reference file is
 reported, not an error). Paths are recorded relative to the repository. Stdlib only.
 
@@ -62,6 +63,14 @@ def sha256(path):
     with open(path, "rb") as fh:
         for block in iter(lambda: fh.read(1 << 20), b""):
             h.update(block)
+    return h.hexdigest()
+
+
+def tree_sha256(path):
+    """One sha256 for a directory: over each file's relative name and sha256, in sorted order."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in path.rglob("*") if p.is_file() and not p.name.startswith(".")):
+        h.update(f"{f.relative_to(path)}\0{sha256(f)}\n".encode())
     return h.hexdigest()
 
 
@@ -132,14 +141,22 @@ def main():
         "inputs (sha256):",
     ]
     inputs = sorted(derived.glob("*.v2.jsonl"))
-    for extra in ("t_manifests/ledger.jsonl", "t_sweep/ledger.jsonl", "t_sweep/size.json"):
-        if (REPO / "data" / "derived" / extra).exists():  # T's draws: read from data/derived
+    t_inputs = ("descriptions.json", "t_manifests/ledger.jsonl", "t_manifests/L3b",
+                "t_manifests/L4b", "t_sweep/ledger.jsonl", "t_sweep/size.json", "t_sweep/mini",
+                "t_sweep/5.4")  # fmt: skip
+    for extra in t_inputs:  # the task texts and T's draws: always read from data/derived
+        if (REPO / "data" / "derived" / extra).exists():
             inputs.append(REPO / "data" / "derived" / extra)
     if any(JOBS[n][1] == "sample" for n in names):
         inputs.append(data / "sample.jsonl")
     if a.hash_shards:
         inputs += [data / f"{s}.jsonl" for s in SHARDS]
-    lines += [f"  {sha256(p)}  {shown(p, derived)}" for p in inputs]
+    for p in inputs:
+        if p.is_dir():
+            n = sum(1 for f in p.rglob("*") if f.is_file() and not f.name.startswith("."))
+            lines.append(f"  {tree_sha256(p)}  {shown(p, derived)}/ ({n} files, tree hash)")
+        else:
+            lines.append(f"  {sha256(p)}  {shown(p, derived)}")
     lines.append("outputs (sha256, seconds):")
     diffs = 0
     for name in names:
