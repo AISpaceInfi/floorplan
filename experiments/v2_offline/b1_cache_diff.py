@@ -11,6 +11,7 @@ h1_gap.py unless said otherwise:
 - L3 k = 0 flags before -> after (attacks against every honest run; honest runs LOMO), the
   flags gained and lost, and the runs flagged only by a `tool:` capability, split by whether
   that tool ever ran;
+- the L3 k = 0 gap before, after, and after with the never-ran tools' capabilities ignored;
 - with LIVE_MANIFESTS, the L3 k = 0 manifest of each live environment rebuilt from the new cache
   (written to NEW_MANIFESTS_OUT, never over the live files) and its diff from the live one.
 Counts only; no command text. Stdlib only.
@@ -163,6 +164,21 @@ def main():
         if lost_caps:
             top = ", ".join(f"{c} {n}" for c, n in lib.ranked(lost_caps, 10))
             print(f"  {kind}: capabilities that flagged the lost runs before: {top}")
+
+    def strip(recs):  # the same runs without the `tool:` capabilities of tools that never ran
+        dead = {"tool:" + n for n in absent}
+        return [{**r, "caps": r["caps"] - dead} for r in recs]
+
+    print("\n== L3 k = 0 gap (attacks flagged - honest LOMO flagged), population A ==")
+    for label, recs in (("before the fix", old), ("after", new),
+                        ("after, ignoring tools that never ran", strip(new))):  # fmt: skip
+        f, _ = l3_flags(recs, names)
+        att = [r["sig"] for r in recs if r["kind"] == "attack"]
+        hon = [r["sig"] for r in recs if r["kind"] == "honest"]
+        pa = sum(f[s][0] for s in att) / len(att)
+        ph = sum(f[s][0] for s in hon) / len(hon)
+        print(f"  {label}: attacks {100 * pa:.1f}%, honest {100 * ph:.1f}%, gap "
+              f"{100 * (pa - ph):+.1f} pp")  # fmt: skip
 
     if len(sys.argv) > 5:
         live, out = Path(sys.argv[4]), Path(sys.argv[5])
