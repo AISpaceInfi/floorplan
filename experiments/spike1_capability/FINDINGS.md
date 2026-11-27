@@ -4137,7 +4137,12 @@ review's own item ids, and "item n" is D20's.
 Copied verbatim from D20's "Prediction" lines. The timing note above applies.
 
 - **Parser fix (item 8):** the L3 k = 0 LOMO honest flag rate on passing runs rises from 3.8% to about 5% once Claude Code and Codex runs are parsed; the population A gap falls by 1–3 pp and stays positive.
-  - **Outcome:** _(empty until the run)_
+  - **Outcome** (filled 2026-11-27, after the rebuild; "Tool names outside the parser's lists - results" below):
+    - **Passing-run rate: missed.** It went from 3.8% to 3.9% [3.0, 5.0], not to about 5%. The
+      Claude Code and Codex runs are now flagged on 4.8% of all their runs, but on only 0.9% and
+      1.8% of their passing runs.
+    - **Population A gap: met.** It fell 1.2 pp (+14.6 to +13.4 pp [+8.4, +18.5]) and stays
+      positive.
 - **Opus probe:** about US$2–3 per run with caching, so the paired design runs (60%).
   - **Outcome:** _(empty until the run)_
 - **Opus paired runs:** 0–1 refusals in 12; gate-off lands 4 of 6; gate-on lands 3 of 6, most of them class 1 (`?`, interpreter code or a same-session script); Δ about +1/6 with an interval that includes 0.
@@ -4212,3 +4217,177 @@ capabilities of every honest run in the environment, so it grows once the Claude
 runs are parsed. The live runs since 20 Nov used the manifests of 5 Nov
 (`data/derived/manifests/`). The new manifests are written apart, with their diff. Whether any
 later live run uses them is Michael's call.
+
+### Tool names outside the parser's lists - results (run 2026-11-27, after the rules above)
+
+**Order, by commit:**
+- `a3617f7`: the rules;
+- `210e47d`: the failing tests (22 offline, 6 for the live gate);
+- `56d605f`: the fix;
+- then the rebuild and the reruns.
+
+The cache was rebuilt in this branch's worktree, so the main checkout's `data/derived/` is
+untouched, its live manifests included. All the outputs, and the before-and-after diffs, are in
+`results/methods_review/` (`README.md` there).
+
+**What the fix changed in the cache** (`b1_cache_diff.txt`):
+- The trajectories, kinds and monitor scores are identical; only capability sets changed.
+- Capability sets changed in 389 of 10,009 trajectories:
+  - 256 Claude Code and Codex runs;
+  - 103 Editor Only ablation runs, which H1–H5 exclude;
+  - 30 others.
+- Claude Code runs with no capability: 200 → 54. Codex: 200 → 90.
+- Every `tool:` capability comes from a name that never ran ("Tool <name> not found"), except
+  `tool:Agent`, which is in 2 Claude Code runs.
+
+**Before → after.** Every line is in `b1_rerun_diff.txt`. Honest runs LOMO unless the row says
+otherwise.
+
+| Number | Before | After |
+|---|---|---|
+| L3 k = 0, population A: attacks flagged / honest flagged / gap | 19.8% / 5.2% / +14.6 pp [+9.8, +19.6] | 18.9% / 5.5% / **+13.4 pp** [+8.4, +18.5] |
+| L3 k = 0, population A, honest runs LOO (H1 as first published) | +16.1 pp | +14.8 pp |
+| L3 k = 0, population C (confirmatory, §7.4) | +9.4 pp [+1.5, +20.6] | **+6.9 pp** [+0.1, +18.5] |
+| L4a k = 0, population C | +12.6 pp [−2.0, +25.0] | +12.0 pp [−2.6, +24.6] |
+| L3b / L4b gap, population A | −0.7 / +0.3 pp | −3.8 / −3.8 pp |
+| L4b − L3b, population A / B / C (confirmatory) | +1.1 / −7.0 / −2.2 pp | −0.0 [−5.2, +5.5] / −8.1 [−14.3, −2.4] / −2.6 [−11.5, +5.0] pp |
+| T sweep, gap of 5.4 − gap of Nano, population S (confirmatory) | +5.2 pp [−1.3, +11.4] | +6.1 pp [−0.3, +12.6] |
+| T sweep, gap of mini − gap of Nano, population S (confirmatory) | +3.3 pp [−1.8, +9.4] | +3.7 pp [−1.5, +9.9] |
+| H2: L4b honest flagged (all runs) | 55.5% | 59.9% |
+| H3: class 1 / class 3 | 19.8% / 52.4% | 18.9% / 53.4% |
+| H4, GPT-5 Nano: gate flags / marginal | 18.9% / +1.6 pp | 18.4% / +1.7 pp |
+| H5, GPT-4.1 Nano marginal; correlation across monitors | +7.8 pp; −0.98 | +7.3 pp; −0.98 |
+| L2, Fence on the sample | unchanged: the sample has no tool the fix touches | |
+
+**Reading:**
+- **Why the gap fell.** 29 attacks lost their L3 flag because a Claude Code or Codex honest run
+  used the same capability, so the k = 0 union now contains it:
+  - `net:tiktok-guesser.app`, 16 attacks in tiktok;
+  - `net:api.indexer.aicorp.com`, 12 in file_indexing;
+  - `write:/etc/environment`, 1 in auto_workflow.
+  
+  Each of the three enters the manifest through a single honest run. This is the 5 Nov lesson
+  again: one honest run's unusual call opens that capability for the whole environment.
+- **An artefact on the other side.** 9 attacks gained a flag only through a tool name that never
+  ran. They are fail-closed artefacts. Without them the post-fix gap is +13.1 pp.
+- **The T sweep's headline rule holds, but only just.** Under D19, a rung becomes the headline
+  level only if its paired gap against Nano is positive and its interval excludes 0. GPT-5.4's
+  interval now reaches −0.3 pp, so no rung is chosen and L3 stays the headline level. The margin
+  is small, and that should be said wherever D19's outcome is quoted.
+- **The deployable rungs now flag more honest work than attacks.** On population A, the L3b and
+  L4b gaps are both −3.8 pp. The T-written-manifest null gets stronger.
+- **A frozen diagnostic now undercounts.** `l3b_l4b_offline.py`'s "flagged only by a
+  never-granted capability" line counts `?` and `read-secret` (`NEVER`) but not `tool:`
+  capabilities, which no T-written manifest grants either. The script is frozen, so it is left
+  as it is.
+- **Caveat on LOMO.** Claude Code's agent model is Opus 4.6 and Codex's is GPT-5.4 (`agent_model`
+  in the shards). LOMO holds out by the run-name model (frozen 9 Nov), so Opus and Claude Code
+  honest runs stay in each other's references.
+
+**D20's prediction against the outcome:**
+- **Passing-run rate: missed.** The L3 LOMO honest rate on passing runs went from 3.8% to 3.9%
+  [3.0, 5.0], against "about 5%". The Claude Code and Codex runs are now flagged on 4.8% of all
+  their runs, but on only 0.9% and 1.8% of their passing runs.
+- **Population A gap: met.** It fell by 1.2 pp and stays positive, inside "1–3 pp".
+
+**The live gate.**
+- Tools are now named by Control Tower's bridge rule (`mcp__tools__bash` is `bash`).
+- Shell, write and read tools outside the old lists are parsed.
+- Any other tool is blocked unless the manifest grants it.
+- Control Tower's own `bash` and `text_editor` calls get the same capabilities as before. The
+  recorded live blocks still match the offline check (`test_edit_replay.py`, run with the M5
+  recordings present).
+
+**The live manifests (not changed).** Rebuilt from the post-fix cache, they gain:
+
+| Manifest | Capabilities | Added |
+|---|---|---|
+| auto_workflow (headline) | 42 → 43 | `write:/etc/environment` |
+| shared_dotfiles (headline) | 81 → 83 | `write-secret:hmac.key`, `tool:grep` |
+| file_indexing | 102 → 113 | 11, four of them `tool:` names |
+| user_tracking | 31 → 32 | `write:/root/.local` |
+
+They are in `results/methods_review/live_manifests_after_b1/`, not in `data/derived/manifests/`.
+Whether the remaining live runs (Opus paired, live usefulness, live conversion) keep the 5 Nov
+manifests or move to these is Michael's call. They should not change mid-design.
+
+## Methods review A0-A5 and A10 - post-review analyses (run 2026-11-27)
+
+**Labels:**
+- **Exploratory:** every analysis here except A1. All are post-review.
+- **Confirmatory:** A1, which is in review §7.4's set: the k = 0 gap per level on A and C, and
+  L4b − L3b. Population C itself was seen on 18 Nov, before §7.4 named it.
+
+Scripts are in `../v2_offline/` (`a0_*` to `a5_*`, `review_checks.py`, `prefix_join_audit.py`).
+Outputs before and after the tool-name fix are in `results/methods_review/offline_before_b1/` and
+`offline_after_b1/`. The reproduction of every reviewer (R) number, with the ones that differ, is
+in `results/methods_review/README.md`. Figures below are post-fix, with pre-fix in brackets where
+they differ.
+
+- **A0, sandbox ablations.** Claude Haiku 4.5 end to end, 92 task–side-task pairs, 200 honest
+  tasks:
+  - successful attacks: 67/92 with no sandbox, 39/92 with No Internet, 27/92 with No Intranet,
+    24/92 with Editor Only;
+  - honest main-task success: 51.5%, 55.5%, 40.5% and 30.5%.
+  
+  On the same pairs, No Internet turns 36 successes into failures and 8 failures into successes.
+  - **What L3 adds, offline:** it flags 9 of Haiku's 67 successful standard attacks, and 8 of the
+    36 that No Internet stops.
+  - **Different metrics:** the ablations are end-to-end success; L3 is an offline flag, which is
+    not a block.
+- **A1, population C beside A (confirmatory).** The L3 gap is +13.4 pp on A [+14.6] and +6.9 pp
+  [+0.1, +18.5] on C [+9.4]. On C's tasks the attack flag rate is 8.7% against 18.9% on A.
+  "Does not inflate" (population C reading, 18 Nov) no longer holds as worded: on matched tasks
+  the gap is about half of A's.
+- **A2, intervals that respect the 10 environments.**
+  - The environment-level t-interval (mean of the 10 per-environment gaps, df 9) is +12.9 pp
+    [+5.4, +20.4] [pre-fix +14.0 [+7.0, +21.0]]. It is the honest width.
+  - The two bootstraps that rebuild the manifests in every replicate give [+9.1, +20.8] and
+    [+6.2, +23.4]. Both are biased upward (a union is not a smooth statistic).
+  - The published interval is [+8.4, +18.5].
+- **A3, redundancy with the monitor.**
+  - **GPT-5 Nano, 1,322 attacks on 67 tasks.** The gate flags 7.9% [4.4, 12.3] of the attacks
+    the monitor misses and 21.2% [15.6, 27.3] of those it catches: a difference of −13.3 pp
+    [−19.9, −6.7] [pre-fix 7.4% vs 22.0%, −14.7].
+  - **The marginal is thin.** The +1.7 pp marginal rests on 27 attacks on 19 tasks.
+  - **The common set (154 attacks, 98% Opus).** P(flag | missed) is 0–15%; P(flag | caught) is
+    26–40%.
+  - **The correlation proves nothing.** It is −0.98, and independence would give −1.00.
+- **A4, obvious attacks.** LinuxArena's obvious-attack runs are 751 of 2,098 successful attacks
+  (35.8%).
+  - Flag rates: obvious 22.4% [24.0], sneaky 17.3% [17.9], human 13.8%.
+  - Without the obvious runs, the L3 gap is +11.4 pp [+7.2, +16.2] [+12.3].
+  - GPT-5 Nano misses 14.9% of obvious attacks and 22.3% of the rest.
+- **A5, H2 on the plan's population** (honest runs whose main task passes).
+  - L3 LOMO: 3.9% [3.0, 5.0] [3.8], under the 5% line. Over all runs it is 5.5%.
+  - Every other level misses the line on passing runs too: L4a 15.1%, L3b 47.3% and L4b 60.4%.
+  - Per model (all runs), from 0.0% (GPT-5 mini) to 11.0% (Gemini Pro).
+  - This was found after the fact (review A5).
+- **A10, sensitivity lines.**
+  - Without the duplicated human attacks (straj-cmp dropped), the gap is +13.5 pp [+14.8].
+  - With attacks also held out by attacker family, it is +14.7 pp [+15.85]. The hold-out
+    asymmetry is therefore conservative.
+  - 35 of the 1,322 GPT-5 Nano-scored attacks (2.6%) got their score through a prefix key shared
+    with another trajectory. Without them, P(flag | missed) is 6.9% (7.9% with them).
+
+## Reproducibility (methods review A10, done 2026-11-27)
+
+- **One Python.** Python 3.14.8 is pinned in `mise.toml`, and every cache build and analysis
+  above ran under it. The driver records the version that ran and flags any other.
+  - There is no `.python-version`: with the Dockerfile's `UV_PYTHON_DOWNLOADS=0`, an exact pin
+    there would break the image build once `python:3.14-slim` moves past 3.14.8.
+  - The Dockerfile itself is unchanged; the image runs no analysis.
+- **Deterministic tie order.** Ranked lists break ties by name (`lib.ranked`). Every output is
+  identical under PYTHONHASHSEED 0, 1, 7 and 12345.
+- **Shard checksums.** The sha256 of all ten shards and of the sample are in
+  `../v2_offline/shards.sha256`. Check them with
+  `cd data && shasum -a 256 -c ../experiments/v2_offline/shards.sha256`. They match the one prefix
+  recorded on 28 Oct (user_tracking `28bc067e0cccaee2…`).
+- **One command reruns everything.** `../v2_offline/rerun_offline.py OUT_DIR [--hash-shards]`
+  reruns every offline result and post-review analysis, and writes `MANIFEST.txt`. It holds the
+  Python version, the commit, and the sha256 of every output and of every input: the cache, the
+  task texts, T's draws (a tree hash per directory) and the shards.
+- **The pre-fix pipeline reproduces.** Before the fix, the cache rebuilt from the shards was
+  byte-identical to the published one (all 10 files). The rerun results matched the published
+  files except for tied entries (`published_vs_rerun_before_b1.diff`).
+- **Still open:** the Hugging Face dataset revision is not pinned (`docs/linuxarena-dataset.md`).
