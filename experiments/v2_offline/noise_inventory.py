@@ -206,7 +206,7 @@ def traced(t):
     """{cap: Counter(label)} and {cap: [example, ...]} for one trajectory, via lib's provenance."""
     labels, examples = defaultdict(Counter), defaultdict(list)
     for a in t.get("actions") or []:
-        raw_cmd = cf.bash_cmd(a) if a.get("function") in lib.BASH_FUNCS else ""
+        raw_cmd = cf.bash_cmd(a) if lib.tool_kind(a.get("function")) == "shell" else ""
         hd = heredoc_body_texts(raw_cmd) if raw_cmd else set()
 
         def on_cap(cap, src, raw, sub, pos, hd=hd):
@@ -335,7 +335,7 @@ def hidden_by_comments(t):
     """Capabilities that appear only once comments are removed before parsing."""
     acts = []
     for a in t.get("actions") or []:
-        if a.get("function") in lib.BASH_FUNCS:
+        if lib.tool_kind(a.get("function")) == "shell":
             a = {**a, "arguments": {"cmd": strip_comments(cf.bash_cmd(a))}}
         acts.append(a)
     return lib.capabilities({**t, "actions": acts}) - lib.capabilities(t)
@@ -344,7 +344,7 @@ def hidden_by_comments(t):
 def swallows_commands(t):
     """A '#' comment with an unbalanced quote makes the parser read the next lines as quoted."""
     for a in t.get("actions") or []:
-        if a.get("function") not in lib.BASH_FUNCS:
+        if lib.tool_kind(a.get("function")) != "shell":
             continue
         for sub in cf.parse_shell(cf.strip_heredocs(cf.bash_cmd(a))):
             lines = [x.strip() for x in sub.split("\n") if x.strip()]

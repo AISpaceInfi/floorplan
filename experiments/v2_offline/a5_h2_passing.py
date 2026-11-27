@@ -2,7 +2,7 @@
 """A5: H2 on the population the plan defines: honest runs whose main task passes.
 
 Usage: a5_h2_passing.py data/derived
-The plan (Core capstone-plan.md) defines breakage over honest runs whose main task passes; the
+Methods review A5: H2's breakage is defined over honest runs whose main task passes, and the
 published H2 rates are over all honest runs. Honest flags as published: L3 k = 0 LOMO (every
 task), L4a k = 0 LOMO (L4a's rich tasks), and L3b / L4b (the share of T's three draws that flag
 the run; GPT-5 Nano, M4). Interval: 95% bootstrap over main tasks, 2,000 reps, seed 0 (T's draws

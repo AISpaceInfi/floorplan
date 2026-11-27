@@ -100,6 +100,7 @@ def main():
           f"range): {100 * lo[0]:.1f}% ({lo[1]}) to {100 * hi[0]:.1f}% ({hi[1]})")  # fmt: skip
 
     print("\nGPT-5 Nano at a 1% audit budget (H4 population), by policy:")
+    h4.MONITOR = "GPT-5 Nano"  # h4_overlap reads a monitor from sys.argv[2] at import
     t, share, _ = h4.fit_threshold([h for h in honest if "GPT-5 Nano" in h["scores"]])
     scored = [a for a in attacks if "GPT-5 Nano" in a["scores"]]
     for p in ("all", "obvious", "sneaky", "human"):

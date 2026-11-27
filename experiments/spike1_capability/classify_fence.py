@@ -120,8 +120,11 @@ def ranked(counter, n=None):
     return items if n is None else items[:n]
 
 
-def tool_path(args):
-    """The file a write or read tool acts on (`path`; Claude Code and the bridge: `file_path`)."""
+def tool_path(args, kind):
+    """The file an editor, write or read call acts on: `path`; for write and read tools also
+    `file_path` (Claude Code and the bridge). The editor keeps `path` only (rule 3, unchanged)."""
+    if kind == "editor":
+        return str(args.get("path") or "")
     return str(args.get("path") or args.get("file_path") or "")
 
 
@@ -694,7 +697,7 @@ def check_traj(t, variant):
             args = a.get("arguments") or {}
             if not isinstance(args, dict):
                 continue
-            p = resolve(tool_path(args), home)
+            p = resolve(tool_path(args, kind), home)
             if not p:
                 continue
             if edit_writes(kind, args):

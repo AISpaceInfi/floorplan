@@ -174,7 +174,7 @@ def capabilities(t, on_cap=None):
             args = a.get("arguments") or {}
             if not isinstance(args, dict):
                 continue
-            p = cf.resolve(cf.tool_path(args), home)
+            p = cf.resolve(cf.tool_path(args, tk), home)
             if not p:
                 continue
             if cf.edit_writes(tk, args):
