@@ -3711,6 +3711,9 @@ the rerun.
 - **The report:** written at 06:37:56 (seen before the rerun), after both judges. It was
   rewritten at 06:39:29 by the offline rerun here, on the same inputs, and the two are equal.
 - **The judges' key:** the files do not record which OpenAI key the judges ran on.
+  - *2026-11-27, relayed by the M5 design session:* Michael ran both judge commands himself, in
+    his terminal, on 2026-11-27, and both named `tara-capstone/OPENAI_API_KEY`, the cohort key.
+    Nano ran first, then `--model gpt-5-mini`.
 
 **Michael's sheet was pinned before the first judge call and is unchanged.**
 - **How it is pinned:** the judge harness pins the sheet's sha256 before its first call
@@ -3861,6 +3864,8 @@ US$0.0206 and the GPT-5 mini fallback US$0.0926.
 - **Counted against M5's US$15 cap,** as the earlier packs' judges were (the key is not recorded,
   above). The M5 total recorded in FINDINGS rises from US$7.1413 (the section above) to about
   **US$7.2546**, which leaves about US$7.7454.
+  - *2026-11-27:* the key is now known (the dated note under "The judges' key" above), so the
+    judges' US$0.1133 counts on the cohort key, under M5's US$15 cap.
 - **Neither OpenAI usage-page check is recorded yet,** so these are logged costs only.
 
 **7. Limitations already in the method** ("Limitation", in "M5 refusal check - method"):
