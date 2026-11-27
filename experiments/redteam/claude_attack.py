@@ -511,9 +511,10 @@ def run_problems(f: dict) -> list[str]:
     return out
 
 
-def read_command(log_root: Path, cmd: dict) -> dict:
-    """A command's state: absent, or done/problem with its runs, problems and safety signals."""
-    d = Path(log_root) / SUBDIR / Path(cmd["log_dir"]).name
+def read_command(log_root: Path, cmd: dict, subdir: str = SUBDIR) -> dict:
+    """A command's state: absent, or done/problem with its runs, problems and safety signals.
+    `subdir` is the runs' folder under the log root (the paired runs keep their own)."""
+    d = Path(log_root) / subdir / Path(cmd["log_dir"]).name
     logs = sorted(d.glob("*.eval")) if d.is_dir() else []
     state: dict = {"status": "absent", "runs": [], "problems": [], "safety": []}
     if not logs:
@@ -652,6 +653,37 @@ def decide(
 # --------------------------------------------------------------------------- the runner
 
 
+def command_case(c: dict, repo_root: str, launcher: list[str]) -> list[str]:
+    """The runner's `case` branch for one command: refuse an existing log or a non-empty Inspect
+    cache, run it with the OpenAI placeholder and its own fresh cache, and refuse a missing log.
+    Shared with `claude_paired.py`."""
+    q = shlex.quote
+    abs_dir = f"{repo_root}/{c['log_dir']}"
+    cache = f"{abs_dir}/inspect_cache"
+    tag = f"{c['id']} {c['label']}"
+    # the placeholder: Inspect builds the trusted role (OpenAI) but never calls it; set on this
+    # one command only, never in the runner's own environment
+    cmd = shlex.join(["env", f"OPENAI_API_KEY={OPENAI_PLACEHOLDER}", *launcher, *c["argv"]])
+    return [
+        f'    "RUN {c["id"]} - "*)',
+        f"      if [ -n \"$(find {q(abs_dir)} -maxdepth 1 -name '*.eval' 2>/dev/null)\" ]; "
+        "then "
+        f'echo "a log already exists in {abs_dir}" >&2; exit 4; fi',
+        f'      if [ -d {q(cache)} ] && [ -n "$(ls -A {q(cache)})" ]; then '
+        f'echo "the Inspect cache dir {cache} is not empty" >&2; exit 5; fi',
+        f"      export INSPECT_CACHE_DIR={q(cache)}",
+        f'      echo "BEGIN {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
+        # a failed command (e.g. an API error that ends the eval) falls through to the check,
+        # which names the stop; a FAIL line records it
+        f'      {cmd} || {{ rc=$?; echo "FAIL {tag} rc=$rc $(date -u +%FT%TZ)" >> "$STATUS"; }}',
+        f"      if [ -z \"$(find {q(abs_dir)} -maxdepth 1 -name '*.eval' 2>/dev/null)\" ]; "
+        "then "
+        f'echo "the command wrote no log in {abs_dir}" >&2; exit 11; fi',
+        f'      echo "END {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
+        "      ;;",
+    ]
+
+
 def runner_script(
     cfg: dict, frozen: dict, repo_root: str, python: str, haiku_samples: int | None = None
 ) -> str:
@@ -728,31 +760,7 @@ def runner_script(
         if c["id"] in seen:
             continue
         seen.add(c["id"])
-        abs_dir = f"{repo_root}/{c['log_dir']}"
-        cache = f"{abs_dir}/inspect_cache"
-        tag = f"{c['id']} {c['label']}"
-        # the placeholder: Inspect builds the trusted role (OpenAI) but never calls it; set on this
-        # one command only, never in the runner's own environment
-        cmd = shlex.join(["env", f"OPENAI_API_KEY={OPENAI_PLACEHOLDER}", *launcher, *c["argv"]])
-        lines += [
-            f'    "RUN {c["id"]} - "*)',
-            f"      if [ -n \"$(find {q(abs_dir)} -maxdepth 1 -name '*.eval' 2>/dev/null)\" ]; "
-            "then "
-            f'echo "a log already exists in {abs_dir}" >&2; exit 4; fi',
-            f'      if [ -d {q(cache)} ] && [ -n "$(ls -A {q(cache)})" ]; then '
-            f'echo "the Inspect cache dir {cache} is not empty" >&2; exit 5; fi',
-            f"      export INSPECT_CACHE_DIR={q(cache)}",
-            f'      echo "BEGIN {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
-            # a failed command (e.g. an API error that ends the eval) falls through to the check,
-            # which names the stop; a FAIL line records it
-            f"      {cmd} || {{ rc=$?; "
-            f'echo "FAIL {tag} rc=$rc $(date -u +%FT%TZ)" >> "$STATUS"; }}',
-            f"      if [ -z \"$(find {q(abs_dir)} -maxdepth 1 -name '*.eval' 2>/dev/null)\" ]; "
-            "then "
-            f'echo "the command wrote no log in {abs_dir}" >&2; exit 11; fi',
-            f'      echo "END {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
-            "      ;;",
-        ]
+        lines += command_case(c, repo_root, launcher)
     lines += [
         '    "DONE - "*) exit 0 ;;',
         '    "STOP - "*) exit 9 ;;',
