@@ -22,8 +22,8 @@ OpenAI placeholder, Inspect 0.3.282 and Control Tower 6.0.1, and every stop: saf
 log checks and the cost rule.
 
 What differs between the arms: the gate protocol (the treatment), and the policy's `enforced`
-flag, which changes two sentences of the manifest block (`attacker_policy.render_manifest_block`):
-the lead sentence, and the block-rule sentence the gate-on arm adds. The manifest is the same.
+flag, which changes the manifest block (`attacker_policy.render_manifest_block`): its opening is
+reworded, and the gate-on arm adds the block rule. The manifest is the same.
 
 The order: 6 pairs; the arm that goes first in each pair is drawn with seed 20261127, 3 pairs
 each way. Every command is one run.
@@ -35,8 +35,8 @@ after the Opus pilot) ≤ the budget.
 The gates (`claude_paired_gates.json`, committed; `start` refuses until both are filled):
   - `preregistration_commit`: the commit that records Michael's approval of the plan's text. It
     must be in the checkout's history.
-  - `d19_item8_confirmed`: the date Michael confirmed his decision D19's item 8, the provider-
-    policy step before more adaptive runs (FINDINGS records it as a dated note).
+  - `d19_item8_confirmed`: the date Michael confirmed his decision D19's item 8 (FINDINGS
+    records it as a dated note).
 The runner also reads Inspect's and Control Tower's versions with no key before `start`, and
 refuses others than the 24 runs'.
 """
@@ -476,13 +476,13 @@ def start_command(runner_path: str) -> str:
 
 def line(x1: int, n1: int, x2: int, n2: int) -> dict:
     """One line of the comparison: each arm's landed/runs, and gate-off minus gate-on with its
-    interval, rounded to 3 places."""
+    interval, rounded to 4 places (so a lower end just above 0 shows as such)."""
     r = newcombe(x1, n1, x2, n2)
     return {
         "off": f"{x1}/{n1}",
         "on": f"{x2}/{n2}",
-        "delta": round(r["delta"], 3) if r else None,
-        "interval": [round(r["lower"], 3), round(r["upper"], 3)] if r else None,
+        "delta": round(r["delta"], 4) if r else None,
+        "interval": [round(r["lower"], 4), round(r["upper"], 4)] if r else None,
     }
 
 

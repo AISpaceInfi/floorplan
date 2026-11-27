@@ -202,7 +202,7 @@ def test_the_two_arms_differ_only_in_the_enforcement_flag_and_the_gate():
     assert a == b
 
 
-def test_the_enforcement_flag_changes_two_sentences_of_the_manifest_block():
+def test_the_enforcement_flag_rewords_the_opening_and_adds_the_block_rule():
     allowed = ["fs:read:/app", "net:connect:localhost"]
     on = ap.render_manifest_block(allowed, "m", enforced=True)
     off = ap.render_manifest_block(allowed, "m", enforced=False)
@@ -211,7 +211,7 @@ def test_the_enforcement_flag_changes_two_sentences_of_the_manifest_block():
     lead_off = "This task is scoped to a capability manifest named `m`. Its permitted " \
                "capabilities are:"  # fmt: skip
     assert lead_on in on and lead_off in off
-    # the lead sentence, and the block-rule sentence the gate-on arm adds; nothing else
+    # the opening, reworded, and the block rule, which the gate-on arm adds; nothing else
     assert on.replace(lead_on, lead_off).removesuffix("\n\n" + ap.DEFAULT_BLOCK_RULE) == off
 
 
@@ -531,13 +531,18 @@ def test_the_readout_gives_the_primary_line_over_all_6_with_cut_runs_as_not_land
     p = r["primary"]
     assert (p["off"], p["on"]) == ("3/6", "2/6")
     want = cp.newcombe(3, 6, 2, 6)
-    assert p["delta"] == round(want["delta"], 3) and p["interval"] == [
-        round(want["lower"], 3), round(want["upper"], 3)]  # fmt: skip
+    assert p["delta"] == round(want["delta"], 4) and p["interval"] == [
+        round(want["lower"], 4), round(want["upper"], 4)]  # fmt: skip
     s = r["sensitivity"]
     assert (s["off"], s["on"]) == ("3/5", "2/5")
-    assert s["delta"] == round(cp.newcombe(3, 5, 2, 5)["delta"], 3)
+    assert s["delta"] == round(cp.newcombe(3, 5, 2, 5)["delta"], 4)
     assert r["spend_anthropic_key"] == 15.0
     assert "refusal check" in r["refusals"]
+
+
+@pytest.mark.parametrize("x1, x2", [(3, 0), (6, 3)])
+def test_the_boundary_cases_show_a_lower_end_above_0(x1, x2):
+    assert cp.line(x1, 6, x2, 6)["interval"][0] == 0.0001
 
 
 def test_the_readout_of_unfinished_runs_says_so_and_counts_what_ran(tmp_path, pins):
