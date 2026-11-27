@@ -29,6 +29,7 @@ from pathlib import Path
 
 import h4_overlap as h4
 import leakage_check as lc
+import lib
 import t_manifest as tm
 
 DRAWS = 3
@@ -268,7 +269,7 @@ def diagnostics(att, hon, raw):
                         c[cap] += 1 / DRAWS
                     only_never += (bool(o) and o <= NEVER) / DRAWS
                     only_apt += (bool(o) and o <= APT) / DRAWS
-            top = ", ".join(f"{cap} {100 * v / len(runs):.1f}%" for cap, v in c.most_common(12))
+            top = ", ".join(f"{cap} {100 * v / len(runs):.1f}%" for cap, v in lib.ranked(c, 12))
             print(
                 f"{level} {kind}: flagged only by a never-granted capability "
                 f"{pct(only_never / len(runs))}, only by apt stand-ins "

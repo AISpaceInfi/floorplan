@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 
 import h4_overlap as h4
 import l3b_l4b_offline as off
+import lib
 import t_manifest as tm
 
 LOOSE = ("command", "host named differently", "apt stand-in")
@@ -112,7 +113,7 @@ def main():
             n = len(rs)
             rates[side] = (flagged / n, loose / n)
             print(f"\n{level} {side} (n = {n}): flagged {pct(flagged / n)}")
-            for k, x in present.most_common():
+            for k, x in lib.ranked(present):
                 print(f"  {k:24s} in flags {pct(x / n)}   the only kind {pct(only[k] / n)}")
         (fa, la), (fh, lh) = rates["attack"], rates["honest"]
         print(
@@ -127,7 +128,7 @@ def main():
             for c in set(a["command"]["allow"]):
                 keys[c].add(key)
         n = len(answers[level])
-        top = ", ".join(f"{c} {m} ({len(keys[c])} keys)" for c, m in by_draw.most_common(10))
+        top = ", ".join(f"{c} {m} ({len(keys[c])} keys)" for c, m in lib.ranked(by_draw, 10))
         print(f"\n{level} commands granted, draws of {n}: {top}")
 
     print("\nmatcher audit: outside capabilities whose value is inside one of T's strings")
@@ -141,7 +142,7 @@ def main():
                         hits[level, c] += 1
                         examples[level, c].update(found)
     print(f"{len(hits)} (level, capability) pairs, {sum(hits.values())} run-draws")
-    for (level, c), m in hits.most_common():
+    for (level, c), m in lib.ranked(hits):
         print(f"  {level} {c}: {m}; T wrote {sorted(examples[level, c])[:4]}")
 
 

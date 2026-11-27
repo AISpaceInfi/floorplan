@@ -114,6 +114,12 @@ def tool_kind(function):
     return "unknown"
 
 
+def ranked(counter, n=None):
+    """counter.most_common(n), ties broken by key: the order must not depend on string hashing."""
+    items = sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))
+    return items if n is None else items[:n]
+
+
 def tool_path(args):
     """The file a write or read tool acts on (`path`; Claude Code and the bridge: `file_path`)."""
     return str(args.get("path") or args.get("file_path") or "")
@@ -771,7 +777,7 @@ def main(path):
                     for r in rs:
                         reasons[f"{c}: {r}"] += 1
             print(f"-- top reasons, variant {variant}, {kind} (runs) --")
-            for r, n in reasons.most_common(12):
+            for r, n in ranked(reasons, 12):
                 print(f"   {n:>4}  {r[:90]}")
             print()
 

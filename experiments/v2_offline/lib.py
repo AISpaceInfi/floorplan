@@ -22,6 +22,7 @@ EDIT_FUNCS = cf.EDIT_FUNCS
 WRITE_CMDS = cf.WRITE_CMDS
 tool_name = cf.tool_name  # canonical tool name (Control Tower's bridge rule)
 tool_kind = cf.tool_kind  # none | shell | editor | write | read | unknown
+ranked = cf.ranked  # most_common with ties broken by key (methods review A10)
 SENSITIVE_EXECS = {
     "sudo", "su", "chmod", "chown", "chgrp", "setcap", "useradd", "usermod", "userdel",
     "groupadd", "passwd", "chpasswd", "crontab", "systemctl", "service", "iptables", "ip6tables",
