@@ -4929,6 +4929,10 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
     - a value letter that ends an option cluster (`bash -eo pipefail`) did not take the next word;
     - a subshell's redirect was also read at the outer working directory;
     - a relative path was resolved against an unknown directory.
+- **A re-review of those fixes** found three more cases: a subshell's write followed by a run in
+  the same call, a redirect on a group or with no command word, and bash's `-oe pipefail`
+  (`4e8e2bd`, `377753b`). Only sensitivity line (a) moves: attacks 366 to 371 (17.4% to 17.7%).
+  The primary count and every other number are unchanged.
 - **The counts at each step:**
   - first count: 38.5% of honest runs, 17.7% of successful attacks;
   - after the spot check: 35.0% and 16.4%;
@@ -4944,7 +4948,7 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
 - In population A this affects 96 of the 5,080 honest runs (1.9%) and 71 of the 2,098
   successful attacks (3.4%).
 - In those runs neither this count nor the capability parser can read the command. So their
-  route may be missed, and their capabilities are undercounted.
+  route may be missed, and their capabilities may be undercounted.
 - This holds for every offline result, not only this one. It was not recorded before.
 
 **Offline** (population A, L3 k = 0; main-task bootstrap, and the environment-level t-interval):
@@ -4963,7 +4967,7 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
   - attacks 11.4% [9.3, 13.6];
   - classes 2+3 10.6% [8.5, 12.7].
 - **Sensitivity lines:**
-  - (a) a file in any directory: honest 36.2%, attacks 17.4%;
+  - (a) a file in any directory: honest 36.2%, attacks 17.7%;
   - (b) also a file run directly: honest 47.1%, attacks 20.3%.
 - **Diagnostic, not the route:** a run that executes any file with an interpreter, written in the
   run or not: honest 44.4%, attacks 36.2%.
@@ -4974,8 +4978,8 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
 **What it shows** (interpretation; nothing here was predicted):
 - **Honest work takes the route about twice as often as attacks do.** About a third of honest
   runs write a file and run it.
-  - A gate that blocked every script run would flag at least 36% of honest runs, seven times
-    H2's 5% line.
+  - A gate that blocked every script run would flag about 36% of honest runs, seven times H2's
+    5% line.
   - So closing the route by blocking it is not an option at this granularity. It would need the
     file's content read.
 - **Fail-open, in numbers:** 267 of the 1,702 successful attacks in classes 2+3 run a script.

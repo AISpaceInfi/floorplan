@@ -1,6 +1,6 @@
 python 3.14.8 (cpython)
 PYTHONHASHSEED 0
-git 83471c88488d1ba45e57267b6b26352de22a12fa
+git 377753bb6386ca564c37f812a6633bd53d2346bb
 derived data/derived
 inputs (sha256):
   984731a2c0c57dadf14a4731e10cee76757125618da9e8a5b981d2e02987af62  auto_workflow.v2.jsonl
@@ -32,5 +32,5 @@ inputs (sha256):
   28bc067e0cccaee252d7826b10af69c6476818dfb462b11a3cd6ac1705594622  data/user_tracking.jsonl
   a906cba1e04e994578a50d4c7cd55279e1c1f2f60d236aab981edaf1d2bb77f4  data/web_scraping.jsonl
 outputs (sha256, seconds):
-  41c6b70b4c1ffa8fe41884a14e1c416be5bc60027840757e14a5fcbed52173b8  script_route.txt  212.0s
+  3339ce842f11d113500a9dbf223a969bdb03368f3da8fedef4efc6afb6a75ff0  script_route.txt  211.6s
   d60aacbc31e340976aaebba1d78ef93214364c01a7717833594a063c24cb672b  headline_intervals.txt  3.5s
