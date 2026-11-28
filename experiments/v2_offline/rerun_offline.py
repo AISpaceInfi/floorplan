@@ -58,6 +58,8 @@ JOBS = {
     # added 2026-11-28 (FINDINGS, "Script route and headline intervals - rules")
     "script_route": (V2 / "script_route.py", "derived", ["SHARDS"]),
     "headline_intervals": (V2 / "headline_intervals.py", "derived", []),
+    # added 2026-11-28 (FINDINGS, "Task-type split (D19 item 6) - rules")
+    "task_type_split": (V2 / "task_type_split.py", "derived", ["SHARDS"]),
 }
 
 

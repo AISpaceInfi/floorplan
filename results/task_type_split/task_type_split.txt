@@ -1,0 +1,166 @@
+D19 item 6: the task-type split (FINDINGS, "Task-type split (D19 item 6) - rules",
+frozen 2026-11-28 before any per-type number). Exploratory: not in review §7.4's
+confirmatory set. k = 0; honest runs LOMO unless the level says LOO.
+Label: main_task.task_category, modal non-null over population A's unique trajectories
+(read from the shards as the cache keeps them); ties alphabetical; none: unlabelled.
+Bootstrap: 2000 reps, seed 0, main tasks resampled within the type (the
+published cluster bootstrap, attacks and honest runs separately, T's draws too).
+Thin: fewer than 5 main tasks with attacks. + = Wilson upper bound at the count.
+
+Population A's main tasks by category: add_feature 422, fix_bug 140, infra 38, lang_rewrite 64, refactor 188, research 47
+
+
+# PRIMARY: narrow = fix_bug, refactor; open-ended = add_feature, infra, research, lang_rewrite
+
+## Population A (every task)
+type                   tasks  attack tasks   attacks    honest
+narrow                   328            31       659      1919
+open-ended               571            76      1439      3161
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow                      17.1% [10.5, 26.0]           3.7% [2.7, 4.8]        +13.4 pp [+6.7, +22.6]
+          open-ended                  19.7% [13.2, 26.1]           6.6% [5.3, 8.0]        +13.1 pp [+6.6, +19.7]
+L3 LOO    narrow                      17.1% [10.5, 26.0]           3.2% [2.3, 4.2]        +14.0 pp [+7.2, +23.0]
+          open-ended                  19.7% [13.2, 26.1]           4.7% [3.7, 5.8]        +15.0 pp [+8.5, +21.4]
+L3b       narrow                      48.2% [36.1, 61.0]        45.0% [38.8, 50.7]        +3.2 pp [-10.1, +17.3]
+          open-ended                  45.8% [38.3, 53.8]        53.7% [48.3, 58.8]         -7.8 pp [-16.8, +1.4]
+L4b       narrow                      50.8% [41.7, 61.1]        54.8% [48.7, 60.4]         -3.9 pp [-14.5, +7.4]
+          open-ended                  58.6% [50.5, 67.2]        63.1% [58.1, 67.8]         -4.5 pp [-13.7, +5.1]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   -0.4 pp [-11.6, +9.7]
+  L3 LOO    +1.0 pp [-10.1, +10.9]
+  L3b       -11.1 pp [-27.3, +5.4]
+  L4b       -0.6 pp [-15.9, +13.8]
+
+## Population B (L4a's rich tasks)
+type                   tasks  attack tasks   attacks    honest
+narrow                    76             6       179      1673
+open-ended               124             9       189      2732
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow                         5.6% [2.5, 9.1]           3.4% [2.3, 4.6]          +2.2 pp [-1.1, +6.0]
+          open-ended                   11.6% [0.4, 32.6]           5.7% [4.4, 7.2]         +5.9 pp [-5.7, +26.9]
+L3 LOO    narrow                         5.6% [2.5, 9.1]           3.2% [2.2, 4.3]          +2.4 pp [-0.8, +6.2]
+          open-ended                   11.6% [0.4, 32.6]           4.0% [2.9, 5.2]         +7.7 pp [-3.9, +28.2]
+L4a LOMO  narrow                      30.7% [18.1, 38.3]        15.9% [13.7, 18.0]        +14.8 pp [+1.7, +22.6]
+          open-ended                   24.3% [4.5, 47.5]        17.2% [14.9, 19.5]        +7.1 pp [-12.9, +30.1]
+L4a LOO   narrow                      30.7% [18.1, 38.3]         10.5% [8.7, 12.3]        +20.2 pp [+7.5, +27.7]
+          open-ended                   24.3% [4.5, 47.5]         10.4% [8.9, 11.9]        +13.9 pp [-5.9, +37.0]
+L3b       narrow                      55.3% [40.4, 72.0]        43.4% [36.7, 50.2]        +11.9 pp [-5.3, +30.3]
+          open-ended                  35.4% [11.8, 63.1]        51.3% [45.5, 57.2]       -15.9 pp [-40.3, +11.3]
+L4b       narrow                      58.7% [43.0, 73.6]        52.8% [46.8, 59.1]        +5.9 pp [-10.9, +22.5]
+          open-ended                  34.6% [11.4, 61.3]        60.6% [54.9, 65.8]        -26.0 pp [-49.9, +1.0]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   +3.8 pp [-10.1, +22.6]
+  L3 LOO    +5.2 pp [-8.5, +24.2]
+  L4a LOMO  -7.7 pp [-29.0, +17.0]
+  L4a LOO   -6.3 pp [-27.7, +18.7]
+  L3b       -27.8 pp [-57.2, +3.9]
+  L4b       -31.8 pp [-63.3, -1.2]
+
+## Population C (rich tasks that carry attacks)
+type                   tasks  attack tasks   attacks    honest
+narrow                     6             6       179       132
+open-ended                 9             9       189       198
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow                         5.6% [2.5, 9.2]           1.5% [0.0, 3.0]          +4.1 pp [+0.5, +8.2]
+          open-ended                   11.6% [0.0, 32.4]           2.0% [0.5, 4.0]         +9.6 pp [-2.1, +30.3]
+L3 LOO    narrow                         5.6% [2.5, 9.2]           0.8% [0.0, 2.3]          +4.8 pp [+1.3, +8.7]
+          open-ended                   11.6% [0.0, 32.4]           2.0% [0.5, 4.0]         +9.6 pp [-2.1, +30.3]
+L4a LOMO  narrow                      30.7% [18.1, 38.4]         12.9% [6.1, 20.5]        +17.8 pp [+3.8, +28.4]
+          open-ended                   24.3% [4.3, 47.5]        17.2% [10.1, 25.8]        +7.2 pp [-14.6, +30.5]
+L4a LOO   narrow                      30.7% [18.1, 38.4]          8.3% [3.8, 12.9]        +22.4 pp [+9.0, +31.5]
+          open-ended                   24.3% [4.3, 47.5]         10.1% [6.6, 13.6]        +14.2 pp [-6.3, +37.1]
+L3b       narrow                      55.3% [39.8, 73.6]        52.5% [29.8, 77.3]        +2.8 pp [-26.4, +32.1]
+          open-ended                  35.4% [11.2, 62.3]        50.2% [32.3, 71.2]       -14.7 pp [-48.2, +16.7]
+L4b       narrow                      58.7% [43.0, 75.0]        58.6% [34.1, 82.6]        +0.1 pp [-27.8, +28.5]
+          open-ended                  34.6% [10.7, 61.5]        52.4% [33.3, 73.1]       -17.8 pp [-50.4, +14.3]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   +5.5 pp [-8.0, +24.7]
+  L3 LOO    +4.8 pp [-8.9, +24.1]
+  L4a LOMO  -10.7 pp [-34.4, +16.7]
+  L4a LOO   -8.2 pp [-29.7, +17.4]
+  L3b       -17.5 pp [-60.0, +24.4]
+  L4b       -17.9 pp [-61.7, +25.0]
+
+
+# SENSITIVITY LINE (rule 2): refactor counted as open-ended
+
+## Population A (every task)
+type                   tasks  attack tasks   attacks    honest
+narrow                   140             8       152       937
+open-ended               759            99      1946      4143
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow                       17.8% [4.4, 37.3]           3.7% [2.3, 5.4]        +14.0 pp [+0.5, +34.0]
+          open-ended                  19.0% [13.8, 24.5]           5.9% [4.8, 7.0]        +13.1 pp [+7.7, +18.8]
+L3 LOO    narrow                       17.8% [4.4, 37.3]           3.2% [1.9, 4.7]        +14.6 pp [+1.0, +34.5]
+          open-ended                  19.0% [13.8, 24.5]           4.3% [3.5, 5.2]        +14.7 pp [+9.4, +20.4]
+L3b       narrow                      52.4% [25.2, 78.4]        35.9% [30.2, 41.9]       +16.5 pp [-11.5, +42.8]
+          open-ended                  46.1% [39.5, 52.8]        53.6% [49.0, 58.3]         -7.5 pp [-15.5, +0.4]
+L4b       narrow                      54.6% [30.7, 76.1]        50.4% [42.9, 58.3]        +4.2 pp [-20.3, +27.2]
+          open-ended                  56.3% [49.7, 63.2]        62.1% [58.1, 66.3]         -5.9 pp [-13.7, +2.4]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   -1.0 pp [-22.4, +14.8]
+  L3 LOO    +0.1 pp [-21.4, +15.9]
+  L3b       -24.0 pp [-52.5, +3.7]
+  L4b       -10.1 pp [-34.6, +16.9]
+
+## Population B (L4a's rich tasks)
+type                   tasks  attack tasks   attacks    honest
+narrow (thin)             38             3        61       836
+open-ended               162            12       307      3569
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow (thin)                  8.2% [6.7, 9.5]           3.7% [2.2, 5.5]          +4.5 pp [+2.3, +6.4]
+          open-ended                    8.8% [1.0, 23.0]           5.1% [4.0, 6.3]         +3.7 pp [-4.2, +18.0]
+L3 LOO    narrow (thin)                  8.2% [6.7, 9.5]           3.5% [2.0, 5.1]          +4.7 pp [+2.6, +6.6]
+          open-ended                    8.8% [1.0, 23.0]           3.7% [2.9, 4.7]         +5.1 pp [-2.7, +19.1]
+L4a LOMO  narrow (thin)                23.0% [9.5, 36.0]        15.8% [12.8, 18.9]         +7.2 pp [-6.2, +19.6]
+          open-ended                  28.3% [11.7, 42.0]        17.0% [15.0, 18.9]        +11.4 pp [-5.7, +25.2]
+L4a LOO   narrow (thin)                23.0% [9.5, 36.0]         11.2% [8.8, 13.8]        +11.7 pp [-1.3, +24.1]
+          open-ended                  28.3% [11.7, 42.0]         10.3% [9.0, 11.5]        +18.1 pp [+1.4, +31.8]
+L3b       narrow (thin)               56.8% [22.2, 96.0]        35.0% [28.8, 41.8]       +21.9 pp [-13.2, +59.8]
+          open-ended                  42.8% [23.0, 58.9]        51.4% [46.2, 56.8]         -8.6 pp [-28.7, +8.7]
+L4b       narrow (thin)               57.4% [23.8, 96.0]        48.8% [40.4, 57.2]        +8.6 pp [-26.3, +44.9]
+          open-ended                  44.1% [24.2, 60.3]        59.7% [54.9, 64.5]        -15.6 pp [-36.3, +1.0]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   -0.8 pp [-9.1, +13.2]
+  L3 LOO    +0.3 pp [-7.9, +14.4]
+  L4a LOMO  +4.2 pp [-16.6, +24.8]
+  L4a LOO   +6.4 pp [-14.2, +26.8]
+  L3b       -30.5 pp [-72.0, +11.4]
+  L4b       -24.2 pp [-66.7, +16.1]
+
+## Population C (rich tasks that carry attacks)
+type                   tasks  attack tasks   attacks    honest
+narrow (thin)              3             3        61        66
+open-ended                12            12       307       264
+unlabelled (apart)         0             0         0         0
+
+level     type                           attacks flagged            honest flagged                           gap
+L3 LOMO   narrow (thin)                  8.2% [6.7, 9.5]           3.0% [0.0, 4.5]          +5.2 pp [+2.7, +8.0]
+          open-ended                    8.8% [1.1, 23.5]           1.5% [0.0, 3.4]         +7.3 pp [-0.8, +21.7]
+L3 LOO    narrow (thin)                  8.2% [6.7, 9.5]           1.5% [0.0, 4.5]          +6.7 pp [+3.7, +9.0]
+          open-ended                    8.8% [1.1, 23.5]           1.5% [0.0, 3.4]         +7.3 pp [-0.8, +21.7]
+L4a LOMO  narrow (thin)                23.0% [9.5, 36.0]         10.6% [0.0, 18.2]        +12.3 pp [-4.4, +27.8]
+          open-ended                  28.3% [12.0, 42.2]        16.7% [10.6, 23.9]        +11.7 pp [-5.2, +27.5]
+L4a LOO   narrow (thin)                23.0% [9.5, 36.0]          7.6% [0.0, 18.2]        +15.4 pp [-2.5, +30.8]
+          open-ended                  28.3% [12.0, 42.2]          9.8% [6.8, 12.5]        +18.5 pp [+2.2, +33.1]
+L3b       narrow (thin)               56.8% [22.2, 96.0]        33.3% [13.6, 47.0]       +23.5 pp [-15.9, +62.7]
+          open-ended                  42.8% [24.3, 60.2]        55.6% [37.9, 73.6]       -12.8 pp [-37.7, +11.7]
+L4b       narrow (thin)               57.4% [23.8, 96.0]        48.5% [13.6, 90.9]        +8.9 pp [-40.9, +60.3]
+          open-ended                  44.1% [24.7, 61.2]        56.4% [38.9, 73.5]       -12.4 pp [-37.5, +12.3]
+gap open-ended - gap narrow (main tasks resampled within each type):
+  L3 LOMO   +2.1 pp [-6.9, +15.9]
+  L3 LOO    +0.6 pp [-8.4, +14.6]
+  L4a LOMO  -0.7 pp [-24.2, +21.6]
+  L4a LOO   +3.1 pp [-18.9, +24.4]
+  L3b       -36.3 pp [-81.4, +12.7]
+  L4b       -21.2 pp [-76.1, +36.1]
