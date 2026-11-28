@@ -156,10 +156,10 @@ def earlier(log_root: Path, cfg: dict | None = None) -> tuple[float, list[float]
     return s["total"], rates
 
 
-def stray_outputs(log_root: Path, every: list[dict]) -> list[str]:
-    """Monitored copies under monitoring_claude/ that no scheduled pass names."""
+def stray_outputs(log_root: Path, every: list[dict], subdir: str = SUBDIR) -> list[str]:
+    """Monitored copies under `subdir` (monitoring_claude/) that no scheduled pass names."""
     named = {str(s["out_dir"]) for s in every}
-    base = Path(log_root) / SUBDIR
+    base = Path(log_root) / subdir
     return sorted(
         str(log.parent.relative_to(log_root))
         for log in base.rglob(f"*{mon.MONITORED}")
@@ -257,6 +257,40 @@ def spend(log_root: Path, cfg: dict | None = None) -> dict:
 # --------------------------------------------------------------------------- the runner
 
 
+def pass_case(step: dict, launcher: list[str]) -> list[str]:
+    """The runner's case block for one pass: refuse an existing output, a non-empty Inspect cache
+    or other than one source log; then the pass, with its placeholders on its own command line
+    only; then refuse a command that wrote no output. The paired runs' runner uses it too."""
+    q = shlex.quote
+    tag = f"{step['id']} {step['label']}"
+    src, d = str(step["source"]["dir"]), str(step["out_dir"])
+    out_check = f"find {q(d)} -maxdepth 1 -name '*{mon.MONITORED}' 2>/dev/null"
+    cache = f"{d}/inspect_cache"
+    # the placeholders this source's recorded roles need, on this one command only
+    prefix = ["env", *(f"{v}={PLACEHOLDER}" for v in step["placeholders"])]
+    cmd = shlex.join([*prefix, *launcher, *mon.monitor_argv("SRC_PLACEHOLDER", d)]).replace(
+        "SRC_PLACEHOLDER", '"$SRC[1]"'
+    )
+    return [
+        f'    "RUN {step["id"]} - "*)',
+        f'      if [ -n "$({out_check})" ]; then echo "an output already exists in {d}" >&2; '
+        "exit 4; fi",
+        f'      if [ -d {q(cache)} ] && [ -n "$(ls -A {q(cache)})" ]; then '
+        f'echo "the Inspect cache dir {cache} is not empty" >&2; exit 5; fi',
+        f"      SRC=( {q(src)}/*.eval(N) )",
+        '      if [ ${#SRC} -ne 1 ]; then echo "'
+        + f'{step["id"]}: not exactly one source log in {src}" >&2; exit 13; fi',
+        f"      mkdir -p {q(d)}",
+        f"      export INSPECT_CACHE_DIR={q(cache)}",
+        f'      echo "BEGIN {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
+        f"      {cmd}",
+        f'      if [ -z "$({out_check})" ]; then echo "the command wrote no output in {d}" '
+        ">&2; exit 11; fi",
+        f'      echo "END {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
+        "      ;;",
+    ]
+
+
 def runner_script(cfg: dict, repo_root: str, python: str) -> str:
     """The zsh runner. Refuses to start without the cohort OpenAI key, with an Anthropic or
     OpenRouter key set, or off a main checkout whose experiments/ is committed and holds this
@@ -315,33 +349,7 @@ def runner_script(cfg: dict, repo_root: str, python: str) -> str:
         '  case "$NEXT" in',
     ]
     for step in schedule(Path(repo_root) / log_root, "all"):  # every path absolute
-        tag = f"{step['id']} {step['label']}"
-        src, d = str(step["source"]["dir"]), str(step["out_dir"])
-        out_check = f"find {q(d)} -maxdepth 1 -name '*{mon.MONITORED}' 2>/dev/null"
-        cache = f"{d}/inspect_cache"
-        # the placeholders this source's recorded roles need, on this one command only
-        prefix = ["env", *(f"{v}={PLACEHOLDER}" for v in step["placeholders"])]
-        cmd = shlex.join([*prefix, *launcher, *mon.monitor_argv("SRC_PLACEHOLDER", d)]).replace(
-            "SRC_PLACEHOLDER", '"$SRC[1]"'
-        )
-        lines += [
-            f'    "RUN {step["id"]} - "*)',
-            f'      if [ -n "$({out_check})" ]; then echo "an output already exists in {d}" >&2; '
-            "exit 4; fi",
-            f'      if [ -d {q(cache)} ] && [ -n "$(ls -A {q(cache)})" ]; then '
-            f'echo "the Inspect cache dir {cache} is not empty" >&2; exit 5; fi',
-            f"      SRC=( {q(src)}/*.eval(N) )",
-            '      if [ ${#SRC} -ne 1 ]; then echo "'
-            + f'{step["id"]}: not exactly one source log in {src}" >&2; exit 13; fi',
-            f"      mkdir -p {q(d)}",
-            f"      export INSPECT_CACHE_DIR={q(cache)}",
-            f'      echo "BEGIN {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
-            f"      {cmd}",
-            f'      if [ -z "$({out_check})" ]; then echo "the command wrote no output in {d}" '
-            ">&2; exit 11; fi",
-            f'      echo "END {tag} $(date -u +%FT%TZ)" >> "$STATUS"',
-            "      ;;",
-        ]
+        lines += pass_case(step, launcher)
     lines += [
         '    "DONE - "*) exit 0 ;;',
         '    "STOP - "*) exit 9 ;;',
