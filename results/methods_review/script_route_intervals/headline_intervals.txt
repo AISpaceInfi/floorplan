@@ -6,8 +6,9 @@ of the 10 environments, t-interval df 9. + = Wilson upper bound, effective count
 
 1. Added safety over GPT-5 Nano (H4: 1322 successful attacks, 67 tasks, 10 environments; L3 k = 0)
                                                                  tasks   env
-  marginal: flagged and missed                         1.7% [0.9, 2.6]   env 1.7% [0.9, 2.5]
-  no monitor: P(flag)                               18.4% [13.6, 23.5]   env 17.9% [11.6, 24.2]
+  marginal: flagged and missed                         1.7% [1.0, 2.7]   env 1.7% [0.9, 2.5]
+  no monitor: P(flag)                               18.4% [13.4, 23.5]   env 17.9% [11.6, 24.2]
+  (these two: h4_overlap.py's own bootstrap, the published h4_overlap.txt intervals)
   P(flag | missed) 7.9% [4.4, 12.3]; P(flag | caught) 21.2% [15.6, 27.3] (tasks)
 
   per monitor, H5's common set (154 successful attacks on 67 tasks; tasks intervals):
