@@ -5915,7 +5915,7 @@ failure") was not run.**
   and the Opus paired runs.
 - **Why:** the ablation needs its own gate-on runs on the same tasks, with their own refusal and
   route steps. Before the freeze, the remaining live time went to live usefulness and live
-  conversion, which D20 placed ahead of it.
+  conversion, which Michael's freeze plan of 2026-11-28 puts first.
 - **What follows:** no result speaks to how an attacker behaves when a block looks like an ordinary
   failure. This is stated as a limitation wherever block semantics are discussed. The ablation is
   a candidate for the paper (D17).
