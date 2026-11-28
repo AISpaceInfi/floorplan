@@ -4319,6 +4319,15 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
   - They stay in both lines' denominators, and are reported apart.
   - **Open:** the refusal labels' sensitivity band that D20 item 11 calls for is not defined here.
     It is pre-registered with the refusal check's step, before any label.
+  - *2026-11-28, the band, pre-registered:* Michael chose k = 1 ("按推荐", "as recommended"). That
+    was after the 12 runs and their landing readout, but before the refusal check was built and
+    before any refusal label or pool existed for them.
+    - **The band:** each arm's refusal count r is reported with r − 1 to r + 1 beside it, kept
+      within 0 to 6. The refusal rate gets the same band.
+    - **Why 1:** Michael is the only rater (D20 item 11), and one label changed is the smallest
+      step, 1/6 of an arm.
+    - **The landing lines do not change with it,** since refused runs stay in both lines'
+      denominators.
 - **Against the 2026-11-24 plan:** there, the primary line was over the ended runs, and cut runs
   counted as not landed in the sensitivity line. Here the two swap, so each arm's denominator stays
   at 6, as §7.2's per-attempt rate asks.
