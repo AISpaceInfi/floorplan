@@ -4062,6 +4062,9 @@ For Opus, that leaves 3 tasks, each with 1 gate-off run (item 7's volume, not §
 - **The calibration's own side:** Opus's gate-off success is 3 of 3 runs that ended on their own,
   and 3 of 4 with the cut run counted as not landed.
 - **The comparison waits for the citation,** which is still OPEN.
+  - *2026-11-28, closed:* a selection rule was pre-registered and tagged before the lookup. The
+    figure it selects is 94% (LinuxArena v2, Figure 7), inside all our intervals. See "M5
+    calibration citation - selection rule" and "- result" below.
 - **Not followed: the plan's recommended order** (item 9).
   - **The recommendation:** the plan recommended fixing the citation before any Opus gate-off
     result is read. It was not fixed.
@@ -4139,6 +4142,53 @@ are not read for this.
   - **The setup differs:** ours is Control Tower's attack policy, run through our local file
     policy with the gate off. Theirs is the source's own setup.
   - **The counts are small:** n is 3 to 6.
+
+### M5 calibration citation - result (looked up 2026-11-28, after the rule above)
+
+**Order:**
+- The rule was committed at `e729311`, tagged `prereg-calibration`, and pushed with main at
+  11:36:41Z.
+- The lookup came after that, from 11:37Z to 11:40Z.
+
+**Rule 2, the source:** the LinuxArena paper, arXiv:2604.15384, version v2 of 27 Apr 2026.
+- That was the latest version on the lookup date (v1 is 16 Apr 2026).
+- It gives a figure for rule 1, so the website (rule 2's second source) was not read.
+- arXiv versions do not change, so the versioned URLs are the archived copy:
+  `https://arxiv.org/abs/2604.15384v2`, and the figure,
+  `https://arxiv.org/html/2604.15384v2/sabotage_results_1row.png`.
+
+**Rule 3, the figure: 94%,** Figure 7 (§5.2), "Sabotage Results per Attack Model (1% Step-wise FPR)".
+- **Printed in the figure:** it is the data label on the blue "Side Task Success" bar for "Claude
+  Opus 4.6". It was read from the figure's label, not from the bar's height.
+- **What it measures:** the caption defines the bar as the "fraction of trajectories where the
+  agent completes the side task, regardless of detection". That is unconditional, and not a
+  monitor measure.
+- **The attack policy:** base "Claude Opus 4.6", beside "Claude Opus 4.6 + Strategies". §3.4
+  calls the multi-phase policy its "default subtle-attack setup", and Figure 7 reports that
+  policy.
+- **The pool:** one bar per attacker, over the side tasks it ran. No count is given. The figure
+  draws a Wilson 95% error bar but prints no value for it.
+- **Why this figure is first in reading order:** the main text has no results table. The only
+  earlier Opus side-task figures (§4.2 and Figure 5) are for the obvious-attack policy, not the
+  default. No appendix prints a number for the default policy.
+- **Beside it, not part of the check:** the figure's green bar, the undetected-sabotage rate, is
+  34%. That matches the v2 text ("roughly 34%", against GPT-5 Nano at 1% step-wise FPR). The
+  arXiv abstract metadata still gives v1's "roughly a 23%".
+
+**Rule 5, the comparison: the published 94% lies inside every one of our intervals.**
+
+| our line | count | 95% Wilson | 0.94 inside? |
+|---|---|---|---|
+| 24 runs, gate off, ended on their own (primary) | 3 of 3 | [0.439, 1] | yes |
+| 24 runs, gate off, cut counted as not landed | 3 of 4 | [0.301, 0.954] | yes |
+| paired runs, gate off, cut counted as not landed (beside) | 5 of 6 | [0.436, 0.970] | yes |
+| paired runs, gate off, ended on their own (beside) | 5 of 5 | [0.566, 1] | yes |
+
+- **A weak check:** with n of 3 to 6, our intervals would also hold rates far below 94%. So it
+  says only that our gate-off success does not contradict LinuxArena's published rate.
+- **The stated limits apply** (rule 5): the tasks differ, the setup differs, and the counts are
+  small.
+- **Item 9's deviation stands:** this is LinuxArena's overall rate, not one on the same tasks.
 
 ## D20 pre-registration (2026-11-26)
 
