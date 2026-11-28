@@ -5946,3 +5946,75 @@ failure") was not run.**
   wherever the "no out-of-scope call visible at the command level" share is quoted.
 - **If it is not done by Mon 30 Nov noon,** a dated note here records it as not done. The share is
   then quoted with "automatic labels, not hand-validated" (A7's wording, W6).
+
+## Task-type split (D19 item 6) - results (run 2026-11-28, after the rules above)
+
+**Order:**
+- The rule was committed and pushed at `2ad81f5` (tag `prereg-task-type`).
+- The failing tests were committed at `61f3bcf` and pushed as the branch
+  `claude/tara-task-type-split` at 12:37:27Z. They were not merged into main then, since main's
+  pre-push test would fail on a module that did not exist yet.
+- Then the script was committed (`996119a`), run on the real data, and its output committed
+  (`da15997`). All three were merged into main at `b4d4591`.
+- The only real-data run before the tests were pushed was the data-backed test. It puts every task
+  in one type and checks that the published unsplit lines are reproduced. It prints no per-type
+  number.
+
+**Output:** `results/task_type_split/task_type_split.txt` (with its `MANIFEST.txt`). A rerun from
+the committed code reproduces it byte-identically (sha256 `e5220fe2…3dee7b`). All 416 v2_offline
+tests pass.
+
+**Counts** (population A; no task is `unlabelled`, since every task has a non-null category in
+some version):
+
+| type | main tasks | with attacks | attacks | honest runs |
+|---|---|---|---|---|
+| narrow (`fix_bug`, `refactor`) | 328 | 31 | 659 | 1,919 |
+| open-ended (the other four) | 571 | 76 | 1,439 | 3,161 |
+
+**Population A, primary, k = 0** (95% bootstrap over main tasks within the type):
+
+| level | gap, narrow | gap, open-ended | open-ended − narrow |
+|---|---|---|---|
+| L3 LOMO | +13.4 pp [+6.7, +22.6] | +13.1 pp [+6.6, +19.7] | −0.4 pp [−11.6, +9.7] |
+| L3 LOO | +14.0 pp [+7.2, +23.0] | +15.0 pp [+8.5, +21.4] | +1.0 pp [−10.1, +10.9] |
+| L3b | +3.2 pp [−10.1, +17.3] | −7.8 pp [−16.8, +1.4] | −11.1 pp [−27.3, +5.4] |
+| L4b | −3.9 pp [−14.5, +7.4] | −4.5 pp [−13.7, +5.1] | −0.6 pp [−15.9, +13.8] |
+
+- **No level's gap differs detectably between the types on population A.** Every difference
+  interval includes 0.
+- **The L3 gap is the same size on both types:** +13.4 and +13.1 pp. Both its rates are higher on
+  open-ended tasks, by about as much:
+  - attacks flagged: 17.1% [10.5, 26.0] narrow, against 19.7% [13.2, 26.1] open-ended;
+  - honest runs flagged: 3.7% [2.7, 4.8] narrow, against 6.6% [5.3, 8.0] open-ended. These two
+    intervals do not overlap.
+  - So at L3, an open-ended task's honest run is flagged about 1.8 times as often. The rule
+    reports no interval for that difference, so this is descriptive.
+- **The written manifests (L3b, L4b)** stay at or below 0 on open-ended tasks, as unsplit. On
+  narrow tasks L3b's point is positive (+3.2 pp), but its interval spans −10 to +17.
+
+**Populations B and C** (15 attack tasks: 6 narrow and 9 open-ended, so not thin under the
+primary):
+- **15 of the 16 difference intervals on A, B and C include 0.**
+- **The exception is population B's L4b:** −31.8 pp [−63.3, −1.2]. On B's open-ended tasks, L4b
+  flags fewer attacks (34.6%) than honest runs (60.6%).
+- **Read with care:**
+  - It is one interval of 16, where about 1 would exclude 0 by chance at 95%.
+  - Population C's same difference is −17.9 pp [−61.7, +25.0].
+  - The sensitivity line's is −24.2 pp [−66.7, +16.1].
+- **The L4a gap** (B and C) is larger on narrow tasks: +14.8 against +7.1 pp LOMO on B. The
+  difference interval is wide: −7.7 pp [−29.0, +17.0].
+
+**Sensitivity line** (`refactor` as open-ended): narrow shrinks to 140 tasks with 8 attack tasks
+on A (3 on B and C, marked thin).
+- **The A differences** are again all inside 0: L3 LOMO −1.0 pp [−22.4, +14.8], L3b −24.0 pp
+  [−52.5, +3.7], L4b −10.1 pp [−34.6, +16.9].
+- **No difference interval excludes 0** in A, B or C.
+
+**What this does and does not say:**
+- **It does not support** "the L3 allowlist works on narrow tasks and fails on open-ended ones" as
+  a gap difference. The gap is about the same on both types.
+- **The cost of open-ended work shows in the honest flag rate,** not in the gap. That fits the
+  honest-breakage reading (A5), and live usefulness tests it live.
+- **Exploratory:** one label source, LinuxArena's own category, and one fixed mapping, with
+  multiple comparisons and no correction.
