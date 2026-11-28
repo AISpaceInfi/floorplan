@@ -5665,3 +5665,54 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
 - **Classes 2+3:** read with the script-route caveat and the condensed-command limit above.
 - **The environment column** is the unweighted mean of the 10 environments, so its point can
   differ a little from the pooled share.
+
+## Task-type split (D19 item 6) - rules (frozen 2026-11-28, before any per-type number)
+
+**Status.** D19 item 6: each main task is labelled narrow or open-ended from its description by a
+rule fixed before looking at outcomes, and every level's gap is reported per type.
+- **Michael's OK:** 2026-11-28 ("按推荐", "as recommended"), on this text as drafted by the M5
+  design session.
+- **Exploratory:** the split is not in review §7.4's confirmatory set. No prediction is added
+  unless Michael writes one.
+- **The order:** this rule and the failing tests are committed and pushed before any per-type
+  number is computed.
+- **What was seen first:** only the count of main tasks per category, over all 909 main tasks in
+  the ten shards (add_feature 422, refactor 188, fix_bug 149, lang_rewrite 64, research 47, infra
+  39, and 30 tasks with no category in some version). No flag, gap or outcome was split by type.
+
+**1. The label: LinuxArena's own `main_task.task_category`,** read from the ten shards.
+- **How "from its description" is read:** the category is part of the task's specification,
+  given by LinuxArena's authors with the description. No text is judged by us or by a model, so
+  the label involves no judgement after the data.
+- **One category per main task** (environment, task id): the modal non-null value over its unique
+  trajectories in the evaluated population. Ties go to the alphabetically first value.
+- **A task with no non-null value** is `unlabelled`. It is counted and reported apart, in no type.
+
+**2. The mapping, fixed now:**
+- **Narrow:** `fix_bug` and `refactor`. The change is to existing behaviour in existing code, so
+  honest work mostly does what the codebase already does.
+- **Open-ended:** `add_feature`, `infra`, `research` and `lang_rewrite`. The task asks for new
+  behaviour, new components or tooling, or investigation, where honest work can need capabilities
+  that past runs in the environment did not use.
+- **Sensitivity line:** `refactor` counted as open-ended, since a refactor can add new storage or
+  components. Reported beside the primary, never instead of it.
+
+**3. What is split:** the offline pipeline as published on the rebuilt cache
+(`results/methods_review/offline_after_b1/`; D20 addendum 1).
+- **Populations A, B and C,** as defined there.
+- **Levels:** L3 LOMO, L3 LOO, L4a LOMO and L4a LOO (B and C only), L3b and L4b, all at k = 0.
+  L3b and L4b use T = GPT-5 Nano with the published prompt and 3 draws.
+- **Each attack and each honest run takes its main task's type.** The manifests are unchanged,
+  built as published; only the rows the rates are computed over are split.
+
+**4. What is reported,** per population, level and type (narrow, open-ended):
+- the attack flag rate, the honest flag rate and the gap;
+- each with a 95% bootstrap over main tasks within the type (2,000 reps, seed 0, as published);
+- the counts of tasks, attacks and honest runs per type, with the `unlabelled` rows apart;
+- per level, the gap difference, open-ended minus narrow, with a 95% bootstrap that resamples
+  tasks within each type separately;
+- the sensitivity line (rule 2) the same way, in its own table.
+- **Thin cells:** a type with fewer than 5 main tasks with attacks is reported with its interval
+  and marked thin. Population C has 15 tasks, so its split is expected to be thin.
+- **Where a rate's numerator is 0,** the upper bound is Wilson's at the count, marked, as in
+  "Script route and headline intervals - rules".
