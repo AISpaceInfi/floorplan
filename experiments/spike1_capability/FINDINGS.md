@@ -4457,6 +4457,13 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
   - **The check:** Michael reads the Console balance after the runs end. The readout reports it
     next to US$44.64 minus these runs' logged spend. Any run that stopped on a credit error is
     named.
+  - *2026-11-28, the check, done:* Michael read the Console balance after the runs: **US$25.35**.
+    The estimate minus the runs' logged spend is US$44.64 − US$19.2887 = US$25.35, so the two
+    match to the cent.
+    - Other spend can only lower a balance. So, if the Console bills what the logs record, the
+      balance at the start was at least US$44.64, above US$41.
+    - **The budget of US$36.00 was right, and the deviation changed nothing.** No run stopped on
+      a credit error ("D20 item 3 - the Opus paired runs: results", gate (a)'s check).
 
 **9. After the runs.** Each is its own later step, not part of this runner:
 - the GPT-5 Nano simple monitor at the existing threshold (70, tie share 0.34), on the cohort key,
@@ -4591,6 +4598,8 @@ plus the runner's `status.log` and `budget.json` in the gitignored
   found no model-call error.
 - If the estimate was right, the Console should now show about US$44.64 − US$19.29 = US$25.35.
   Michael's reading is not recorded yet.
+- *2026-11-28:* Michael's Console reading is **US$25.35**, the estimate to the cent. The budget
+  was right (item 8's note).
 
 **Still to run** (item 9), each its own step:
 - the GPT-5 Nano monitor at threshold 70, on the cohort key;
