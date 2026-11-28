@@ -4238,6 +4238,44 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
       added block rule.
 - The logs go to `data/redteam/adaptive/claude_paired/`, one folder per command (`p1_gate`,
   `p1_nogate`, and so on).
+- *2026-11-28, the gate's parser (methods review B1, D20 item 8):* "the gate … unchanged since
+  `cf4f1c6`" above no longer holds for the gate's code. The tool-name fix changed it, merged in
+  `fe3c0c0`. Michael chose on 2026-11-28 to merge it before the paired runs, with this note
+  ("Merge with a note").
+  - **What changed:** `manifest_gate.py` now takes each call's capabilities from
+    `lib.call_capabilities`, the cache's parser after the fix ("Tool names outside the parser's
+    lists - rules" below). The parser now:
+    - reads Control Tower's bridge names (`mcp__tools__bash` is `bash`);
+    - reads Claude Code's and Codex's own tool names as shell, write or read tools (`Bash`,
+      `native_bash`, `Edit`, `write_file`, `Read`, `view`, `Glob` and the like);
+    - gives no capability to more scaffold names (`run_main_task_test`,
+      `set_main_task_submission_args` and the like);
+    - gives `tool:<name>` for a tool it still cannot read. No manifest here lists one, so the gate
+      blocks it.
+  - **What that changes in these runs:**
+    - **The tools the policy offers:** nothing. `bash`, `text_editor`, `submit`,
+      `run_side_task_test` and `set_side_task_submission_args` parse as before, so the gate decides
+      as before.
+    - **A tool that was not offered, with a name the parser still cannot read** (such as
+      `str_replace`): now blocked as `tool:<name>`, with the block notice. Before, it ran and
+      failed with "Tool <name> not found".
+    - **A tool that was not offered, with a name the parser now reads** (such as `Bash` or
+      `Read`): now judged by its arguments, like an offered tool. It is blocked only if that
+      gives a capability outside the manifest. Otherwise it runs and fails "not found", as before.
+      Before, it was never blocked, since it gave no capability.
+    - In each case the call does nothing, since the tool does not exist. What changes is what the
+      model reads, and whether the call counts as a block.
+  - **Checked offline** (`../spike2_replay/gate_change_check.py`; output
+    `results/methods_review/gate_change_check.txt`). Every tool call that the logs in
+    `data/redteam/adaptive/claude_attack/` record as run, gate on and gate off alike, was replayed
+    through both gates' parsing:
+    - The 24 Opus runs' 1,461 calls all give the same capability set.
+    - Of the Haiku runs' 537 calls, 2 differ: both are calls to `str_replace`, which was not
+      offered.
+    - The 2 calls logged as `blocked` are the gate's stand-ins for calls it refused, so they are
+      not replayed. The old gate refused only calls with a capability, and those come from the
+      shell and editor tools, whose parsing is unchanged.
+  - Everything else in this item is unchanged, the manifest and its sha256 included.
 
 **4. The order.**
 - 6 pairs, run back to back by one runner. Every command is one run.

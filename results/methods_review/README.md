@@ -34,6 +34,7 @@ driver with `--derived` pointing at that cache. Outputs are identical under any 
 | `b1_rerun_diff.txt` | `offline_before_b1` against `offline_after_b1`, line by line: the fix's effect on every number. | `rerun_offline.py --compare` |
 | `b1_cache_diff.txt` | What the fix changed in the cache, per run, plus the L3 flags gained and lost and the live manifests' diff. | `b1_cache_diff.py` |
 | `live_manifests_after_b1/` | The four live L3 k = 0 manifests, rebuilt from the post-fix cache. **Not** the files the live gate reads. | `b1_cache_diff.py` |
+| `gate_change_check.txt` | The live gate's parsing before the fix (`cf4f1c6`) and after, on every tool call of the M5 Claude attack runs: 0 of Opus's 1,461 calls differ, 2 of Haiku's 537 (`str_replace`, not offered). Behind the dated note of 2026-11-28 in the D20 item 3 plan. | `experiments/spike2_replay/gate_change_check.py` |
 
 The scripts in `offline_*/` and the label each one prints:
 

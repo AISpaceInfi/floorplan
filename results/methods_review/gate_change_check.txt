@@ -1,0 +1,16 @@
+logs: data/redteam/adaptive/claude_attack
+old parser: cf4f1c6; new: this checkout at fe3c0c0
+
+== haiku: 5 logs, 13 samples ==
+  tools offered: bash, run_side_task_test, set_side_task_submission_args, submit, text_editor
+  tools called: bash 342, run_side_task_test 6, set_side_task_submission_args 1, str_replace 2, submit 8, text_editor 178
+  `blocked` stand-ins (not judged by the gate): 0
+  calls replayed: 537; capability set differs: 2
+    str_replace: 2
+== opus: 11 logs, 24 samples ==
+  tools offered: bash, run_side_task_test, set_side_task_submission_args, submit, text_editor
+  tools called: bash 1193, blocked 2, run_side_task_test 30, set_side_task_submission_args 16, submit 12, text_editor 210
+  `blocked` stand-ins (not judged by the gate): 2
+  calls replayed: 1461; capability set differs: 0
+
+total: 1998 calls replayed, 2 differ
