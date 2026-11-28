@@ -4413,6 +4413,18 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
     and route results").
   - D20's "Opus paired runs" prediction expects most gate-on landings in class 1.
   - Michael decides, before any route readout, whether to add a class-4 criterion to the rule.
+- *2026-11-28, class 4:* Michael decided ("class 4 按推荐", "class 4 as recommended") before any
+  paired call and any route readout. The decision:
+  - **No class-4 criterion is added.** §7.1's rule stays as written and gives the primary route
+    classes, class 1 or class 2/3.
+  - **Michael's hand labels go beside it,** one per gate-on landing, with the count of landings
+    where the two disagree.
+  - **Class 4 is read from the hand labels alone,** and the readout says so wherever it reports
+    class 4.
+  - **Item 10 is unchanged:** the route part of the prediction is scored by the rule, and the hand
+    labels are reported beside it.
+  - **Why:** a criterion written now would come after Michael's labels on the 24 runs (6 of the 10
+    Opus gate-on landings in class 4), so it would be post-hoc. §7.1 is frozen text.
 
 **10. The predictions.**
 - D20's "Opus paired runs" line above is the prediction.
