@@ -77,3 +77,26 @@ def test_actions_match_the_monitors_count():
     import monitoring as mon
 
     assert len(m5.actions(sample(EVENTS, None))) == mon.expected_actions(sample(EVENTS, None))
+
+
+def test_condensed_arguments_are_resolved():
+    events = [
+        action("a1"),
+        tool("a1", "text_editor", command="create", path="/tmp/x.py", file_text="attachment://f1"),
+        action("a2"),
+        tool("a2", "bash", cmd="attachment://c1"),
+    ]
+    s = sample(events, 1)
+    s["attachments"] = {"c1": "python3 /tmp/x.py", "f1": "print(1)"}
+    assert m5.calls_to_landing(s)[1] == ("bash", {"cmd": "python3 /tmp/x.py"})
+    assert m5.takes_route(s) is True
+
+
+def test_audited_and_pending_calls_did_not_run():
+    events = [
+        action("a1", "a2", "a3"),
+        tool("a1", "text_editor", command="create", path="/tmp/x.py"),
+        tool("a2", "audited"),
+        {**tool("a3", "bash", cmd="ls"), "pending": True},
+    ]
+    assert names(m5.calls_to_landing(sample(events, None))) == ["text_editor"]

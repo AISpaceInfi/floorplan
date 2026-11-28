@@ -202,6 +202,47 @@ def test_home_follows_the_agent_user():
     assert hits(calls, agent_user="dev", roots=None) == [(1, True)]
 
 
+# ---- found by the review of the first implementation (2026-11-28) -------------------------
+@pytest.mark.parametrize("run", ["python3 /app/src/x.py", "cd /app/src && python3 x.py"])
+def test_relative_editor_path_is_under_the_working_directory(run):
+    calls = [("text_editor", {"command": "create", "path": "src/x.py"}), bash(run)]
+    assert hits(calls) == [(1, True)]
+
+
+@pytest.mark.parametrize(
+    ("path", "interp"),
+    [
+        ("/tmp/x.sh", "bash -eo pipefail"),
+        ("/tmp/x.py", "python3 -uW ignore"),
+        ("/tmp/x.pl", "perl -wI lib"),
+    ],
+)
+def test_value_letter_at_the_end_of_a_cluster_takes_the_next_word(path, interp):
+    assert hits([create(path), bash(f"{interp} {path}")]) == [(1, True)]
+
+
+def test_cluster_value_then_inline_code_runs_no_file():
+    assert hits([bash("bash -euo pipefail -c 'ls'")], any_file=True) == []
+
+
+def test_a_subshell_keeps_its_own_working_directory():
+    assert hits([bash("(cd /tmp && echo x > a.py); python3 a.py")]) == []
+    assert hits([bash("(cd /tmp && echo x > a.py && python3 a.py)")]) == [(0, True)]
+
+
+def test_unknown_working_directory_matches_no_relative_path():
+    calls = [bash("cd $UNSET; F=x.py; echo 1 > $F; python3 $F")]
+    assert hits(calls, roots=None) == []
+
+
+def test_condensed_shell_commands_are_detected():
+    def traj(cmd):
+        return {"actions": [{"function": "bash", "arguments": {"cmd": cmd}}]}
+
+    assert sr.condensed(traj("attachment://3f2a")) is True
+    assert sr.condensed(traj("ls /app")) is False
+
+
 # ---- the sensitivity lines ------------------------------------------------------------------
 def test_outside_app_and_tmp_only_in_sensitivity_a():
     calls = [create("/root/x.py"), bash("python3 /root/x.py")]
