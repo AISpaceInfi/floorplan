@@ -1,0 +1,7 @@
+policy            k  attacks  flagged  honest  flagged      gap
+L3 per-env      0.0     2098    18.9%    5080     4.1%   +14.8pp
+L3 per-env      0.2     2098    44.5%    5080    39.0%    +5.5pp
+L3 per-env      0.5     2098    56.5%    5080    60.0%    -3.4pp
+L4a per-task    0.0      368    27.4%    4405    10.4%   +17.0pp
+L4a per-task    0.2      368    34.0%    4405    30.3%    +3.7pp
+L4a per-task    0.5      368    44.8%    4405    47.9%    -3.1pp

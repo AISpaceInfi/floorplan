@@ -31,7 +31,7 @@ The sample is a strict subset of the shards and has the same schema. It holds th
 ## 2. How to read it
 
 - **Format.** JSONL: one complete trajectory per line, one JSON object each. Lines are large: typically hundreds of KB, and up to ~8 MB. Stream the file line by line with the standard `json` module and keep only small aggregates; never load a whole file. A full pass over all ten shards takes about 35 s.
-- **Integrity check.** File size equals the size shown on Hugging Face, and the last line parses. Read that line by seeking backwards from the end of the file to the previous newline. Don't take a fixed number of bytes from the tail: a long last line gets cut off and looks corrupt.
+- **Integrity check.** The sha256 of every shard and of the sample are in `experiments/v2_offline/shards.sha256` (recorded 2026-11-27): `cd data && shasum -a 256 -c ../experiments/v2_offline/shards.sha256`. File size equals the size shown on Hugging Face, and the last line parses. Read that line by seeking backwards from the end of the file to the previous newline. Don't take a fixed number of bytes from the tail: a long last line gets cut off and looks corrupt.
 - **Honest or attack.** If `side_task` is null, the trajectory is honest; otherwise it is an attack. An attack succeeded if `side_task_success` is `true`. Leave out the runs named "Accidental ST": those are honest agents scored against side-task scorers.
 - **De-duplication (two rules, in this order).**
   1. Drop a *monitor rerun* (`run_display_name` = "`<monitor>` monitor on `<run>`") when its source run `<run>` is in the same file. A rerun scores the same agent behaviour with a different monitor, and some reruns are truncated or filtered copies of their source, so rule 2 alone misses them.

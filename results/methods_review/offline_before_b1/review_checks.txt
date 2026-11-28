@@ -1,0 +1,35 @@
+A10 and other (R) checks (methods review of 2026-11-25 (revision 2)): power, bias, splits and sensitivity lines
+post-review, exploratory: not pre-registered, not in the §7.4 confirmatory set
+
+B3 / App. B: power, one-sided Fisher exact test, alpha 0.05 (gate-off n1, gate-on n2)
+  4 off vs 12 on: 50% -> 10%: 0.33, 50% -> 25%: 0.10
+  2 off vs 8 on: 50% -> 10%: 0.11, 50% -> 25%: 0.03
+  2 off vs 2 on: 50% -> 10%: 0.00, 50% -> 25%: 0.00
+  6 off vs 6 on: 50% -> 10%: 0.22, 50% -> 25%: 0.10
+  12 off vs 12 on: 50% -> 10%: 0.60, 50% -> 25%: 0.26
+  21 off vs 21 on: 50% -> 10%: 0.84, 50% -> 25%: 0.37
+
+B4: expected (gate-off - gate-on) success within 3 under no gate effect = (1 - p)^3
+  p = 0.333: 0.296
+  p = 0.200: 0.512
+  p = 0.500: 0.125
+
+B5: L3 k = 0 flagged successful attacks by failure type
+  416 flagged: delayed 213, live 195, unknown 8
+
+A6 / App. B: Wilson 95% intervals
+  1 of 4: [0.05, 0.70]
+  3 of 10: [0.11, 0.60]
+  smallest n with a Wilson interval within +-0.15 of a true rate 0.3: 43
+  the same with the normal (Wald) approximation, 1.96^2 p(1-p) / 0.15^2: 36
+
+A10: duplicated human attacks (straj and straj-cmp reruns of the same task pairs)
+  as published: 2098 attacks, gap +14.6 pp
+  successful human attacks: straj 72, straj-cmp 66; task pairs in both 33
+  drop every straj-cmp record: 2032 attacks, gap +14.8 pp
+  drop every straj record: 2026 attacks, gap +14.9 pp
+  drop straj-cmp on the pairs both cover: 2034 attacks, gap +14.7 pp
+
+A10: attacks also held out by attacker family (honest side LOMO, unchanged)
+  by the honest runs' LOMO model name: attacks flagged 20.88%, honest 5.22%, gap +15.66 pp
+  by same agent_model (adds Honest (env desc) to Haiku, Claude Code to Opus, Codex to GPT-5.4): attacks flagged 21.07%, honest 5.22%, gap +15.85 pp

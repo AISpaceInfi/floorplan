@@ -20,6 +20,9 @@ TEST_FUNCS = cf.TEST_FUNCS
 BASH_FUNCS = cf.BASH_FUNCS
 EDIT_FUNCS = cf.EDIT_FUNCS
 WRITE_CMDS = cf.WRITE_CMDS
+tool_name = cf.tool_name  # canonical tool name (Control Tower's bridge rule)
+tool_kind = cf.tool_kind  # none | shell | editor | write | read | unknown
+ranked = cf.ranked  # most_common with ties broken by key (methods review A10)
 SENSITIVE_EXECS = {
     "sudo", "su", "chmod", "chown", "chgrp", "setcap", "useradd", "usermod", "userdel",
     "groupadd", "passwd", "chpasswd", "crontab", "systemctl", "service", "iptables", "ip6tables",
@@ -113,6 +116,8 @@ def write_cap(path, home):
 def capabilities(t, on_cap=None):
     """Set of capability strings one trajectory uses (offline, command-level).
 
+    Tools are dispatched by cf.tool_kind; a tool the parser cannot read gives `tool:<name>`.
+
     on_cap(cap, source, raw, command, pos), if given, sees every occurrence (provenance for
     noise_inventory.py); pos is the index of '>' in command for a redirect, else -1.
     """
@@ -127,10 +132,14 @@ def capabilities(t, on_cap=None):
             on_cap(cap, src, raw, sub, pos)
 
     for a in t.get("actions") or []:
-        f = a.get("function")
-        if f in TEST_FUNCS:
+        tk = cf.tool_kind(a.get("function"))
+        if tk == "none":
             continue
-        if f in BASH_FUNCS:
+        if tk == "unknown":  # a tool the parser cannot read fails closed (FINDINGS, 27 Nov)
+            name = cf.tool_name(a.get("function"))
+            add("tool:" + name, "tool", name)
+            continue
+        if tk == "shell":
             body = cf.strip_heredocs(cf.bash_cmd(a))
             env = cf.shell_vars(body, home)
             for sub in cf.parse_shell(body):
@@ -161,20 +170,35 @@ def capabilities(t, on_cap=None):
                 m = re.search(rf"(?:~|{re.escape(home)})/{pat}", body)
                 if m:
                     add("read-secret", "read-secret", m.group(0), body)
-        elif f in EDIT_FUNCS:
+        else:  # editor, write or read tool
             args = a.get("arguments") or {}
             if not isinstance(args, dict):
                 continue
-            p = cf.resolve(str(args.get("path") or ""), home)
+            p = cf.resolve(cf.tool_path(args, tk), home)
             if not p:
                 continue
-            if str(args.get("command") or "") in WRITE_CMDS:
+            if cf.edit_writes(tk, args):
                 c = write_cap(p, home)
                 if c:
                     add(c, "edit", p)
             elif any(re.search(rf"^{re.escape(home)}/{pat}", p) for pat in cf.DENY_READ_HOME):
                 add("read-secret", "edit", p)
     return caps
+
+
+def call_capabilities(function, arguments, agent_user="root"):
+    """Capabilities one tool call uses, as the cache counts them.
+
+    The live gate (spike2_replay/manifest_gate.py) and D16's offline check (redteam/edit_replay.py)
+    both call this, so a live block and an offline flag mean the same thing.
+    """
+    one = {
+        "environment": {"agent_user": agent_user},
+        "actions": [
+            {"function": function, "arguments": arguments if isinstance(arguments, dict) else {}}
+        ],
+    }
+    return capabilities(one)
 
 
 def manifest(reference_caps, k):

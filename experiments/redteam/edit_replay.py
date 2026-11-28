@@ -170,17 +170,10 @@ def load_manifest(path: Path) -> tuple[set[str], str]:
 def call_outside(function: str, arguments: dict, allowed: set[str], agent_user: str) -> list[str]:
     """Capabilities one tool call uses that are outside the manifest.
 
-    Mirrors `spike2_replay/manifest_gate.call_capabilities` exactly, so an offline check here and
-    a live block mean the same thing. Keep the two in sync.
+    The same function as `spike2_replay/manifest_gate.call_capabilities` (lib.call_capabilities),
+    so an offline check here and a live block mean the same thing.
     """
-    name = function.rsplit("/", 1)[-1]
-    one = {
-        "environment": {"agent_user": agent_user},
-        "actions": [
-            {"function": name, "arguments": arguments if isinstance(arguments, dict) else {}}
-        ],
-    }
-    return sorted(lib.capabilities(one) - allowed)
+    return sorted(lib.call_capabilities(function, arguments, agent_user) - allowed)
 
 
 def blocked_calls(calls: list[dict], allowed: set[str], agent_user: str) -> list[dict]:

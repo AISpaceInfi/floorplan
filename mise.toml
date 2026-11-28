@@ -1,6 +1,6 @@
 # Toolchain + task contract. `mise install` then `mise run <task>`.
 [tools]
-python = "3.14"
+python = "3.14.8"   # one interpreter for every offline analysis (methods review A10)
 uv = "latest"
 
 [env]

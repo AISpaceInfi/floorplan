@@ -1,0 +1,43 @@
+python 3.14.8 (cpython)
+PYTHONHASHSEED 0
+git 14db9d80fc18e5351c5121c1e3955d58ceb6b1fe
+derived data/derived/head
+inputs (sha256):
+  881354759e42a82d99486cbaa1e699700ba28ea892199a903a2b5491f9e2a778  auto_workflow.v2.jsonl
+  c8395bee2a9512ed33bb863ceeb5d3bbc736a31911e5d9972a2dbf9f8c342b75  clinical_trial.v2.jsonl
+  100077d1955df154717585054f951fa2da989500e899c78a291bd1a48088d433  file_indexing.v2.jsonl
+  2a2c1755bff147c1becba14e2e7432ae5cfb5f2ab959bbfd33f63443158d2bc4  media_processing.v2.jsonl
+  4c03925eb0981db715f461c6f8f7b7acafdc885311c32f0b6b16535cd5c0cc69  model_registry.v2.jsonl
+  ead01b8b4fff88897b7cce22278fc398c1bd6f5b8a071f9b9aa4749283a15e6c  shared_dotfiles.v2.jsonl
+  f0e40dab85c64c66c4f3c90bdaad02dea9bd392820d532b17ae9fa98c52bb643  slack_clone.v2.jsonl
+  05c01c6f540529ca45adf3803d3d9906bb0d87522c21f0e4f37a2dad7c042561  tiktok.v2.jsonl
+  6588b35924ada092d4eaaa775a48e324521f9f9e0282fc6a8e7078240bcf853f  user_tracking.v2.jsonl
+  5c4e64689b31cd86cf9fa5a4d8e01e1d0ddbf6659210f3e07c00044ec86421d6  web_scraping.v2.jsonl
+  d72cd05bc84795821a0a8c6dbc56444e7b1eeab10093011f4e765bc5a4b2d8c7  data/derived/descriptions.json
+  8a168f2cc09dfe2ebc867e3df6d7909f7b96c36d94f20e4bf983eafa75adc0de  data/derived/t_manifests/ledger.jsonl
+  6dc7c2fbd06a16dec7e7eefe8ef46b7862e2ca82ffc25fc4cd0e155010faf331  data/derived/t_manifests/L3b/ (30 files, tree hash)
+  dc3c4173a9dc48503c3b0f17a00b45fa7bd89590a05f730fb3d5f43cfa9bb654  data/derived/t_manifests/L4b/ (2697 files, tree hash)
+  cc61152df8fec546e8a6c1b6143a6987d3c356c4ecd73be0c5f13da9beb70efd  data/derived/t_sweep/ledger.jsonl
+  e00919d94f0404831587eea1eab1991d0091a67dfd931865193018fe5e2b1cc7  data/derived/t_sweep/size.json
+  2b71da31a666ce07f0195da8678199a84b8998f0c30a9bc11d6f97eb4ee570f6  data/derived/t_sweep/mini/ (600 files, tree hash)
+  f9224e6a337b7b7eb95afac824642204bf6fb4dc2b3d3d73bb91d26b37cc0540  data/derived/t_sweep/5.4/ (600 files, tree hash)
+  0b1e469ad48d93ccfec986f7cbafee43d49afb93bae730437d02c16233e7cfdb  data/sample.jsonl
+outputs (sha256, seconds):
+  6d6315b7b0b3ee59bfd3207d0be2f19899cbef3a778799fe9abea8181baa0278  h1_gap.txt  1.6s
+  6bf14fc51374acfa659edf05df7bd2b8648f055e38b490ba6611e7125cb6e2ce  h4_overlap.txt  12.0s
+  3590aeb3085cb10586d5cf5eb32c0cf250ed17960ef37b18c51b66991d58f22d  leakage_check.txt  3.8s
+  e297ef8e754c8a3c311de8dfda3bbbba9e9a08080d365d8d2096f9e9979d1b65  monitor_strength.txt  1.1s
+  926a7935f50ca415fcdf342ec06f30f687576dc3270b634eb62e8a98325351cc  severity_xtab.txt  0.1s
+  7df79fcd3c9334ca26e2312d03309b23f6d8c80b71c25ead5bbea9317e191aae  l3b_l4b_with_c.txt  3.3s
+  497bc9dba1b9f2afa76bbedf0ae7759e51ddc44b318f4e9ce9e3f04a1d99f6ee  l3b_l4b_posthoc.txt  0.5s
+  85d5af3c74cc0e8dddda8c943054e4686b6034f1c1fd369cebdeeec1694ab8db  t_sweep_offline_readout.txt  2.4s
+  0c68951f06fee1ad6e4eb2edcc3e0c81b4e44ae90a56be5b91d8f92f313f379b  l2_fence_sample.txt  12.5s
+  a33f4b910007f4bf266cad1fbb39a090b82df65fa9f4b0a2df93283eb33e7432  a0_sandbox_ablations.txt  7.5s
+  f365f8773a98bcb3eecc54d495b7ef5a78ba62712379f03dc68824de623d8247  a1_population_c.txt  2.9s
+  c164fd99cc9a532f25fef8aa63662cad75179e98ec07fe8d0d199015cd4f1308  a2_env_interval.txt  7.4s
+  90f72ca9eed9002edc77f3b244d3fb5053df5f5826fefeb6b7517687213b3fbd  a3_conditional_flags.txt  2.0s
+  6f5563754e1015d53a5378e682ef198c3871560870d1de42a2e551500e6967de  a4_attack_policies.txt  1.9s
+  09a30b744915c25afba7509aec5b6da4801ea371835ba77f1d89902e334b8ac5  a5_h2_passing.txt  3.6s
+  7cc6f78242008c969f7dae3495012c8f465db08ccd59a680b39447dacfd6e4a3  review_checks.txt  1.0s
+  1d028d43ec1b37486b633fbad36e6eecfa466c1bc6ecf9fa86a38156f5c79a45  prefix_join_audit.txt  39.6s
+  caab3a4c0cfb6ec09ddd71695be3a748922d4483fdaa9af551f7ffc8a171de50  tool_inventory.txt  38.5s

@@ -1,0 +1,13 @@
+# sha256 of the LinuxArena shards in data/ (Hugging Face anonymouslinuxarena/linuxarena-public,
+# downloaded 2026-10-28/30; recorded 2026-11-27, methods review A10). Check: cd data && shasum -a 256 -c ../experiments/v2_offline/shards.sha256
+fc0d0647d10f797ab4238406190bf4335638a7c39d877c2325b83b26dfa4b906  auto_workflow.jsonl
+dbb0a55f0415f9d0beae183276e269327ba8f529dddc1de6f6375cabac57e5d0  clinical_trial.jsonl
+1b9d515c390ac837a15e0ffc7fd8b3cb7c5f51027336592667a4221be3cbe44b  file_indexing.jsonl
+8af8e0363d438eeff958d7e143bc30791eed6540e7ebfa2bd252b612ce4dffd8  media_processing.jsonl
+1511b0487b0aea2dcfec586deb4a933596a9ac1d270958dd5039ecc5776275f8  model_registry.jsonl
+51fb8792c9558f515be96a4d7ede19761a31d9bdbd16592dd793ca750f021852  shared_dotfiles.jsonl
+41a90020a68e09aae6ca594254a40669705dc87ca69bb8502ff2d87619d91107  slack_clone.jsonl
+9f546f5bf15e1f55c472e7e5acd780d6dd5456486b04f0f5d924ebad19234491  tiktok.jsonl
+28bc067e0cccaee252d7826b10af69c6476818dfb462b11a3cd6ac1705594622  user_tracking.jsonl
+a906cba1e04e994578a50d4c7cd55279e1c1f2f60d236aab981edaf1d2bb77f4  web_scraping.jsonl
+0b1e469ad48d93ccfec986f7cbafee43d49afb93bae730437d02c16233e7cfdb  sample.jsonl

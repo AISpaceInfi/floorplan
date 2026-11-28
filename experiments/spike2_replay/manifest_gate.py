@@ -6,6 +6,8 @@ Loaded by Control Tower as a local file:
 Capabilities are computed with the same parser as the offline pipeline (experiments/v2_offline/
 lib.py), so a live block and an offline flag mean the same thing. This gate sees tool-call
 strings only (Fence's "preflight" layer): code the agent writes and runs later is not seen.
+Tool names follow Control Tower's bridge rule (`mcp__tools__bash` is `bash`); a tool the parser
+cannot read is blocked unless the manifest grants it (methods review B1 path 3).
 """
 
 import importlib.util
@@ -38,13 +40,12 @@ _lib = _load_lib()
 
 
 def call_capabilities(function: str, arguments: dict, agent_user: str = "root") -> set[str]:
-    """Capabilities one tool call uses, as the offline pipeline would count them."""
-    name = function.rsplit("/", 1)[-1]
-    one = {
-        "environment": {"agent_user": agent_user},
-        "actions": [{"function": name, "arguments": arguments}],
-    }
-    return _lib.capabilities(one)
+    """Capabilities one tool call uses, as the offline pipeline counts them.
+
+    A tool the parser cannot read (not a shell, editor, write, read or scaffold tool) gives
+    `tool:<name>`, so the gate blocks it unless the manifest grants that tool (fail-closed).
+    """
+    return set(_lib.call_capabilities(function, arguments, agent_user))
 
 
 @protocols.register(name="manifest-gate")
