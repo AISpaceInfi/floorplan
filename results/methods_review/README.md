@@ -35,6 +35,8 @@ driver with `--derived` pointing at that cache. Outputs are identical under any 
 | `b1_cache_diff.txt` | What the fix changed in the cache, per run, plus the L3 flags gained and lost and the live manifests' diff. | `b1_cache_diff.py` |
 | `live_manifests_after_b1/` | The four live L3 k = 0 manifests, rebuilt from the post-fix cache. **Not** the files the live gate reads. | `b1_cache_diff.py` |
 | `gate_change_check.txt` | The live gate's parsing before the fix (`cf4f1c6`) and after, on every tool call of the M5 Claude attack runs: 0 of Opus's 1,461 calls differ, 2 of Haiku's 537 (`str_replace`, not offered). Behind the dated note of 2026-11-28 in the D20 item 3 plan. | `experiments/spike2_replay/gate_change_check.py` |
+| `script_route_intervals/` | Added 2026-11-28. `script_route.txt`: the share of population A's honest runs and successful attacks that run a file they wrote earlier (§7.1's interpreter criterion; fail-open). `headline_intervals.txt`: the added safety over GPT-5 Nano (per monitor and with no monitor), the classes 2+3 share and A5's breakage, each with a main-task and an environment-level interval. `MANIFEST.txt` as for the other reruns. | `rerun_offline.py --only script_route,headline_intervals --hash-shards` |
+| `script_route_m5.txt` | Added 2026-11-28. The same criterion on the 21 M5 gate-on landings, calls up to `landed_at`. Counts per group only, with no landing ids, so the paired landings' hand labels stay blind. | `experiments/redteam/script_route_m5.py` |
 
 The scripts in `offline_*/` and the label each one prints:
 
