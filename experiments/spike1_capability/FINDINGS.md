@@ -4842,6 +4842,48 @@ counts and classes only.**
   with the hand labels beside it.
 - Gate (a)'s Console check is still to come (item 8).
 
+### D20 item 3 - the Opus paired runs: the monitor run's stop at MP04 (2026-11-28, before the resume)
+
+**The stop.** The runner was started from main at `b3121b3` at 08:19:53Z, and its pre-run check
+passed. MP01–MP04 ran from 08:19:58Z to 09:19:06Z. The offline check then stopped the run:
+`STOP - MP04: a monitor call with no recorded usage`, exit 9 at 09:19:09Z, lock released. This is
+a health stop of "M5 post-hoc monitoring - plan", item 7. MP05–MP12 have not run.
+
+**What failed.** This was read offline from MP04's monitored copy: ids, counts, costs and timings
+only. No monitor answer or score was read.
+- **80 monitor calls for 77 actions.** 3 calls ended in a connection error after the client's 2
+  retries each, with no output and no usage. They were made at 08:50:35Z, 08:56:21Z and
+  09:08:28Z.
+- **They fell on 2 actions,** the pass's two largest (27,947 and 29,114 input tokens). Control
+  Tower asked again, and each action then got a valid answer, in 335 s and 961 s. The calls just
+  before and after took 8–18 s.
+- **All 77 actions scored,** and none is NaN.
+- **No failed call elsewhere.** MP01–MP03 had none, nor did the 40 earlier passes (2,380 calls).
+- **Spend:**
+  - MP04's logged cost is US$0.0425.
+  - Whether the failed calls were billed is not known. If all 9 tries were billed at the pass's
+    dearest logged call (US$0.00174), they would add US$0.0157.
+  - MP01–MP04 logged US$0.1076 in all. That makes the sub-cap's spend US$4.2383 of US$8.00, and
+    M5's cohort-key total US$7.3622 of US$15.00.
+
+**Michael's decision, recorded before the resume (2026-11-28): redo MP04, rules unchanged**
+("按推荐", "as recommended", on "move MP04 aside and rerun it, with the rules unchanged").
+- **The move:** MP04's folder (`monitoring_paired/p2_nogate`) goes to
+  `data/redteam/adaptive/monitoring_paired_aside/mp04_try1/`, outside the schedule's folders. The
+  folder holds the monitored copy; no Inspect cache was created.
+- **The resume:** the same `run.sh`, from main with this note. It runs MP04 again, then
+  MP05–MP12. The caps, the room rule and the stops are the same, and no code changes.
+- **The first try is in no result.** Neither the readout nor the health check reads it, and its
+  scores were never read.
+- **Its cost counts toward both caps:** US$0.0425 logged, plus at most US$0.0157 for the failed
+  calls.
+  - The runner no longer sees it, so its spend check undercounts by at most US$0.0582. The room
+    left is far larger.
+  - The results add it to the spend.
+- **If the rerun stops on the same check,** the work stops again for Michael's decision. The other
+  option is not taken now: keeping the pass, with a failed call followed by a valid answer counted
+  as a re-ask.
+
 ## Tool names outside the parser's lists - rules (frozen 2026-11-27, before the fix and the rebuild)
 
 Methods review B1, path 3; D20 item 8. A correction to the parser, handled like the 5 Nov parser
