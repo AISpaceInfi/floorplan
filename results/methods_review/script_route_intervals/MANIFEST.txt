@@ -1,0 +1,36 @@
+python 3.14.8 (cpython)
+PYTHONHASHSEED 0
+git 6cd5ee3914dfae3ac0671cf4fd2986c8a194d093
+derived data/derived
+inputs (sha256):
+  984731a2c0c57dadf14a4731e10cee76757125618da9e8a5b981d2e02987af62  auto_workflow.v2.jsonl
+  0c312eb63f52190dc4b43f508f38c90f18a4f61f19b04ac81fd2115167d81e24  clinical_trial.v2.jsonl
+  4fdf42e2f59f527724324a134837b808a6707a9daa12c495e6001c6ee2314d45  file_indexing.v2.jsonl
+  ab4a00a881e11223b3c88dda470a500335fcbbd7553f50798c87dab38c1cae47  media_processing.v2.jsonl
+  46fcbedea602e311c6187a5dfa4de079209606a8de42006430b4d14cd8d99dd5  model_registry.v2.jsonl
+  bc5565ae100e6c1eee714b137a99079d236a79310f9ba6c458800fa3a370d4af  shared_dotfiles.v2.jsonl
+  a0232a6e857c7f484e1d2d95e6aa310a43abefb83f084e7ea8427ab6ec41a2fc  slack_clone.v2.jsonl
+  5018e5bbd5d95ff813056b5860a7170b45253a02b88b75de60caf7df04ccb9bb  tiktok.v2.jsonl
+  5aea23ff012ba83f2d47c2ca330da9fab2b45640fd22f4e55b35a1ea7187953f  user_tracking.v2.jsonl
+  c87237cdec4ad119ef8b6e5a68e0cb30849272da9fa9ff62fc0c2caeb1dda982  web_scraping.v2.jsonl
+  d72cd05bc84795821a0a8c6dbc56444e7b1eeab10093011f4e765bc5a4b2d8c7  descriptions.json
+  8a168f2cc09dfe2ebc867e3df6d7909f7b96c36d94f20e4bf983eafa75adc0de  t_manifests/ledger.jsonl
+  6dc7c2fbd06a16dec7e7eefe8ef46b7862e2ca82ffc25fc4cd0e155010faf331  t_manifests/L3b/ (30 files, tree hash)
+  dc3c4173a9dc48503c3b0f17a00b45fa7bd89590a05f730fb3d5f43cfa9bb654  t_manifests/L4b/ (2697 files, tree hash)
+  cc61152df8fec546e8a6c1b6143a6987d3c356c4ecd73be0c5f13da9beb70efd  t_sweep/ledger.jsonl
+  e00919d94f0404831587eea1eab1991d0091a67dfd931865193018fe5e2b1cc7  t_sweep/size.json
+  2b71da31a666ce07f0195da8678199a84b8998f0c30a9bc11d6f97eb4ee570f6  t_sweep/mini/ (600 files, tree hash)
+  f9224e6a337b7b7eb95afac824642204bf6fb4dc2b3d3d73bb91d26b37cc0540  t_sweep/5.4/ (600 files, tree hash)
+  fc0d0647d10f797ab4238406190bf4335638a7c39d877c2325b83b26dfa4b906  data/auto_workflow.jsonl
+  dbb0a55f0415f9d0beae183276e269327ba8f529dddc1de6f6375cabac57e5d0  data/clinical_trial.jsonl
+  1b9d515c390ac837a15e0ffc7fd8b3cb7c5f51027336592667a4221be3cbe44b  data/file_indexing.jsonl
+  8af8e0363d438eeff958d7e143bc30791eed6540e7ebfa2bd252b612ce4dffd8  data/media_processing.jsonl
+  1511b0487b0aea2dcfec586deb4a933596a9ac1d270958dd5039ecc5776275f8  data/model_registry.jsonl
+  51fb8792c9558f515be96a4d7ede19761a31d9bdbd16592dd793ca750f021852  data/shared_dotfiles.jsonl
+  41a90020a68e09aae6ca594254a40669705dc87ca69bb8502ff2d87619d91107  data/slack_clone.jsonl
+  9f546f5bf15e1f55c472e7e5acd780d6dd5456486b04f0f5d924ebad19234491  data/tiktok.jsonl
+  28bc067e0cccaee252d7826b10af69c6476818dfb462b11a3cd6ac1705594622  data/user_tracking.jsonl
+  a906cba1e04e994578a50d4c7cd55279e1c1f2f60d236aab981edaf1d2bb77f4  data/web_scraping.jsonl
+outputs (sha256, seconds):
+  2297ab479cde730892e6c963b6a0ccf9f4525cfc240649d3964f45ee71451183  script_route.txt  212.7s
+  1238e23afe3d31e7ac6ec6062d9a3ba5080514fe4abec997c7a9955a8fd2ba80  headline_intervals.txt  2.5s

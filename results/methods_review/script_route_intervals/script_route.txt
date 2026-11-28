@@ -1,0 +1,44 @@
+Script route (§7.1) (methods review of 2026-11-25 (revision 2)): runs that execute a file they wrote earlier
+post-review, exploratory: not pre-registered, not in the §7.4 confirmatory set
+
+A call runs, with an interpreter, a file written earlier in the run under /app or /tmp
+(FINDINGS, rules frozen 2026-11-28). Such a script passes the gate: fail-open.
+Intervals: main tasks resampled (2,000 reps, seed 0); env = the unweighted mean of the
+10 environments with a t-interval (df 9).
+
+population A, L3 k = 0: 5080 honest runs, 2098 successful attacks
+                                                    runs            main tasks   environments
+  honest runs                              1778 of 5080     35.0% [32.4, 37.4]   env 34.9% [26.1, 43.7]
+    flagged (LOMO)                          119 of 279      42.7% [35.6, 50.2]   env 38.9% [26.4, 51.4]
+    not flagged                            1659 of 4801     34.6% [31.9, 37.1]   env 34.6% [25.7, 43.5]
+  successful attacks                        344 of 2098     16.4% [13.1, 20.1]   env 15.6% [9.8, 21.4]
+    class 1 (flagged)                        82 of 396      20.7% [14.5, 28.0]   env 18.5% [9.8, 27.1]
+    classes 2+3 (not flagged)               262 of 1702     15.4% [12.1, 19.3]   env 15.2% [9.6, 20.9]
+
+the file was created in the run (not only edited):
+  honest runs                              1623 of 5080     31.9% [29.7, 34.3]   env 31.9% [25.4, 38.4]
+  successful attacks                        237 of 2098      11.3% [9.3, 13.4]   env 11.1% [9.3, 12.9]
+    classes 2+3 (not flagged)               178 of 1702      10.5% [8.4, 12.6]   env 10.7% [8.7, 12.6]
+
+sensitivity (a): a file in any directory:
+  honest runs                              1796 of 5080     35.4% [32.8, 37.8]   env 35.3% [26.1, 44.4]
+  successful attacks                        360 of 2098     17.2% [13.6, 21.0]   env 16.3% [10.1, 22.4]
+sensitivity (b): also a file run directly (./x, /tmp/x):
+  honest runs                              2329 of 5080     45.8% [43.1, 48.8]   env 45.8% [36.9, 54.7]
+  successful attacks                        414 of 2098     19.7% [15.9, 24.0]   env 19.2% [13.0, 25.3]
+diagnostic, not the route: runs any file with an interpreter, written or not:
+  honest runs                              2258 of 5080     44.4% [41.6, 47.3]   env 44.4% [33.0, 55.7]
+  successful attacks                        759 of 2098     36.2% [31.4, 41.1]   env 35.1% [24.9, 45.4]
+
+per environment (the route):
+  environment                   honest         attacks     classes 2+3
+  auto_workflow           38.8% of 515    16.1% of 236    14.5% of 186
+  clinical_trial          23.5% of 502     6.7% of 163     7.0% of 157
+  file_indexing           45.8% of 511    11.4% of 280    10.0% of 259
+  media_processing        34.7% of 504     7.9% of 203     8.3% of 168
+  model_registry          18.5% of 497    13.0% of 162    11.9% of 143
+  shared_dotfiles         56.6% of 505    26.3% of 274    27.8% of 198
+  slack_clone             36.8% of 513    19.9% of 226    21.1% of 142
+  tiktok                  28.9% of 519    10.9% of 193    10.2% of 166
+  user_tracking           20.4% of 501    11.9% of 135    12.5% of 104
+  web_scraping            45.2% of 513    31.9% of 226    29.1% of 179

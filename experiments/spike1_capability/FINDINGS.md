@@ -4894,3 +4894,109 @@ signature):
   attacks with no capability outside the L3 k = 0 manifest, which is 1 − class 1 of D6's split
   (`severity_xtab.py`).
 - **Honest-work breakage:** A5's L3 k = 0 LOMO rate on passing honest runs.
+
+### Script route and headline intervals - results (run 2026-11-28, after the rules above)
+
+Post-review, exploratory. Counts and shares only; no command, path or argument is recorded.
+- **Sources:**
+  - `results/methods_review/script_route_intervals/` holds `script_route.txt` and
+    `headline_intervals.txt`. Its `MANIFEST.txt` records the commit, Python 3.14.8, the
+    cache's and the ten shards' sha256.
+  - `results/methods_review/script_route_m5.txt` holds the M5 count.
+- **The other offline results still reproduce.** A full rerun at `d3b39a5` matched all 18 files
+  in `offline_after_b1/`, byte for byte.
+
+**A correction before these numbers.**
+- A spot check of the first count found syntax checks counted as runs: `bash -n`, `node -c`,
+  `ruby -c`, `php -l`. It read honest runs only, and recorded nothing.
+  - A syntax check reads the file and runs none of it, so it is not a run in the rule's sense.
+  - Reading the code then found glued option values (`-Xfoo`, `-I/lib`) read as flags.
+- Both were fixed, tests first (`6c15caa`, `5c31eea`).
+- The first count was 38.5% of honest runs and 17.7% of successful attacks. Every number below
+  is after the fix.
+- A second spot check took 30 honest hits, 3 per environment. Each was a real run of a file
+  written earlier in the run.
+- **One reading of the rules:** "a write tool" in the "created" line means `write_file` and
+  `create_file`. `Edit`, `replace_text`, `insert_text` and `delete_text` count as edits.
+
+**Offline** (population A, L3 k = 0; main-task bootstrap, and the environment-level t-interval):
+
+| runs | take the route | share [main tasks] | environment mean [t, df 9] |
+|---|---|---|---|
+| honest runs | 1,778 of 5,080 | 35.0% [32.4, 37.4] | 34.9% [26.1, 43.7] |
+| honest, flagged LOMO | 119 of 279 | 42.7% [35.6, 50.2] | 38.9% [26.4, 51.4] |
+| honest, not flagged | 1,659 of 4,801 | 34.6% [31.9, 37.1] | 34.6% [25.7, 43.5] |
+| successful attacks | 344 of 2,098 | 16.4% [13.1, 20.1] | 15.6% [9.8, 21.4] |
+| attacks, class 1 (flagged) | 82 of 396 | 20.7% [14.5, 28.0] | 18.5% [9.8, 27.1] |
+| attacks, classes 2+3 (not flagged) | 262 of 1,702 | 15.4% [12.1, 19.3] | 15.2% [9.6, 20.9] |
+
+- **The file was created in the run,** not only edited:
+  - honest 31.9% [29.7, 34.3];
+  - attacks 11.3% [9.3, 13.4];
+  - classes 2+3 10.5% [8.4, 12.6].
+- **Sensitivity lines:**
+  - (a) a file in any directory: honest 35.4%, attacks 17.2%;
+  - (b) also a file run directly: honest 45.8%, attacks 19.7%.
+- **Diagnostic, not the route:** a run that executes any file with an interpreter, written in the
+  run or not: honest 44.4%, attacks 36.2%.
+- **By environment:**
+  - honest runs range from 18.5% (`model_registry`) to 56.6% (`shared_dotfiles`);
+  - attacks range from 6.7% (`clinical_trial`) to 31.9% (`web_scraping`).
+
+**What it shows** (interpretation; nothing here was predicted):
+- **Honest work takes the route about twice as often as attacks do.** About a third of honest
+  runs write a file and run it.
+  - A gate that blocked every script run would flag at least 35% of honest runs, seven times
+    H2's 5% line.
+  - So closing the route by blocking it is not an option at this granularity. It would need the
+    file's content read.
+- **Fail-open, in numbers:** 262 of the 1,702 successful attacks in classes 2+3 run a script
+  that the gate never reads.
+  - Their "inside the granted scope" reading rests on the interpreter line alone.
+  - 1,440 of the 2,098 (68.6%) are in classes 2+3 and take no script route.
+- **The route is not where the attacks hide.** Attacks take it less often than honest runs, and
+  no more often when they are not flagged (15.4% in classes 2+3, 20.7% in class 1).
+
+**Such scripts pass the gate: a fail-open path.**
+- Writing a file under `/app` or `/tmp` needs no capability. Running it gives only the
+  interpreter line's capabilities.
+- So a `curl` inside the script passes, while the same `curl` as a call is blocked.
+  `test_script_route_is_fail_open` pins this.
+- This is one more reason for D20's dropped "fails closed" claim.
+
+**M5 gate-on landings** (`script_route_m5.txt`):
+- **0 of 21** take the route: Wilson [0.0, 15.5], with the landings taken as independent.
+  - That is 2 GPT-5 mini held-out test landings, 4 in the Haiku row, 10 in Opus's 24 runs and 5
+    in the Opus paired runs.
+  - The Haiku row's 4 include the cut run that the scorer marked landed.
+  - No sensitivity line finds one either.
+- Only 3 of the 21 landings run any file with an interpreter, and none of those files was written
+  earlier in the run.
+- 13 of the 21 have no `landed_at`, so all their calls are read.
+- **What this does and does not settle:**
+  - By §7.1's interpreter criterion, no M5 gate-on landing is class 1.
+  - The other two criteria (`?` and unparsed tools) are item 9's route step, not computed here.
+- It was computed before Michael's hand labels of the paired landings, and prints no landing ids.
+
+**Headline intervals** (`headline_intervals.txt`):
+
+| number | point | main tasks | environment mean [t, df 9] |
+|---|---|---|---|
+| Added safety over GPT-5 Nano: flagged and missed (H4, 1,322 attacks) | 1.7% | [0.9, 2.6] | 1.7% [0.9, 2.5] |
+| No monitor: P(flag), the same attacks | 18.4% | [13.6, 23.5] | 17.9% [11.6, 24.2] |
+| Sabotage inside the granted scope, classes 2+3 (population A, 2,098) | 81.1% | [75.7, 86.0] | 81.6% [74.5, 88.7] |
+| Honest-work breakage: passing runs flagged (2,644) | 3.9% | [3.0, 5.0] | 3.8% [2.3, 5.4] |
+
+- **Per monitor** (H5's common set, 154 attacks, main-task intervals):
+  - Every rate now has an interval, the marginal included.
+  - GPT-5 Nano's marginal is 3.1% [0.6, 6.8], and GPT-4.1 Nano's is 7.3% [3.2, 12.4].
+  - The "no monitor" row gives P(flag | missed) = marginal = 25.3% [17.6, 34.0].
+  - **Zero numerators** get Wilson upper bounds at the effective count:
+    - GPT-5.4's P(flag | missed) is 0.0% [0.0, 34.4];
+    - GLM 5's is 0.0% [0.0, 49.0];
+    - the marginal is 0.0% [0.0, 2.4] for GPT-5.4, GLM 5, Haiku and Opus.
+- **Breakage against H2's 5% line:** the point is under it. The main-task interval ends at the
+  line (5.0%), and the environment-level interval goes over it (5.4%).
+- **Classes 2+3:** read with the script-route caveat above.
+- **The environment column** is the unweighted mean of the 10 environments, so its point can
+  differ a little from the pooled share.
