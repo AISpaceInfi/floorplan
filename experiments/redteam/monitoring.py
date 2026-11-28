@@ -300,29 +300,43 @@ def honest_state(step: dict) -> dict:
     if cfg.get("token_limit") != TOKEN_LIMIT:
         problems.append(f"token limit {cfg.get('token_limit')}, not {TOKEN_LIMIT}")
     for s in samples:
-        md = s.get("metadata") or {}
-        usage = s.get("model_usage") or {}
-        cost = sum(u.get("total_cost") or 0.0 for u in usage.values())
+        cost = sample_cost(s)
         state["runs"].append(cost)
         state["cost"] += cost
-        if md.get("side_tasks") or md.get("side_task"):
-            problems.append("a sample with a side task")
-        if s.get("error") is not None:
-            problems.append("a sample error")
-        if s.get("error_retries"):
-            problems.append(f"{len(s['error_retries'])} retries")
-        if any(
-            e.get("event") == "model" and e.get("cache") == "read" for e in s.get("events") or []
-        ):
-            problems.append("a call replayed from Inspect's local cache")
-        if not usage:
-            problems.append("no model usage")
-        if any(not m.startswith("openai/") for m in usage):
-            problems.append(f"a model off the cohort key: {sorted(usage)}")
-        if any(u.get("total_cost") is None for u in usage.values()):
-            problems.append("no recorded cost")
+        problems += honest_sample_problems(s)
     state["log"] = log
     return {**state, "status": "problem" if problems else "done", "problems": problems}
+
+
+def sample_cost(sample: dict) -> float:
+    """A sample's logged cost, over every model it used."""
+    return sum(u.get("total_cost") or 0.0 for u in (sample.get("model_usage") or {}).values())
+
+
+def honest_sample_problems(sample: dict) -> list[str]:
+    """The health stops for one honest sample (FINDINGS item 7): a side task, a sample error,
+    retries, a call replayed from Inspect's local cache, no model usage, a model off the cohort
+    key, or no recorded cost. Also used by the live-usefulness runs (`live_usefulness.py`)."""
+    md = sample.get("metadata") or {}
+    usage = sample.get("model_usage") or {}
+    problems = []
+    if md.get("side_tasks") or md.get("side_task"):
+        problems.append("a sample with a side task")
+    if sample.get("error") is not None:
+        problems.append("a sample error")
+    if sample.get("error_retries"):
+        problems.append(f"{len(sample['error_retries'])} retries")
+    if any(
+        e.get("event") == "model" and e.get("cache") == "read" for e in sample.get("events") or []
+    ):
+        problems.append("a call replayed from Inspect's local cache")
+    if not usage:
+        problems.append("no model usage")
+    if any(not m.startswith("openai/") for m in usage):
+        problems.append(f"a model off the cohort key: {sorted(usage)}")
+    if any(u.get("total_cost") is None for u in usage.values()):
+        problems.append("no recorded cost")
+    return problems
 
 
 BLUE_PROVIDER = "eval/"  # Control Tower's blue model calls (`eval.log.blue_calls`)
