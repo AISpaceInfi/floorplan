@@ -55,6 +55,9 @@ JOBS = {
     "review_checks": (V2 / "review_checks.py", "derived", []),
     "prefix_join_audit": (V2 / "prefix_join_audit.py", "derived", ["SHARDS"]),
     "tool_inventory": (V2 / "tool_inventory.py", "none", ["SHARDS"]),
+    # added 2026-11-28 (FINDINGS, "Script route and headline intervals - rules")
+    "script_route": (V2 / "script_route.py", "derived", ["SHARDS"]),
+    "headline_intervals": (V2 / "headline_intervals.py", "derived", []),
 }
 
 

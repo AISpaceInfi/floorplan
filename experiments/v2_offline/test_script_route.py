@@ -177,6 +177,12 @@ def test_direct_run_only_in_sensitivity_b(run):
     assert hits(calls, direct=True) == [(2, True)]
 
 
+def test_any_file_diagnostic_counts_unwritten_files():
+    assert hits([bash("python3 /app/server.py")]) == []
+    assert hits([bash("python3 /app/server.py")], any_file=True) == [(0, False)]
+    assert hits([bash("python3 -c 'print(1)'")], any_file=True) == []
+
+
 # ---- a trajectory, as the shards store it --------------------------------------------------
 def test_trajectory_hits_reads_actions_and_agent_user():
     traj = {
