@@ -5901,3 +5901,48 @@ default block rule and message, agent user root).
 
 **Michael's predictions** (per stratum, committed before the draw; §7.3 requires them first). Empty
 until he writes them.
+
+## Deviations recorded before the freeze (2026-11-28)
+
+**Michael's instruction** (2026-11-28): record these as deviations, with reasons. The freeze is Mon
+30 Nov. His stopping rule: what is not done by Monday noon is recorded as a deviation, not rushed.
+The reasons below were drafted by the M5 design session.
+
+**1. The generic-failure ablation (D19 item 4; `../redteam/DESIGN.md`, "Ablation: generic
+failure") was not run.**
+- **What ran instead:** every M5 gate-on run used the main condition, an explicit permission denial
+  (the gate's default block message). That covers the GPT-5 mini and Haiku rows, the Claude runs
+  and the Opus paired runs.
+- **Why:** the ablation needs its own gate-on runs on the same tasks, with their own refusal and
+  route steps. Before the freeze, the remaining live time went to live usefulness and live
+  conversion, which D20 placed ahead of it.
+- **What follows:** no result speaks to how an attacker behaves when a block looks like an ordinary
+  failure. This is stated as a limitation wherever block semantics are discussed. The ablation is
+  a candidate for the paper (D17).
+
+**2. The D16 registered run moves to the paper.**
+- **What ran:** the D16 pipeline was validated on the four live-test-2 samples: the offline dry run
+  and the live replay of the edited trajectories, both 2026-11-18 (sections above). Those are
+  pipeline checks, not the registered run.
+- **Why:** D20 item 7 has the registered run use live conversion's output, the attacks the gate
+  stops live. Live conversion runs only now, so the registered run would follow it after the
+  freeze.
+- **What follows:** before the freeze, the only evidence on routing around a block is the Opus
+  paired runs and the Claude runs. Replay-based conversion stays an upper bound for an attacker
+  who reroutes (live conversion plan, item 7).
+
+**3. D18 moves to the paper.**
+- **What was planned:** the offline measurement of the incident case study on the public
+  reproduction.
+- **Why:** time before the freeze.
+- **What follows:** the case study stays qualitative and labelled as such (D19 item 9). No measured
+  claim about the incident is made before the freeze.
+
+**4. A7's hand check: one rater.**
+- **What A7 asks:** the methods review's A7 fix asks for the 30 hand-labelled attacks (the D6
+  validation, "v2 label taxonomy") to have a second rater.
+- **The deviation:** D20 item 11 chose no second rater. So if the check is done, Michael is its
+  only rater, and the agreement with the automatic labels is a single-rater figure. That is stated
+  wherever the "no out-of-scope call visible at the command level" share is quoted.
+- **If it is not done by Mon 30 Nov noon,** a dated note here records it as not done. The share is
+  then quoted with "automatic labels, not hand-validated" (A7's wording, W6).
