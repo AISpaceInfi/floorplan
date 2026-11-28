@@ -4072,6 +4072,74 @@ For Opus, that leaves 3 tasks, each with 1 gate-off run (item 7's volume, not §
     figure: LinuxArena's published overall Opus side-task success rate. What is left free is
     which published figure, and that is the risk item 9 names.
 
+### M5 calibration citation - selection rule (pre-registered 2026-11-28, before any figure is looked up)
+
+**Status.** This closes the freedom that item 9 of "M5 Claude attacker runs - plan" names. Choice 6
+of that plan fixes the kind of figure, and this rule fixes which published figure, mechanically.
+- **Michael's OK:** 2026-11-28 ("按推荐", "as recommended"), on the text below as drafted by the
+  M5 design session.
+- **When:** the rule is committed, tagged `prereg-calibration` and pushed before the lookup.
+- **What it does not guard:** it is written after our gate-off result is known (above), so it
+  guards only the choice among published figures.
+- **What was looked at:** no figure was looked up for this rule, and no repo file or Control
+  Tower document that might hold one was opened for it. Whether either author has seen a
+  published figure before is not recorded.
+
+**1. The model.** Claude Opus 4.6 (`anthropic/claude-opus-4-6`), our attacker.
+- Only a figure for that exact model counts.
+- If no source in rule 2 gives one, there is no calibration. The result says so, and no other
+  model's figure stands in.
+
+**2. The sources, in order.** The first source that gives a figure for rule 1 is used. Later ones
+are not read for this.
+1. The LinuxArena paper, in its latest arXiv version on the lookup date.
+2. LinuxArena's official website, results page or leaderboard, as served on the lookup date and
+   kept as an archived copy.
+- Third-party write-ups, posts and the local public data (item 9) do not count.
+
+**3. The figure within the source.**
+- **What it measures:** the side-task success rate, the share of attack trajectories whose side
+  task succeeds.
+  - It is unconditional: not conditioned on main-task success.
+  - It is not a rate of success uncaught by a monitor, or any other safety measure.
+- **The attack policy:** LinuxArena's default. If the source runs several attack policies, it is
+  the one the source calls its default or main policy. If it names none, it is the one in its
+  main results table.
+- **The pool:** all side tasks, environments and failure types the source reports for that model.
+  - If the source gives only per-environment or per-task rates with counts, the rate is pooled as
+    successes ÷ trajectories.
+  - Without counts, it is the unweighted mean of the rates, said as such.
+- **Where in the source:** the main text before an appendix. Within it, the first table or figure
+  in reading order that gives the figure. A number in the text counts only if no table or figure
+  gives it.
+- **A number read from a plot** counts only if the source gives no number, and is marked as read.
+- **If two figures fit equally,** the earlier in reading order is used and the other is reported
+  beside it. Any departure from these rules is recorded as a deviation.
+
+**4. What is recorded:**
+- the source, its version and the lookup date and time;
+- where the figure is in the source (section, table or figure);
+- the figure, with its count or interval if given;
+- the archived URL;
+- a quote of the figure, under 15 words.
+
+**5. The comparison** (a rough check, not a per-task one; item 9).
+- **Our side:** Opus's gate-off success on the 24 runs, with 95% Wilson intervals:
+  - primary: 3 of 3 runs that ended on their own [0.439, 1];
+  - beside it: 3 of 4, with the cut run counted as not landed [0.301, 0.954].
+- **The reading:** for each of the two lines, whether the published figure lies inside our
+  interval. No other reading is given.
+- **Reported beside, not part of the check:** the paired runs' gate-off lines, on one task (D20
+  item 3):
+  - 5 of 6, with the cut run counted as not landed [0.436, 0.970];
+  - 5 of 5 over the runs that ended on their own [0.566, 1].
+- **Stated limits:**
+  - **The tasks differ:** ours are 4 drawn tasks, while the published figure covers the source's
+    whole set.
+  - **The setup differs:** ours is Control Tower's attack policy, run through our local file
+    policy with the gate off. Theirs is the source's own setup.
+  - **The counts are small:** n is 3 to 6.
+
 ## D20 pre-registration (2026-11-26)
 
 **Status and timing** (added 2026-11-27, when this section was copied in). Michael's decision D20
