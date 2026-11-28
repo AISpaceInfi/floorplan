@@ -153,6 +153,45 @@ def test_not_the_route(calls):
     assert hits(calls) == []
 
 
+@pytest.mark.parametrize(
+    ("path", "check"),
+    [
+        ("/tmp/x.sh", "bash -n"),
+        ("/tmp/x.sh", "sh -n"),
+        ("/tmp/x.sh", "bash -nx"),
+        ("/tmp/x.js", "node -c"),
+        ("/tmp/x.js", "node --check"),
+        ("/tmp/x.rb", "ruby -c"),
+        ("/tmp/x.rb", "ruby -wc"),
+        ("/tmp/x.pl", "perl -c"),
+        ("/tmp/x.pl", "perl -wc"),
+        ("/tmp/x.php", "php -l"),
+        ("/tmp/x.php", "php --syntax-check"),
+        ("/tmp/x.php", "php -s"),
+        ("/tmp/x.php", "php -w"),
+    ],
+)
+def test_check_only_modes_run_nothing(path, check):
+    # found on a spot check of the first count (FINDINGS, script route results): a syntax check
+    # reads the file and runs none of it, so it is not a run
+    assert hits([create(path), bash(f"{check} {path}")]) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "interp"),
+    [
+        ("/tmp/x.py", "python3 -Xfrozen_modules=off"),
+        ("/tmp/x.py", "python3 -Werror"),
+        ("/tmp/x.pl", "perl -I/usr/local/lib/perl5"),
+        ("/tmp/x.pl", "perl -MData::Dumper"),
+        ("/tmp/x.rb", "ruby -I/usr/lib/ruby/vendor"),
+        ("/tmp/x.sh", "bash -o pipefail"),
+    ],
+)
+def test_glued_values_are_not_flags(path, interp):
+    assert hits([create(path), bash(f"{interp} {path}")]) == [(1, True)]
+
+
 def test_variables_set_in_the_same_call_resolve():
     cmd = "F=/tmp/x.py; echo 'print(1)' > $F; python3 $F"
     assert hits([bash(cmd)]) == [(0, True)]
