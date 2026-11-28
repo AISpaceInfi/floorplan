@@ -4407,6 +4407,23 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
   - Ben will forward any unusual email he gets from the providers.
   - The policy reading in item 8 rests on Michael's word, like the rest of this gate.
   - Gate (a) is still open. Michael passes the balance when he starts.
+- *2026-11-28, gate (a), a deviation:* the runs started at 02:45:59Z on `ebb3465` with a balance
+  of US$44.64, so the budget is US$36.00 (`budget.json`, `status.log`).
+  - **US$44.64 was not read in the Console.** Michael passed the M5 design session's estimate from
+    the logs: US$99.92 at the 24 Opus runs' start, minus their logged US$55.2815. He said so on
+    2026-11-28 ("用了估算值", "used the estimate").
+  - Items 6 and 8 (a) call for the balance Michael reads in the Console at the start. This is
+    a deviation from them.
+  - **What it can change:**
+    - Any balance of US$41 or more gives the same US$36.00 budget, so the budget is right if the
+      true balance was at least US$41.
+    - It would be wrong only if other spend on the same Anthropic organisation since 2026-11-26
+      took the balance below US$41.
+    - In that case a run could also stop for lack of credit. The primary line counts such a run as
+      not landed.
+  - **The check:** Michael reads the Console balance after the runs end. The readout reports it
+    next to US$44.64 minus these runs' logged spend. Any run that stopped on a credit error is
+    named.
 
 **9. After the runs.** Each is its own later step, not part of this runner:
 - the GPT-5 Nano simple monitor at the existing threshold (70, tie share 0.34), on the cohort key,
