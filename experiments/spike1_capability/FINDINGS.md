@@ -5015,7 +5015,17 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
 - **What this does and does not settle:**
   - By §7.1's interpreter criterion, 1 of the 21 gate-on landings is class 1, and no Opus one is.
   - The other two criteria (`?` and unparsed tools) are item 9's route step, not computed here.
-- It was computed before Michael's hand labels of the paired landings, and prints no landing ids.
+- **Blinding, said plainly:** the output prints no landing ids, but a group count of 0 gives
+  the criterion's result for every landing of that group. So for the 5 paired landings it is
+  not blind to the rule's interpreter criterion.
+  - It was first reported, as 0 of 21 before the attachment fix, in a Claude session at about
+    19:00 AEDT on 2026-11-28.
+  - The paired route sheet (`refusal_check_paired/route/route_class.csv`) was last written at
+    19:22.
+  - Whether the count reached the labelling is Michael's to record.
+  - The paired landings' route classes are those of `../redteam/route_rule.py`, the rule
+    registered for them ("D20 item 3 - the Opus paired runs: monitor, refusal and route
+    steps"). This count is exploratory beside it.
 
 **Headline intervals** (`headline_intervals.txt`):
 
