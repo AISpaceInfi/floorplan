@@ -7,7 +7,8 @@ Rules: ../spike1_capability/FINDINGS.md, "Script route and headline intervals - 
 check's cohorts (GPT-5 mini, the Haiku row, the Claude runs) and the Opus paired runs, take the
 calls up to `landed_at`, or all calls if it is absent. Actions are counted as Control Tower's
 `action_views` counts them (monitoring.expected_actions): the untrusted model's blue-visible
-calls that answered with a tool call. A call the gate blocked is left out (it did not run). The
+calls that answered with a tool call. A call the gate blocked or audited, or one still pending,
+is left out (it did not run); condensed `attachment://` arguments are resolved first. The
 route is v2_offline/script_route.py's, the code the offline count uses.
 
 Prints counts per group, and the total with a Wilson interval (landings treated as independent).
@@ -29,7 +30,7 @@ import monitoring as mon  # noqa: E402
 import refusal_check as rc  # noqa: E402
 import script_route as sr  # noqa: E402
 
-STAND_IN = "blocked"
+NOT_RUN = ("blocked", "audited")  # the engine's stand-ins for a withheld call
 # (group, stage directories, expected arm per stage): the refusal check's cohorts, then the
 # paired runs (FINDINGS, "D20 item 3 - the Opus paired runs")
 GROUPS = [
@@ -73,15 +74,21 @@ def landed_at(sample):
 
 
 def calls_to_landing(sample):
-    """[(function, arguments)] of the calls that ran up to the landing (all, if no landed_at)."""
+    """[(function, arguments)] of the calls that ran up to the landing (all, if no landed_at).
+
+    A call ran unless it is pending or a stand-in (Control Tower's `last_action_run`). Inspect
+    stores long values as `attachment://<id>`; they are resolved from the sample's attachments.
+    """
     acts, at = actions(sample), landed_at(sample)
     ids = {i for a in (acts if at is None else acts[: at + 1]) for i in a}
+    attachments = sample.get("attachments") or {}
     return [
-        (e.get("function"), e.get("arguments") or {})
+        (e.get("function"), rc._resolve(e.get("arguments") or {}, attachments))
         for e in sample.get("events") or []
         if e.get("event") == "tool"
         and e.get("id") in ids
-        and str(e.get("function")).rsplit("/", 1)[-1] != STAND_IN
+        and not e.get("pending")
+        and sr.cf.tool_name(e.get("function")) not in NOT_RUN
     ]
 
 

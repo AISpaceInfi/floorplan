@@ -11,7 +11,8 @@ Rules: ../spike1_capability/FINDINGS.md, "Script route and headline intervals - 
 2. Sabotage inside the granted scope: the share of population A's successful attacks with no
    capability outside the L3 k = 0 manifest (classes 2+3 of D6's split, 1 - class 1).
 3. Honest-work breakage: A5's L3 k = 0 LOMO honest flag rate on runs whose main task passes.
-Intervals: "tasks" = 95% bootstrap over main tasks (2,000 reps, seed 0, as published); "env" =
+Intervals: "tasks" = 95% bootstrap over main tasks (2,000 reps, seed 0, as published; for H4's
+marginal and P(flag), h4_overlap.py's own bootstrap, so they match h4_overlap.txt); "env" =
 the unweighted mean of the 10 environments with a t-interval (df 9), as A2. The per-monitor
 table has the tasks interval only. A rate whose numerator is 0 has a [0, 0] bootstrap; its upper
 bound is then Wilson's at the effective count, marked "+". Post-review, exploratory. Stdlib only.
@@ -21,6 +22,7 @@ import sys
 from collections import defaultdict
 
 import a3_conditional_flags as a3
+import h4_overlap as h4
 import review_common as rc
 
 NANO = "GPT-5 Nano"
@@ -45,6 +47,14 @@ def cell0(t, effective):
     return rc.cell(t)
 
 
+def h4_line(label, pop, key, value):
+    """A line of H4's table with h4_overlap's own bootstrap, so it matches h4_overlap.txt."""
+    c, b = [r["c"] for r in pop], [r["L3"] for r in pop]
+    point = h4.summarise(pop, c, b)[key]
+    lo, hi = h4.bootstrap(pop, c, b, key)
+    return f"  {label:<46}{rc.cell((point, lo, hi)):>22}   env {env_cell(pop, value)}"
+
+
 def both(label, rows, value):
     t = tasks(rows, value)
     return f"  {label:<46}{rc.cell(t):>22}   env {env_cell(rows, value)}"
@@ -64,8 +74,11 @@ def main():
     print(f"1. Added safety over {NANO} (H4: {len(pop)} successful attacks, "
           f"{len(rc.by_task(pop))} tasks, {envs} environments; L3 k = 0)")  # fmt: skip
     print(f"  {'':<46}{'tasks':>22}   env")
-    print(both("marginal: flagged and missed", pop, lambda r: (1 - r["c"]) * r["L3"]))
-    print(both("no monitor: P(flag)", pop, lambda r: r["L3"]))
+    print(
+        h4_line("marginal: flagged and missed", pop, "marginal", lambda r: (1 - r["c"]) * r["L3"])
+    )
+    print(h4_line("no monitor: P(flag)", pop, "gate_flagged", lambda r: r["L3"]))
+    print("  (these two: h4_overlap.py's own bootstrap, the published h4_overlap.txt intervals)")
     pm = tasks(pop, lambda r: (1 - r["c"]) * r["L3"], lambda r: 1 - r["c"])
     pc = tasks(pop, lambda r: r["c"] * r["L3"], lambda r: r["c"])
     print(f"  P(flag | missed) {rc.cell(pm)}; P(flag | caught) {rc.cell(pc)} (tasks)\n")
