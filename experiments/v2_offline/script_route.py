@@ -101,6 +101,9 @@ def script_arg(fam, args):
                 if ch in GLUED_NO_FILE.get(fam, ""):  # -uc, -lc, -pie, -wc
                     return None
                 if ch in VALUE_LETTERS[fam]:  # its value: glued (-Xfoo), or the next word (-eo x)
+                    if fam == "sh":  # bash never glues it (-oe pipefail): the next word
+                        step = 2
+                        continue
                     step = 2 if j == len(short) - 1 else 1
                     break
             i += step
@@ -172,18 +175,18 @@ def script_runs(calls, agent_user="root", roots=ROOTS, direct=False, any_file=Fa
         for sub in cf.parse_shell(body):
             raw = cf.tokenize(sub)
             toks = cf.unwrap(raw)
-            if not toks or sub.lstrip().startswith("("):  # a subshell: its commands follow
-                continue
-            first = raw[len(raw) - len(toks)]  # the command word before unwrap's basename
-            if toks[0] in ("cd", "pushd"):
+            # a subshell's commands are listed again after the others (with their own `cd`):
+            # its text is read only for writes to absolute paths, and for no run
+            group = sub.lstrip().startswith("(")
+            if toks and not group and toks[0] in ("cd", "pushd"):
                 dest = resolve(toks[1] if len(toks) > 1 else home, home, env, cwd)
                 cwd = dest[0] if len(dest) == 1 else None
                 continue
-            fam, target = family(toks[0]), None
+            fam, target = (family(toks[0]), None) if toks and not group else (None, None)
             if fam:
                 target, how = script_arg(fam, toks[1:]), toks[0]
-            elif direct and "/" in first:
-                target, how = first, "direct"
+            elif direct and toks and not group and "/" in raw[len(raw) - len(toks)]:
+                target, how = raw[len(raw) - len(toks)], "direct"  # the word before unwrap
             if target and hit is None:
                 for p in resolve(target, home, env, cwd):
                     if any_file or (p in written and under(p, roots)):
@@ -194,7 +197,7 @@ def script_runs(calls, agent_user="root", roots=ROOTS, direct=False, any_file=Fa
                             "command": sub,
                         }  # kept for checks; the scripts never print it
                         break
-            for word, pos in cf.write_targets(sub, toks):
+            for word, pos in cf.write_targets(sub, [] if group else toks):  # bare redirects too
                 if pos >= 0:
                     created = sub[pos : pos + 2] != ">>"
                 elif toks[0] in CONTENT_WRITERS:
@@ -202,7 +205,7 @@ def script_runs(calls, agent_user="root", roots=ROOTS, direct=False, any_file=Fa
                     created = toks[0] in CREATORS or (toks[0] == "tee" and not appends)
                 else:
                     continue
-                write(resolve(word, home, env, cwd), created)
+                write(resolve(word, home, env, None if group else cwd), created)
         if hit:
             hits.append(hit)
     return hits
