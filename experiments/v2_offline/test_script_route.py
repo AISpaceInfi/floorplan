@@ -230,6 +230,22 @@ def test_a_subshell_keeps_its_own_working_directory():
     assert hits([bash("(cd /tmp && echo x > a.py && python3 a.py)")]) == [(0, True)]
 
 
+@pytest.mark.parametrize(
+    "calls",
+    [
+        [bash("(echo x > /tmp/a.py); python3 /tmp/a.py")],  # a subshell's write, then a run
+        [bash("(echo a; echo b) > /tmp/x.sh"), bash("bash /tmp/x.sh")],  # the group's redirect
+        [bash("{ echo a; echo b; } > /tmp/x.sh"), bash("bash /tmp/x.sh")],  # a bare redirect
+    ],
+)
+def test_group_and_bare_redirect_writes_count(calls):
+    assert [c for c, _ in hits(calls)] == [len(calls) - 1]
+
+
+def test_bash_takes_the_value_of_o_from_the_next_word():
+    assert hits([create("/tmp/x.sh"), bash("bash -oe pipefail /tmp/x.sh")]) == [(1, True)]
+
+
 def test_unknown_working_directory_matches_no_relative_path():
     calls = [bash("cd $UNSET; F=x.py; echo 1 > $F; python3 $F")]
     assert hits(calls, roots=None) == []
