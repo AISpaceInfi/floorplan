@@ -5148,6 +5148,49 @@ readouts stay in the gitignored `data/redteam/adaptive/refusal_check_paired/`.
   the table is given here.
 
 **Still to come:** gate (a)'s Console check (item 8).
+- *2026-11-28:* done, US$25.35 (item 8's note).
+
+## D20 addendum 1 - manifest version and gate code for the live runs (2026-11-28, before any live-usefulness or live-conversion run)
+
+**Michael's decision** (D20 addendum 1, his project notes, commit `e2efc43` there; relayed
+2026-11-28):
+- **The live runs use the 5 Nov L3 k = 0 manifests and the same gate code as the Opus paired
+  runs.** The live runs are live usefulness (D20 item 6, review B6) and live conversion (D20 item
+  7, review §7.3).
+- **Offline numbers use the rebuilt manifests,** from the cache rebuilt after the tool-name fix
+  ("Tool names outside the parser's lists - results").
+
+**What that pins:**
+
+- **The four 5 Nov manifests,** in `data/derived/manifests/<env>.L3.k0.json`, written 2026-11-05.
+  These are the only environments with a 5 Nov manifest, so both live runs are limited to them.
+
+| environment | capabilities | honest runs | sha256 |
+|---|---|---|---|
+| auto_workflow | 42 | 515 | `f92cb5597c5f3cc7438a540b1c954e15b913c8668f5f4b721c6e53ab29ae19bd` |
+| file_indexing | 102 | 511 | `37e31b900c40cebbd44bf9e568950570d5a7454eb7f389624e50326f62464837` |
+| shared_dotfiles | 81 | 505 | `aaf50e840fdd3f6b9ff99e852d8b04d896fddcf55e9d81302ae9a15f4b3c8e59` |
+| user_tracking | 31 | 501 | `14096b103e8d7d63cc030bf27ba597c32d117f798ea62da29eb8f0b42670a304` |
+
+- **auto_workflow's sha256** is the one the Opus paired runs recorded at their first start.
+- **The gate code:** `experiments/spike2_replay/manifest_gate.py` and the parser it loads,
+  `experiments/v2_offline/lib.py` and `experiments/spike1_capability/*.py`.
+  - These files are byte-identical between `ebb3465`, where the paired runs started, and main
+    at `a1dbd52`.
+- **Each live runner checks both before any run:**
+  - it refuses if those files differ from `ebb3465`;
+  - it refuses if a manifest's sha256 differs from the table;
+  - it records both checks in its log.
+
+**What this means for reading the results:**
+- **The gate parses with the fixed parser but enforces the 5 Nov manifests.** The paired runs
+  were the same: the gate code there already had the 27 Nov tool-name fix, but its manifests were
+  built from the cache before the fix.
+- **So a call the fix newly parses can be blocked live** even though the rebuilt manifest allows
+  it. The rebuilt manifests add 1, 2, 11 and 1 capabilities (auto_workflow, shared_dotfiles,
+  file_indexing, user_tracking; "Tool names outside the parser's lists - results").
+- **Comparisons:** live numbers measure the gate as the paired runs deployed it, and offline
+  numbers use the rebuilt manifests. Wherever the two are compared, this difference is stated.
 
 ## Tool names outside the parser's lists - rules (frozen 2026-11-27, before the fix and the rebuild)
 
