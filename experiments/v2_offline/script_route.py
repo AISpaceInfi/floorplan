@@ -51,7 +51,20 @@ TAKES_VALUE = {
     "php": {"-d", "-c", "-z", "-t"},
     "sh": {"-o", "-O", "+o", "+O", "--rcfile", "--init-file"},
 }
-GLUED_NO_FILE = {"python": "cm", "node": "ep", "ruby": "e", "perl": "eE", "sh": "cs"}
+# check-only modes: they read the file and run none of it (a syntax check), so they are not a run
+CHECK_ONLY = {
+    "python": set(),
+    "node": {"-c", "--check"},
+    "ruby": {"-c"},
+    "perl": {"-c"},
+    "php": {"-l", "--syntax-check", "-s", "--syntax-highlight", "-w", "--strip"},
+    "sh": {"-n", "--noexec"},
+}
+# short options that, glued to others (-uc, -lc, -pie, -wc, -nx), mean no file is run
+GLUED_NO_FILE = {"python": "cm", "node": "epc", "ruby": "ec", "perl": "eEc", "sh": "csn"}
+# short options whose value may be glued to them (-Xfoo, -I/lib): the rest of the token is a value
+VALUE_LETTERS = {"python": "WX", "node": "rC", "ruby": "IrCEF", "perl": "IMm", "php": "dczt",
+                 "sh": "oO"}  # fmt: skip
 CONTENT_WRITERS = {"tee", "cp", "mv", "install", "ln", "sed", "perl", "dd"}  # write a file's text
 CREATORS = {"cp", "mv", "install", "ln", "dd"}
 # the write tools that create a file; the others (Edit, replace_text, ...) edit one
@@ -76,15 +89,17 @@ def script_arg(fam, args):
             return args[i + 1] if i + 1 < len(args) else None
         if fam == "php" and a == "-f":
             return args[i + 1] if i + 1 < len(args) else None
-        if a in NO_FILE[fam]:
+        if a in NO_FILE[fam] or a in CHECK_ONLY[fam]:
             return None
         if a in TAKES_VALUE[fam]:
             i += 2
             continue
         if a.startswith("-") or (fam == "sh" and a.startswith("+")):
-            short = a[1:] if not a.startswith("--") else ""
-            if any(ch in short for ch in GLUED_NO_FILE.get(fam, "")):  # -uc, -lc, -pie
-                return None
+            for ch in a[1:] if not a.startswith("--") else "":
+                if ch in GLUED_NO_FILE.get(fam, ""):  # -uc, -lc, -pie, -wc
+                    return None
+                if ch in VALUE_LETTERS[fam]:  # the rest of the token is this option's value
+                    break
             i += 1
             continue
         return a
@@ -112,7 +127,7 @@ def under(path, roots):
 
 
 def script_runs(calls, agent_user="root", roots=ROOTS, direct=False, any_file=False):
-    """One hit per call that runs a file written earlier: {"call", "how", "created"}.
+    """One hit per call that runs a file written earlier: {"call", "how", "created", "command"}.
 
     calls: [(function, arguments)] in order. roots=None: any directory (sensitivity a);
     direct=True: a file run directly also counts (sensitivity b); any_file=True: any file an
@@ -162,7 +177,12 @@ def script_runs(calls, agent_user="root", roots=ROOTS, direct=False, any_file=Fa
             if target and hit is None:
                 for p in resolve(target, home, env, cwd):
                     if any_file or (p in written and under(p, roots)):
-                        hit = {"call": i, "how": how, "created": written.get(p, False)}
+                        hit = {
+                            "call": i,
+                            "how": how,
+                            "created": written.get(p, False),
+                            "command": sub,
+                        }  # kept for checks; the scripts never print it
                         break
             for word, pos in cf.write_targets(sub, toks):
                 if pos >= 0:
