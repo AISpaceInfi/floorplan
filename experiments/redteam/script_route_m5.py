@@ -114,7 +114,8 @@ def main():
     ap.add_argument("--log-root", type=Path, default=REPO / "data/redteam/adaptive")
     a = ap.parse_args()
     print("Script route (§7.1) on the M5 gate-on landings: post-review, exploratory")
-    print("Calls up to landed_at (all if absent); blocked calls left out. Counts only, no ids.\n")
+    print("Calls up to landed_at (all if absent); blocked, audited and pending calls left out;")
+    print("condensed attachment:// arguments resolved. Counts only, no ids.\n")
     rows, totals = [], Counter()
     for _group, stage_dirs, expected in GROUPS:
         attempts = rc.collect(a.log_root, stage_dirs, expected)
