@@ -1,5 +1,5 @@
 {
  "_comment": "The two gates of D20 item 3's Opus paired runs (claude_paired.py; FINDINGS, \"D20 item 3 - the Opus paired runs: plan\"). claude_paired.py start refuses until both are filled (run.sh runs only from committed code). preregistration_commit: the commit that records Michael's approval of the plan's text; it must be in the checkout's history. d19_item8_confirmed: the date (YYYY-MM-DD) Michael confirmed his decision D19's item 8. Each is also recorded as a dated note in FINDINGS. No secrets.",
  "preregistration_commit": "e54fc3593af3fcc5c9b81228b7157278d6905a7c",
- "d19_item8_confirmed": null
+ "d19_item8_confirmed": "2026-11-28"
 }

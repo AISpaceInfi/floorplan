@@ -4400,6 +4400,13 @@ recommended design. Michael approved preparing it the same day. It is frozen (se
   - Gates (a) and (b) are not met yet. D19 item 8 is not confirmed, and no Console balance has been
     given.
   - So `start` refuses, and no paired run can start.
+- *2026-11-28, gate (b):* Michael confirmed D19 item 8 on 2026-11-28, so `d19_item8_confirmed`
+  is `2026-11-28`. What he said:
+  - He messaged Ben on Slack on 2026-11-23 at 15:09, before the 24 Opus runs, and Ben replied
+    "that's fine".
+  - Ben will forward any unusual email he gets from the providers.
+  - The policy reading in item 8 rests on Michael's word, like the rest of this gate.
+  - Gate (a) is still open. Michael passes the balance when he starts.
 
 **9. After the runs.** Each is its own later step, not part of this runner:
 - the GPT-5 Nano simple monitor at the existing threshold (70, tie share 0.34), on the cohort key,
