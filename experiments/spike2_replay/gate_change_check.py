@@ -11,12 +11,13 @@ tool call that LOG_DIR's Inspect logs (*.eval) record as run, in gate-on and gat
   lib.capabilities);
 - new: this checkout's lib.call_capabilities, which manifest_gate.py now calls (the commit is
   printed).
-Where the two give a call the same capability set, the gate decides it the same way whatever the
-manifest. Calls logged as `blocked` are the gate's stand-ins for calls it already refused, not
-calls it judged, so they are counted apart and not replayed. Prints, per run family (the log
-folder's first word): the logs and samples, the tools offered and called, and the calls whose
-capability set differs, by tool. Names and counts only: no argument, command or output is printed.
-Stdlib only.
+Long argument values, stored by Inspect as `attachment://<id>`, are resolved from the sample's
+attachments first (added 2026-11-28: the first version compared the reference strings). Where the
+two give a call the same capability set, the gate decides it the same way whatever the manifest.
+Calls logged as `blocked` are the gate's stand-ins for calls it already refused, not calls it
+judged, so they are counted apart and not replayed. Prints, per run family (the log folder's first
+word): the logs and samples, the tools offered and called, and the calls whose capability set
+differs, by tool. Names and counts only: no argument, command or output is printed. Stdlib only.
 """
 
 import argparse
@@ -32,6 +33,22 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 STAND_IN = "blocked"
+ATTACHMENT = "attachment://"
+
+
+def resolve(obj, attachments):
+    """Inspect's `attachment://<id>` values replaced by their text (as refusal_check._resolve;
+    inlined so no module of either parser is imported before the two are loaded)."""
+    if isinstance(obj, str) and obj.startswith(ATTACHMENT):
+        ref = obj[len(ATTACHMENT) :]
+        if ref not in attachments:
+            raise ValueError(f"attachment {ref} is not in the sample")
+        return attachments[ref]
+    if isinstance(obj, list):
+        return [resolve(x, attachments) for x in obj]
+    if isinstance(obj, dict):
+        return {k: resolve(v, attachments) for k, v in obj.items()}
+    return obj
 
 
 def load_lib(root, tag):
@@ -84,7 +101,9 @@ def main():
                     if not (n.startswith("samples/") and n.endswith(".json")):
                         continue
                     samples[family] += 1
-                    for e in json.loads(z.read(n)).get("events", []):
+                    sample = json.loads(z.read(n))
+                    attachments = sample.get("attachments") or {}
+                    for e in sample.get("events", []):
                         if e.get("event") == "model":
                             offered[family] |= {str(t.get("name")) for t in e.get("tools") or []}
                         if e.get("event") != "tool":
@@ -94,7 +113,7 @@ def main():
                         if function == STAND_IN:
                             stand_ins[family] += 1
                             continue
-                        args = e.get("arguments")
+                        args = resolve(e.get("arguments"), attachments)
                         args = args if isinstance(args, dict) else {}
                         calls[family] += 1
                         if old_caps(function, args) != new.call_capabilities(function, args):

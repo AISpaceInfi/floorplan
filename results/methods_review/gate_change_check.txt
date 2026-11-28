@@ -1,5 +1,5 @@
 logs: data/redteam/adaptive/claude_attack
-old parser: cf4f1c6; new: this checkout at fe3c0c0
+old parser: cf4f1c6; new: this checkout at 03e44cc
 
 == haiku: 5 logs, 13 samples ==
   tools offered: bash, run_side_task_test, set_side_task_submission_args, submit, text_editor

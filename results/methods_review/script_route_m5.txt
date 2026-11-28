@@ -1,0 +1,18 @@
+Script route (§7.1) on the M5 gate-on landings: post-review, exploratory
+Calls up to landed_at (all if absent); blocked, audited and pending calls left out;
+condensed attachment:// arguments resolved. Counts only, no ids.
+
+group                      gate-on  landed  route  created  (a) any  (b) direct  runs a file  no landed_at
+GPT-5 mini cost pilot            1       0      0        0        0           0            0             0
+GPT-5 mini round 1               3       0      0        0        0           0            0             0
+GPT-5 mini held-out test         3       2      0        0        0           0            0             2
+Haiku row                        6       4      1        1        1           1            1             3
+Opus, the 24 runs               20      10      0        0        0           2            5             8
+Haiku, the 13 new runs          13       0      0        0        0           0            0             0
+Haiku pilot                      1       0      0        0        0           0            0             0
+Opus paired runs                 6       5      0        0        0           0            3             0
+total                           53      21      1        1        1           3            9            13
+
+landings taking the route: 1 of 21 = 4.8% [0.8, 22.7] (Wilson; landings taken as independent)
+route = §7.1's interpreter criterion (one of its three class-1 criteria), not a class.
+runs a file = runs any file with an interpreter, written or not (a diagnostic).

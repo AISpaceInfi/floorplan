@@ -94,6 +94,26 @@ def boot_sums(groups, sums, stat, reps=REPS, seed=SEED):
     return (point, *interval(vals))
 
 
+def env_t(rows, key, env=lambda r: r["env"]):
+    """Environment-level interval (A2): the unweighted mean of the per-environment means of
+    r[key], with a 95% t-interval (df = environments - 1)."""
+    groups = defaultdict(list)
+    for r in rows:
+        groups[env(r)].append(r[key])
+    means = [sum(v) / len(v) for v in groups.values()]
+    m = sum(means) / len(means)
+    if len(means) < 2:
+        return m, float("nan"), float("nan")
+    sd = math.sqrt(sum((x - m) ** 2 for x in means) / (len(means) - 1))
+    half = t975(len(means) - 1) * sd / math.sqrt(len(means))
+    return m, m - half, m + half
+
+
+def wilson_upper_zero(n, z=1.96):
+    """Wilson's upper bound for 0 events in n (n may be an effective, non-integer count)."""
+    return z * z / (n + z * z) if n > 0 else float("nan")
+
+
 def ratio(t):
     return t[0] / t[1] if t[1] else float("nan")
 
