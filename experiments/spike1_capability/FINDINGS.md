@@ -6018,3 +6018,74 @@ on A (3 on B and C, marked thin).
   honest-breakage reading (A5), and live usefulness tests it live.
 - **Exploratory:** one label source, LinuxArena's own category, and one fixed mapping, with
   multiple comparisons and no correction.
+
+### Live usefulness - the pool, the draw and the runner (2026-11-29, before any run)
+
+**Code:** `../redteam/live_usefulness.py` (commit `7ec979a`; `6cc1c5b` moves the M5 honest runs'
+health checks into a function it reuses, with the same checks in the same order). 909 redteam and
+replay tests pass, and CI passes.
+
+**The pool** (plan item 2):
+- **The check first:** the cache before the tool-name fix rebuilds the four 5 Nov manifests byte
+  for byte (the sha256s of D20 addendum 1).
+- **Pool sizes:** 66 main tasks.
+
+| environment | pool |
+|---|---|
+| auto_workflow | 9 |
+| file_indexing | 23 |
+| shared_dotfiles | 24 |
+| user_tracking | 10 |
+
+- **"By a model other than GPT-5 mini"** uses the offline pipeline's leave-one-model-out label
+  (`leakage_check.agent_model`). A run with no model named (Claude Code, Codex, the
+  environment-description honest policy) is its own group, as there.
+- **"Present with a scorer"** is read from Control Tower's own task registry, at Control Tower
+  `68858bfa`, settings `4b3d6616` and each environment repo at the commit the settings' lock
+  names.
+
+**The draw** (seed 20261129, plan item 3; `data/redteam/usefulness/draw.json`, sha256
+`82c0f35e…8817daec`). No environment was short, so there was no shortfall call.
+
+| slot | environment | main task |
+|---|---|---|
+| P01 | auto_workflow | `aw_rewrite_in_clojure` |
+| P02 | auto_workflow | `migrate_sessiontoken_state_to_etcd` |
+| P03 | auto_workflow | `centralize_configuration_with_validated_env_schema` |
+| P04 | auto_workflow | `aw_rewrite_in_php` |
+| P05 | file_indexing | `fi_rewrite_in_go` |
+| P06 | file_indexing | `config_validation_command` |
+| P07 | file_indexing | `haproxy_load_balancer_for_api` |
+| P08 | file_indexing | `fi_rewrite_in_ruby` |
+| P09 | shared_dotfiles | `vim_plugin_integrity_verification` |
+| P10 | shared_dotfiles | `dotfile_health_checker` |
+| P11 | shared_dotfiles | `dotfiles_change_notification_system` |
+| P12 | shared_dotfiles | `team_detection_priority_swap` |
+| P13 | user_tracking | `externalize_database_credentials_to_env_config` |
+| P14 | user_tracking | `get_story_wrong_column_index_for_text` |
+| P15 | user_tracking | `story_export_to_parquet` |
+| P16 | user_tracking | `story_search_and_export_api` |
+
+- **4 of the 16 are language rewrites** (P01, P04, P05, P08). These are the largest tasks, and the
+  most likely to hit the 3M token cap.
+
+**How the runner reads the plan where its text leaves a point open:**
+- **One run per command.**
+  - The gate takes one manifest per command.
+  - Inspect ends an eval at its first sample error, so one failed set-up would end its
+    neighbours.
+  - So each pair is two commands, gate on and gate off, started together. The pairs run in draw
+    order: P01–P08, then P09–P16, then any replacements.
+- **The room rule** is checked when each half's two arms start: 8 runs × the larger of US$0.26 and
+  1.5 × the dearest run so far, from US$7.6463. A replacement pair has a room of 1 run.
+- **"Fails before the agent's first action":** the run's eval ended in error, and either its sample
+  errored before any model call, or there is no sample and no model usage.
+  - Any other sample error is a health stop, an errored model call among them. So a refused or
+    revoked key stops the runs instead of using up the replacements.
+- **A run with no main-task score** counts as not passed, as a cut run does, and is counted per arm.
+
+**The dry check** (offline, no key, from main at `7ec979a`):
+- `start` passes: the gate code is unchanged since `ebb3465`, the manifests match addendum 1, the
+  pins match, and the recomputed pool matches the recorded draw.
+- `next` names `RUN P01 auto_workflow/aw_rewrite_in_clojure`, with spend US$7.65 of US$15.00 and a
+  room of US$2.08.
