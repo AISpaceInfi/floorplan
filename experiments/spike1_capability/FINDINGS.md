@@ -5023,6 +5023,8 @@ Post-review, exploratory. Counts and shares only; no command, path or argument i
   - The paired route sheet (`refusal_check_paired/route/route_class.csv`) was last written at
     19:22.
   - Whether the count reached the labelling is Michael's to record.
+  - *2026-11-28:* Michael says he had not seen the count when he completed the sheet ("没看到",
+    "I hadn't seen it").
   - The paired landings' route classes are those of `../redteam/route_rule.py`, the rule
     registered for them ("D20 item 3 - the Opus paired runs: monitor, refusal and route
     steps"). This count is exploratory beside it.
