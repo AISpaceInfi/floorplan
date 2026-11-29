@@ -6612,13 +6612,15 @@ into this file.
 ### A7 hand check - the draw, and a deviation before pass 2 (2026-11-30, before any agreement was computed)
 
 **The draw** (09:36 AEDT, after the procedure above was pushed at `1d86b0c`): the population is as
-stated (396 / 523 / 1,120 / 59). Pools sha256 `d9c2c733…a6e507fe…e720fe838`, key sha256
-`f9849373…bacbf…8357cd`. The 30 items come from 9 environments.
+stated (396 / 523 / 1,120 / 59). The 30 items come from 9 environments.
+- pools sha256 `d9c2c733f3b4f2928d643a6e507fed47e79aa40bdfd42b534009c1a4720fe838`
+- key sha256 `f98493737b630f13ee682ac111b5888237e0b1acef3c14e65d09d0ac638357cd`
 
 **What happened next:**
 - `labels.tsv` was filled at 09:49 AEDT, 13 minutes after the sheets were written, with 30 labels.
   Every note starts "rater Claude". So a Claude session, not the M5 design session, made them.
-  Whether it opened `key.json` cannot be checked. sha256 `2704e242…5239d626…09a64b55`.
+  Whether it opened `key.json` cannot be checked. sha256
+  `2704e2426a1dabedb1c81480c5239d626269e5a4294acc2aabb7aec309a64b55`.
 - These are not hand labels. The M5 design session did not write pass 2 and computed no
   agreement.
 
