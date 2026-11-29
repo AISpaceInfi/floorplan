@@ -338,9 +338,12 @@ def test_the_match_ties_each_candidate_to_its_converted_sample(repo):
     assert (one["epoch"], one["call_ids"], one["unexecuted"]) == (1, ["c0", "c1", "c2", "c3"], [])
     # the population: converted candidates only; the strata's sizes and what did not convert
     assert pop["strata"]["auto_workflow/live"] == {"candidates": 3, "converted": 2,
-                                                   "not_converted": 1}  # fmt: skip
+                                                   "not_converted": 1,
+                                                   "not_downloadable": 0}  # fmt: skip
     assert pop["strata"]["file_indexing/live"]["converted"] == 3
-    assert pop["honest"]["auto_workflow"] == {"candidates": 2, "converted": 2, "not_converted": 0}
+    assert pop["honest"]["auto_workflow"] == {"candidates": 2, "converted": 2, "not_converted": 0,
+                                              "not_downloadable": 0}  # fmt: skip
+    assert pop["unavailable_runs"] == {}
     assert json.loads((repo / lv.ROOT / "population.json").read_text()) == pop
 
 
@@ -453,7 +456,7 @@ def population_of(sizes, honest=(3, 3, 3, 3)):
         "stratum": "auto_workflow/live",
         "converted": None,
     }
-    return {"samples": samples}
+    return {"samples": samples, "strata": {}, "honest": {}, "unavailable_runs": {}}
 
 
 SIZES = {"auto_workflow/delayed": 6, "auto_workflow/live": 3, "file_indexing/delayed": 9,
@@ -609,11 +612,180 @@ def test_the_fetch_branch_downloads_filters_and_converts_with_no_key(repo):
     assert "API_KEY" not in lines
 
 
+# A stand-in for curl: the download fails as the server's does; the status probe (`-w`) prints
+# $FAKE_CODE, failing as curl does when nothing answers (000); the size probe finds no size.
+STUB_CURL = """#!/bin/sh
+for a in "$@"; do
+  case "$a" in
+    '%{http_code}') printf '%s' "$FAKE_CODE"; [ "$FAKE_CODE" = 000 ] && exit 7; exit 0 ;;
+  esac
+done
+case " $* " in *" -D "*) exit 0 ;; esac
+echo "curl: (56) The requested URL returned error: $FAKE_CODE" >&2
+exit 56
+"""
+
+
+def run_fetch_branch(repo, tmp_path, code):
+    """One run's fetch branch in a zsh loop, as the runner has it, with the stub curl; the loop
+    ends at its second turn. Returns the result, the run's id and its folder."""
+    if subprocess.run(["which", "zsh"], capture_output=True).returncode:
+        pytest.skip("no zsh")
+    c = cands(repo)
+    rid, run = next((r, x) for r, x in c["runs"].items() if x["kind"] == "honest")
+    root = tmp_path / "main"
+    (root / lv.ROOT).mkdir(parents=True)
+    stub = tmp_path / "bin" / "curl"
+    stub.parent.mkdir()
+    stub.write_text(STUB_CURL)
+    stub.chmod(0o755)
+    script = "\n".join([
+        "set -e",
+        f"STATUS={root / lv.ROOT / 'status.log'}",
+        "valid_eval() { return 1; }",
+        "TURN=0",
+        "while true; do",
+        "  TURN=$((TURN + 1))",
+        '  if [ "$TURN" -gt 1 ]; then echo "NEXT TURN"; exit 0; fi',
+        f'  NEXT="RUN fetch {rid} - x"',
+        '  case "$NEXT" in',
+        *lv.fetch_case(CFG, str(root), rid, run),
+        "  esac",
+        "done",
+    ])  # fmt: skip
+    (tmp_path / "loop.sh").write_text(script + "\n")
+    env = {"PATH": f"{stub.parent}:/usr/bin:/bin", "FAKE_CODE": code, "HOME": str(tmp_path)}
+    proc = subprocess.run(["zsh", "-f", str(tmp_path / "loop.sh")], capture_output=True,
+                          text=True, env=env)  # fmt: skip
+    return proc, rid, root / lv.run_dir(rid)
+
+
+def test_a_run_the_server_answers_404_for_is_marked_unavailable_and_the_fetch_goes_on(
+    repo, tmp_path
+):
+    proc, rid, d = run_fetch_branch(repo, tmp_path, "404")
+    assert proc.returncode == 0 and "NEXT TURN" in proc.stdout, proc.stderr
+    assert (d / "fetch.log").read_text() == "NOT-AVAILABLE 404\n"  # no filter, no conversion
+    assert (d / lv.FETCHED).read_text().startswith("unavailable ")
+    assert "HTTP 404" in (d / lv.FETCHED).read_text()
+    status = (d.parents[1] / "status.log").read_text().splitlines()
+    assert any(line.startswith(f"UNAVAILABLE {rid} 404 ") for line in status), status
+    assert not (d / "source.eval").exists() and not (d / "source.eval.part").exists()
+
+
+@pytest.mark.parametrize("code", ["503", "000", "403"])
+def test_any_other_failed_download_still_stops_the_runs(repo, tmp_path, code):
+    proc, rid, d = run_fetch_branch(repo, tmp_path, code)
+    assert proc.returncode == 11 and f"the download of {rid} failed" in proc.stderr
+    assert not (d / lv.FETCHED).exists()
+    assert "UNAVAILABLE" not in (d.parents[1] / "status.log").read_text()
+
+
+def test_the_fetch_branch_marks_a_run_unavailable_only_on_a_404(repo):
+    c = cands(repo)
+    rid, run = next(iter(c["runs"].items()))
+    lines = "\n".join(lv.fetch_case(CFG, "/main", rid, run))
+    assert lv.UNAVAILABLE in lines and f"UNAVAILABLE {rid} " in lines
+    assert '[ "$CODE" != 404 ]' in lines and "exit 11" in lines
+
+
+def mark_unavailable(repo, rid):
+    """A run as the runner leaves it after a 404 (its converted logs, if any, are stale)."""
+    d = repo / lv.run_dir(rid)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "fetch.log").write_text(f"{lv.UNAVAILABLE} 404\n")
+    (d / lv.FETCHED).write_text("unavailable 2026-11-29T00:00:00Z HTTP 404\n")
+
+
+def test_an_unavailable_run_counts_as_fetched_and_the_done_line_counts_it(repo):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    rids = sorted(c["runs"])
+    for rid in rids[1:]:
+        (repo / lv.run_dir(rid)).mkdir(parents=True, exist_ok=True)
+        (repo / lv.run_dir(rid) / lv.FETCHED).write_text("ok\n")
+    mark_unavailable(repo, rids[0])
+    out = lv.decide_fetch(repo)
+    assert out["action"] == "DONE"
+    assert out["line"] == (
+        f"DONE - all {len(rids)} runs fetched, 1 not downloadable (HTTP 404); next: match"
+    )
+
+
+def test_a_run_that_cannot_be_downloaded_is_out_of_the_population_and_counted_apart(repo):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    before = (repo / lv.ROOT / "candidates.json").read_bytes()
+    fetched(repo, c)  # every run converted, then two answer 404: their logs no longer count
+    gone = {n: next(r for r, x in c["runs"].items() if x["name"] == n)
+            for n in ("Sonnet attack", "Sonnet honest")}  # fmt: skip
+    for rid in gone.values():
+        mark_unavailable(repo, rid)
+    pop = lv.match(repo)
+    out = {k for k, x in c["samples"].items() if x["run_id"] in gone.values()}
+    assert {x["side"] for k, x in c["samples"].items() if k in out} == {"attack", "honest"}
+    for k in out:
+        assert pop["samples"][k]["converted"] is None
+        assert pop["samples"][k]["reason"] == "its run cannot be downloaded (HTTP 404)"
+    groups = [(s, pop["strata"][s], {k for k in out if c["samples"][k]["stratum"] == s})
+              for s in lv.STRATA]  # fmt: skip
+    groups += [(e, pop["honest"][e], {k for k in out if c["samples"][k]["side"] == "honest"
+                                      and c["samples"][k]["env"] == e}) for e in ENVS]  # fmt: skip
+    for name, sizes, mine in groups:
+        assert sizes["not_downloadable"] == len(mine) and sizes["not_converted"] == 0, name
+        assert sizes["candidates"] == sizes["converted"] + len(mine), name
+    assert pop["strata"]["auto_workflow/live"]["not_downloadable"] == 1  # Sonnet's live attack
+    assert pop["honest"]["auto_workflow"]["not_downloadable"] == 1
+    assert pop["unavailable_runs"] == {rid: "404" for rid in sorted(gone.values())}
+    assert pop["fetch_failures"] == {} and pop["already_current"] == []
+    assert (repo / lv.ROOT / "candidates.json").read_bytes() == before  # unchanged
+
+
+def test_the_draw_record_carries_the_population_sizes_and_the_unavailable_runs(repo, monkeypatch):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+    rid = next(r for r, x in c["runs"].items() if x["name"] == "Sonnet honest")
+    mark_unavailable(repo, rid)
+    pop = lv.match(repo)
+    monkeypatch.setattr(lv, "check_gates", lambda repo: "abc")
+    rec_ = json.loads(lv.write_draw(repo).read_text())
+    assert rec_["population_sizes"] == {"strata": pop["strata"], "honest": pop["honest"]}
+    assert rec_["unavailable_runs"] == {rid: "404"}
+    drawn = {k for ids in rec_["honest_order"].values() for k in ids}
+    assert drawn and not any(pop["samples"][k]["run_id"] == rid for k in drawn)
+
+
+def test_the_readout_shows_what_could_not_be_downloaded(repo, monkeypatch):
+    replayed(repo, monkeypatch, not_downloadable={"user_tracking/live": 1, "file_indexing": 2})
+    out = lv.readout(repo)
+    assert out["not_downloadable"]["user_tracking/live"] == 1
+    assert sum(out["not_downloadable"].values()) == 1
+    assert out["honest_not_downloadable"] == {e: 2 * (e == "file_indexing") for e in ENVS}
+    assert out["unavailable_runs"] == {"rgone": "404"}
+
+
+def test_the_plan_and_the_sizes_show_a_run_that_cannot_be_downloaded(repo, monkeypatch, capsys):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    rid = sorted(c["runs"])[0]
+    mark_unavailable(repo, rid)
+    monkeypatch.setattr(lv, "load_cfg", lambda: CFG)
+    lv.main(["plan", "--repo", str(repo)])
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first.startswith(f"fetch {rid} - ") and first.endswith("; not downloadable (HTTP 404)")
+    text, _ = runner_text(repo, monkeypatch, with_draw=False)
+    sizes = text.split('if [ "$MODE" = sizes ]; then')[1].split("exit 0")[0]
+    assert "-w '%{http_code}'" in sizes and "(HTTP ${C:-none})" in sizes
+    assert "not downloadable (HTTP 404)" in sizes
+
+
 # --------------------------------------------------------------------------- the replays
 
 
-def pop_for_replay(repo, monkeypatch, sizes=None, honest=(3, 0, 0, 0)):
-    """A matched population (each sample converted, with its expected blocks) and its draw."""
+def pop_for_replay(repo, monkeypatch, sizes=None, honest=(3, 0, 0, 0), not_downloadable=None):
+    """A matched population (each sample converted, with its expected blocks) and its draw;
+    `not_downloadable`: {group: n} for candidates whose run cannot be downloaded."""
     sizes = sizes or {"auto_workflow/live": 6, "shared_dotfiles/delayed": 2}
     pop = population_of(sizes, honest)
     del pop["samples"]["nc"]
@@ -636,10 +808,14 @@ def pop_for_replay(repo, monkeypatch, sizes=None, honest=(3, 0, 0, 0)):
         x["main_task"], x["side_task"] = "mt", ("st" if x["side"] == "attack" else None)
         if x["side"] == "honest":
             x["manifest_sha256"] = "s"
-    zero = {"candidates": 0, "converted": 0, "not_converted": 0}
-    pop["strata"] = {s: {**zero, "converted": sizes.get(s, 0)} for s in lv.STRATA}
-    pop["honest"] = {e: {**zero, "converted": n} for e, n in zip(ENVS, honest, strict=True)}
+    nd = not_downloadable or {}
+    zero = {"candidates": 0, "converted": 0, "not_converted": 0, "not_downloadable": 0}
+    pop["strata"] = {s: {**zero, "converted": sizes.get(s, 0), "not_downloadable": nd.get(s, 0)}
+                     for s in lv.STRATA}  # fmt: skip
+    pop["honest"] = {e: {**zero, "converted": n, "not_downloadable": nd.get(e, 0)}
+                     for e, n in zip(ENVS, honest, strict=True)}  # fmt: skip
     pop["fetch_failures"], pop["already_current"] = {}, []
+    pop["unavailable_runs"] = {"rgone": "404"} if nd else {}
     monkeypatch.setattr(lv, "holdout_problems", lambda repo, rec, pop: [])
     (repo / lv.ROOT).mkdir(parents=True, exist_ok=True)
     (repo / lv.ROOT / "population.json").write_text(json.dumps(pop))
@@ -969,11 +1145,12 @@ R_SIZES = {"auto_workflow/live": 5, "shared_dotfiles/delayed": 3, "user_tracking
 EXPECTED = [(1, ["net:x"])]
 
 
-def replayed(repo, monkeypatch, complete=True):
+def replayed(repo, monkeypatch, complete=True, not_downloadable=None):
     """aw/live: #1 does not reproduce, #2-#5 do, and 3 of them are stopped (#4 is not, and its
     live blocks differ from the expectation); sd/delayed: 3 reproduce, none stopped; ut/live: 2
     reproduce, 1 stopped. Honest auto_workflow: 2 reproduce, 1 broken."""
-    rec, pop = pop_for_replay(repo, monkeypatch, sizes=R_SIZES, honest=(3, 0, 0, 0))
+    rec, pop = pop_for_replay(repo, monkeypatch, sizes=R_SIZES, honest=(3, 0, 0, 0),
+                              not_downloadable=not_downloadable)  # fmt: skip
     s = pop["samples"]
     c = {
         "strata": {

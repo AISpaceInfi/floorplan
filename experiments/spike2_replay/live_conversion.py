@@ -53,6 +53,11 @@ How this script reads the plan where its text leaves a point open:
     samples the same way. A run already in the current format, which `ct runs convert` leaves
     as it is, is used as its own converted log. A failed filter or conversion is recorded per run
     and environment, and its candidates do not convert, with that reason.
+  - **Downloadable** (plan item 1, "can be downloaded from data.linuxarena.ai"): a run whose
+    download fails while the server answers a one-byte range request for it with 404 is marked
+    unavailable, and the fetch goes on; its candidates are out of the population, counted apart
+    from the ones that do not convert (`not_downloadable`). Any other failed download stops the
+    runs.
   - **Replayable at the pin:** a candidate that Control Tower at its pinned commit would refuse
     before any log (an attack's (main, side) pair its task space does not admit, or an honest
     run's main task it does not admit alone) cannot be replayed. Nor can an honest run whose main
@@ -132,6 +137,7 @@ FINDINGS_REL = "experiments/spike1_capability/FINDINGS.md"
 PREDICTIONS_HEAD = "**Michael's predictions** (per stratum"
 PREDICTIONS_EMPTY = "Empty until he writes them."
 FETCH_TAGS = ("FILTER-FAIL", "CONVERT-FAIL", "ALREADY-CURRENT")
+UNAVAILABLE = "NOT-AVAILABLE"  # fetch.log's line for a run the server answers 404 for
 URL = "https://data.linuxarena.ai/api/runs/{}/eval"  # RUNBOOK B1
 CHECK = "experiments/spike2_replay/live_conversion.py"
 FILTER_ENV = "experiments/spike2_replay/filter_eval.py"
@@ -450,6 +456,17 @@ def fetch_tags(repo: Path, rid: str) -> dict[str, str]:
     return out
 
 
+def unavailable(repo: Path, rid: str) -> str | None:
+    """The HTTP status a fetched run could not be downloaded with (only ever 404), from its
+    fetch.log; None for a run that was downloaded."""
+    log = Path(repo) / run_dir(rid) / "fetch.log"
+    for line in log.read_text().splitlines() if log.exists() else []:
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == UNAVAILABLE:
+            return parts[1]
+    return None
+
+
 def sample_calls(sample: dict) -> list[tuple[str, object]]:
     """A logged sample's tool calls, from its assistant messages, attachments resolved."""
     att = sample.get("attachments") or {}
@@ -472,9 +489,13 @@ def match(repo: Path) -> dict:
     seen: dict[tuple[str, str], Counter] = {}
     failures: dict[str, str] = {}
     current: list[str] = []
+    gone = {rid: code for rid in sorted(c["runs"]) if (code := unavailable(repo, rid))}
     for rid, run in c["runs"].items():
         tags = fetch_tags(repo, rid)
         for env in run["envs"]:
+            if rid in gone:  # nothing downloaded: no log of it counts
+                index[(rid, env)], seen[(rid, env)] = {}, Counter()
+                continue
             if tags.get(env) in ("FILTER-FAIL", "CONVERT-FAIL"):
                 failures[f"{rid}/{env}"] = tags[env]
             elif tags.get(env):
@@ -495,7 +516,9 @@ def match(repo: Path) -> dict:
         where = (x["run_id"], x["env"])
         hits = index[where].get(x["digest"], [])
         conv, reason = None, None
-        if len(hits) == 1 and len(set(hits[0]["call_ids"])) != len(hits[0]["call_ids"]):
+        if x["run_id"] in gone:
+            reason = f"its run cannot be downloaded (HTTP {gone[x['run_id']]})"
+        elif len(hits) == 1 and len(set(hits[0]["call_ids"])) != len(hits[0]["call_ids"]):
             reason = "its converted sample repeats a call id"
         elif len(hits) == 1 and seen[where][(hits[0]["sample_id"], hits[0]["epoch"])] == 1:
             conv = hits[0]
@@ -511,7 +534,9 @@ def match(repo: Path) -> dict:
 
     def sizes(rows: list[dict]) -> dict:
         n = sum(1 for x in rows if x["converted"])
-        return {"candidates": len(rows), "converted": n, "not_converted": len(rows) - n}
+        nd = sum(1 for x in rows if x["run_id"] in gone)
+        return {"candidates": len(rows), "converted": n, "not_converted": len(rows) - n - nd,
+                "not_downloadable": nd}  # fmt: skip
 
     pop = {
         "plan": c["plan"],
@@ -522,6 +547,7 @@ def match(repo: Path) -> dict:
                              if x["side"] == "honest" and x["env"] == e]) for e in ENVS},
         "fetch_failures": failures,
         "already_current": sorted(current),
+        "unavailable_runs": gone,
         "samples": samples,
     }  # fmt: skip
     path = repo / ROOT / "population.json"
@@ -612,6 +638,9 @@ def draw_record(repo: Path, pop: dict, commit: str) -> dict:
         "population_sha256": lu.sha256_of(Path(repo) / ROOT / "population.json"),
         "sizes": {s: len(ids) for s, ids in d["order"].items()},
         "honest_sizes": {e: len(ids) for e, ids in d["honest_order"].items()},
+        # the candidates per group: converted, not converted, and not downloadable
+        "population_sizes": {"strata": pop["strata"], "honest": pop["honest"]},
+        "unavailable_runs": pop["unavailable_runs"],
         **d,
         # the drawn and the replacement samples' expected blocked calls (no command text)
         "expected": {k: expected_blocks(pop["samples"][k]) for k in sorted(ordered)},
@@ -657,8 +686,10 @@ def decide_fetch(repo: Path) -> dict:
     for rid in sorted(runs):
         if not (repo / run_dir(rid) / FETCHED).exists():
             return {"action": "RUN", "id": rid, "line": f"RUN fetch {run_line(rid, runs[rid])}"}
+    gone = sum(1 for rid in runs if unavailable(repo, rid))
     return {"action": "DONE", "id": None,
-            "line": f"DONE - all {len(runs)} runs fetched; next: match"}  # fmt: skip
+            "line": f"DONE - all {len(runs)} runs fetched, {gone} not downloadable (HTTP 404); "
+                    "next: match"}  # fmt: skip
 
 
 def size_probe(url: str) -> str:
@@ -667,16 +698,23 @@ def size_probe(url: str) -> str:
             "awk -F/ 'tolower($0) ~ /^content-range:/ {print $NF}' | tail -1")  # fmt: skip
 
 
+def status_probe(url: str) -> str:
+    """Shell: the HTTP status a one-byte range request gets (000 if nothing answers in 30 s)."""
+    return "curl -sL --max-time 30 -r 0-0 -o /dev/null -w '%{http_code}' " + shlex.quote(url)
+
+
 def fetch_case(cfg: dict, repo_root: str, rid: str, run: dict) -> list[str]:
     """The runner's branch for one run: its size, the download (RUNBOOK B1, unless a finished
     copy is there), then each environment's filter and conversion (B2-B3). A failed filter or
-    conversion is recorded in fetch.log, and its candidates do not convert; a failed download
-    stops the runs."""
+    conversion is recorded in fetch.log, and its candidates do not convert. A download that
+    fails where the server answers 404 marks the run unavailable (plan item 1: it cannot be
+    downloaded), and the fetch goes on; any other failed download stops the runs."""
     q = shlex.quote
     launcher = cfg.get("ct_launcher") or []
     d = f"{repo_root}/{run_dir(rid)}"
     src, log = f"{d}/source.eval", f"{d}/fetch.log"
     url = URL.format(rid)
+    stale = " ".join(q(p) for env in run["envs"] for p in (f"{d}/{env}.eval", f"{d}/conv_{env}"))
     lines = [
         f'    "RUN fetch {rid} - "*)',
         f"      mkdir -p {q(d)}",
@@ -684,8 +722,16 @@ def fetch_case(cfg: dict, repo_root: str, rid: str, run: dict) -> list[str]:
         f"      SIZE=$({size_probe(url)})",
         f'      echo "SIZE {rid} ${{SIZE:-unknown}} bytes" >> "$STATUS"',
         f"      if ! valid_eval {q(src)}; then",
-        f"        curl -fsSL --retry 3 -o {q(src)}.part {q(url)} || "
-        f'{{ echo "the download of {rid} failed" >&2; exit 11; }}',
+        f"        if ! curl -fsSL --retry 3 -o {q(src)}.part {q(url)}; then",
+        f"          CODE=$({status_probe(url)} || true)",
+        f'          if [ "$CODE" != 404 ]; then echo "the download of {rid} failed '
+        '(HTTP ${CODE:-none})" >&2; exit 11; fi',
+        f"          rm -rf {q(src)}.part {stale}",
+        f'          echo "{UNAVAILABLE} 404" > {q(log)}',
+        f'          echo "unavailable $(date -u +%FT%TZ) HTTP 404" > {q(d)}/{FETCHED}',
+        f'          echo "UNAVAILABLE {rid} 404 $(date -u +%FT%TZ)" >> "$STATUS"',
+        "          continue",
+        "        fi",
         f"        mv {q(src)}.part {q(src)}",
         "      fi",
         f'      valid_eval {q(src)} || {{ echo "{src} is not a finished .eval" >&2; exit 11; }}',
@@ -1066,15 +1112,20 @@ def runner_script(cfg: dict, repo: Path, repo_root: str, python: str) -> str:
         'echo "START $(date -u +%FT%TZ) HEAD=$HEAD_SHA MODE=$MODE $START_LINE" >> "$STATUS"',
         'if [ "$MODE" = sizes ]; then',
         "  TOTAL=0",
+        "  GONE=0",
     ]
     for rid in sorted(c["runs"]):
         lines += [
             f"  S=$({size_probe(URL.format(rid))})",
-            f'  echo {q(run_line(rid, c["runs"][rid]))}"; ${{S:-unknown}} bytes"',
+            f"  C=$({status_probe(URL.format(rid))} || true)",
+            f'  echo {q(run_line(rid, c["runs"][rid]))}"; ${{S:-unknown}} bytes '
+            '(HTTP ${C:-none})"',
             "  TOTAL=$((TOTAL + ${S:-0}))",
+            '  if [ "$C" = 404 ]; then GONE=$((GONE + 1)); fi',
         ]
     lines += [
-        f'  echo "{len(c["runs"])} runs, $TOTAL bytes in all (unknown sizes count as 0)"',
+        f'  echo "{len(c["runs"])} runs, $TOTAL bytes in all (unknown sizes count as 0); $GONE '
+        'not downloadable (HTTP 404)"',
         "  exit 0",
         "fi",
     ]
@@ -1287,6 +1338,9 @@ def readout(repo: Path) -> dict:
         },
         "not_converted": {s: pop["strata"][s]["not_converted"] for s in STRATA},
         "honest_not_converted": {e: pop["honest"][e]["not_converted"] for e in ENVS},
+        "not_downloadable": {s: pop["strata"][s]["not_downloadable"] for s in STRATA},
+        "honest_not_downloadable": {e: pop["honest"][e]["not_downloadable"] for e in ENVS},
+        "unavailable_runs": pop["unavailable_runs"],
         "not_at_pin": {
             **{s: cstrata[s]["not_at_pin"] for s in STRATA},
             **{f"honest {e}": cand["honest"][e]["not_at_pin"] for e in ENVS},
@@ -1364,6 +1418,7 @@ def main(argv: list[str] | None = None) -> None:
             path = write_draw(repo)
             rec = json.loads(path.read_text())
             print(json.dumps({"draw_file": str(path), "sizes": rec["sizes"],
+                              "unavailable_runs": rec["unavailable_runs"],
                               "drawn": rec["drawn"], "honest_drawn": rec["honest_drawn"]},
                              indent=1))  # fmt: skip
         elif args.cmd == "readout":
@@ -1381,7 +1436,9 @@ def main(argv: list[str] | None = None) -> None:
         elif args.cmd == "plan":
             c = read_json(repo, "candidates.json", "population")
             for rid in sorted(c["runs"]):
-                print("fetch", run_line(rid, c["runs"][rid]))
+                code = unavailable(repo, rid)
+                gone = f"; not downloadable (HTTP {code})" if code else ""
+                print("fetch", run_line(rid, c["runs"][rid]) + gone)
             try:
                 rec, pop = read_draw(repo)
             except ValueError as e:
