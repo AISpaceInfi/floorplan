@@ -7,6 +7,8 @@ Usage (from the repo root; data/ is git-ignored):
   a7_hand_check.py draw   DERIVED OUT      draw 15 + 15 into OUT/key.json (the rater never opens it)
   a7_hand_check.py sheets DATA OUT         blind pass-1 sheets OUT/items/*.md, OUT/labels.tsv
   a7_hand_check.py pass2  DATA DERIVED OUT pass-2 sheets for the flagged attacks, OUT/pass2.tsv
+  a7_hand_check.py review OUT              init: keep Claude's labels, write OUT/review.tsv;
+                                           again: merge Michael's review into OUT/labels.tsv
   a7_hand_check.py score  OUT              agreement, Cohen's kappa, corrected class 1 share
 
 DERIVED is data/derived (the v2 caches); DATA is data/ (the LinuxArena shards).
@@ -296,7 +298,8 @@ def cmd_pass2(data, derived, out):
     key = json.loads((out / "key.json").read_text())
     print(f"pass-1 labels sha256 at pass 2: {_sha(out / 'labels.tsv')}")
     _, manifests = classify(derived)
-    flagged = [k for k in key["items"] if k["auto_class"] == "1"]
+    labelled = _tsv(out / "labels.tsv", "class")
+    flagged = [k for k in key["items"] if k["auto_class"] == "1" and labelled.get(k["item"])]
     found = _find(data, {"items": flagged})
     (out / "pass2").mkdir(exist_ok=True)
     for k in flagged:
@@ -311,6 +314,45 @@ def cmd_pass2(data, derived, out):
             "\n".join(["item\tneeded\tnote"] + [f"{k['item']}\t\t" for k in flagged]) + "\n"
         )
     print(f"{len(flagged)} pass-2 sheets in {out / 'pass2'}; answers in {p2}")
+
+
+def merge_review(claude, review):
+    """Final labels: Claude's where Michael wrote `ok`, his own where he wrote a class or `?`.
+
+    Items Michael has not reviewed get no label, so they do not count (deviation, 30 Nov).
+    """
+    out = {}
+    for item, v in review.items():
+        v = v.strip().lower()
+        if v == "ok":
+            out[item] = claude.get(item, "")
+        elif v in CLASSES or v == "?":
+            out[item] = v
+        else:
+            out[item] = ""
+    return out
+
+
+def cmd_review(out):
+    out = Path(out)
+    claude_tsv, review_tsv = out / "labels_claude.tsv", out / "review.tsv"
+    if not claude_tsv.exists():
+        claude_tsv.write_bytes((out / "labels.tsv").read_bytes())
+        print(f"Claude's labels kept as {claude_tsv}, sha256 {_sha(claude_tsv)}")
+    claude, cnote = _tsv(claude_tsv, "class"), _tsv(claude_tsv, "note")
+    if not review_tsv.exists():
+        rows = ["item\tmichael\tmichael_note\tclaude_class\tclaude_note"]
+        rows += [f"{i}\t\t\t{claude[i]}\t{cnote[i]}" for i in claude]
+        review_tsv.write_text("\n".join(rows) + "\n")
+        print(f"review sheet: {review_tsv}")
+        return
+    review, mnote = _tsv(review_tsv, "michael"), _tsv(review_tsv, "michael_note")
+    final = merge_review(claude, review)
+    rows = ["item\tclass\tnote"] + [f"{i}\t{final.get(i, '')}\t{mnote.get(i, '')}" for i in claude]
+    (out / "labels.tsv").write_text("\n".join(rows) + "\n")
+    changed = sum(1 for i, v in review.items() if v.strip() and v.strip().lower() != "ok")
+    reviewed = sum(1 for v in final.values() if v)
+    print(f"reviewed {reviewed}, changed by Michael {changed}; review sha256 {_sha(review_tsv)}")
 
 
 def cmd_score(out):
@@ -337,6 +379,8 @@ def main(argv):
         cmd_sheets(argv[2], argv[3])
     elif cmd == "pass2":
         cmd_pass2(argv[2], argv[3], argv[4])
+    elif cmd == "review":
+        cmd_review(argv[2])
     elif cmd == "score":
         cmd_score(argv[2])
     else:

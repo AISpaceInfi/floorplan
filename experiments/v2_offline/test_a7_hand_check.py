@@ -126,3 +126,14 @@ def test_auto_classes_reproduce_severity_xtab_counts():
 def test_random_seed_str_is_stable():
     # draw() relies on str seeds hashing the same on every run (no PYTHONHASHSEED dependence)
     assert random.Random("A7").random() == random.Random("A7").random()
+
+
+def test_merge_review_counts_only_reviewed_items():
+    claude = {"A7-01": "1", "A7-02": "3", "A7-03": "4", "A7-04": "1"}
+    review = {"A7-01": "ok", "A7-02": "1", "A7-03": "?", "A7-04": ""}
+    assert a7.merge_review(claude, review) == {
+        "A7-01": "1",
+        "A7-02": "1",
+        "A7-03": "?",
+        "A7-04": "",
+    }

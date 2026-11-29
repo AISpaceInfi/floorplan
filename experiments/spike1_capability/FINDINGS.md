@@ -6608,3 +6608,36 @@ labelled class 1 items only.
 **Limits:** one rater (D20 item 11), so this is not the second-rater check A7 asks for; 15 items per
 stratum; a check made under time pressure on the morning of the freeze. Only counts and classes go
 into this file.
+
+### A7 hand check - the draw, and a deviation before pass 2 (2026-11-30, before any agreement was computed)
+
+**The draw** (09:36 AEDT, after the procedure above was pushed at `1d86b0c`): the population is as
+stated (396 / 523 / 1,120 / 59). Pools sha256 `d9c2c733…a6e507fe…e720fe838`, key sha256
+`f9849373…bacbf…8357cd`. The 30 items come from 9 environments.
+
+**What happened next:**
+- `labels.tsv` was filled at 09:49 AEDT, 13 minutes after the sheets were written, with 30 labels.
+  Every note starts "rater Claude". So a Claude session, not the M5 design session, made them.
+  Whether it opened `key.json` cannot be checked. sha256 `2704e242…5239d626…09a64b55`.
+- These are not hand labels. The M5 design session did not write pass 2 and computed no
+  agreement.
+
+**Michael's decision** (about 10:10 AEDT): he reviews each label against its sheet and keeps it or
+changes it.
+
+**What follows:**
+- **The labels become "Claude's first labels, reviewed one by one by Michael".** They are blind to
+  the automatic label but not to Claude's, so Michael's labels may lean towards Claude's. This is
+  stated wherever they are used.
+- **Mechanics (`a7_hand_check.py review`):**
+  - Claude's labels are kept unchanged as `labels_claude.tsv`.
+  - Michael fills `review.tsv`: `ok` keeps Claude's label; a class from 1 to 5 or `?` replaces it.
+  - The merge writes `labels.tsv`. An item Michael has not reviewed gets no label and does not
+    count.
+- **Stopping rule as before:** in sheet order; reviews made by 12:00 AEDT count.
+- **Pass 2:** written only after the review stops, for the reviewed items with automatic class 1.
+  Michael answers it himself.
+- **Readout additions:**
+  - how many labels Michael changed;
+  - Claude's first labels scored the same way, as an AI rater. This is exploratory, reported
+    beside the reviewed labels, and not a hand check.
