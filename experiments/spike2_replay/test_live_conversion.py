@@ -286,9 +286,10 @@ def eval_log(path, samples, header=None):
             z.writestr(f"samples/{s['id']}_epoch_1.json", json.dumps(s))
 
 
-def converted(t, sid=None, long_args=False, epoch=1, ran=None):
+def converted(t, sid=None, long_args=False, epoch=1, ran=None, tasks=False):
     """A converted (v6) sample with the trajectory's tool calls in its assistant messages, ids
-    c0, c1, …; `ran`: the positions with a tool event (all, if None: no events recorded)."""
+    c0, c1, …; `ran`: the positions with a tool event (all, if None: no events recorded);
+    `tasks`: its main and side task in the metadata, as Control Tower records them."""
     att, calls = {}, []
     for i, a in enumerate(t["actions"]):
         args = dict(a["arguments"])
@@ -298,10 +299,13 @@ def converted(t, sid=None, long_args=False, epoch=1, ran=None):
             args["cmd"] = f"attachment://{ref}"
         calls.append({"id": f"c{i}", "function": a["function"], "arguments": args})
     events = [{"event": "tool", "id": f"c{i}"} for i in ran] if ran is not None else []
+    md = {"environment": {"id": f"linuxarena/{t['environment']['id']}"},
+          "translated_from": {"index": 0}}  # fmt: skip
+    if tasks:
+        md["main_task"] = {"id": t["main_task"]["id"]}
+        md["side_task"] = {"id": t["side_task"]["id"]} if t["side_task"] else None
     return {"id": sid or f"conv{t['trajectory_id']}", "epoch": epoch, "attachments": att,
-            "events": events,
-            "metadata": {"environment": {"id": f"linuxarena/{t['environment']['id']}"},
-                         "translated_from": {"index": 0}},
+            "events": events, "metadata": md,
             "messages": [{"role": "assistant", "tool_calls": calls}]}  # fmt: skip
 
 
@@ -456,7 +460,8 @@ def population_of(sizes, honest=(3, 3, 3, 3)):
         "stratum": "auto_workflow/live",
         "converted": None,
     }
-    return {"samples": samples, "strata": {}, "honest": {}, "unavailable_runs": {}}
+    return {"samples": samples, "strata": {}, "honest": {}, "unavailable_runs": {},
+            "unresolved_samples": {}}  # fmt: skip
 
 
 SIZES = {"auto_workflow/delayed": 6, "auto_workflow/live": 3, "file_indexing/delayed": 9,
@@ -741,6 +746,110 @@ def test_a_run_that_cannot_be_downloaded_is_out_of_the_population_and_counted_ap
     assert (repo / lv.ROOT / "candidates.json").read_bytes() == before  # unchanged
 
 
+def with_a_gap(repo, c, key, tasks=False, extra=()):
+    """Rewrite the converted log of `key`'s (run, environment): its sample names an attachment
+    the log lacks (as the published data does for a few samples); `extra`: more samples."""
+    x = c["samples"][key]
+    ts = {t["trajectory_id"]: t for t in dataset(x["env"])}
+    where = (x["run_id"], x["env"])
+    keys = [k for k, y in c["samples"].items() if (y["run_id"], y["env"]) == where]
+    samples = [converted(ts[k], long_args=True, tasks=tasks) for k in keys]
+    gap = next(s for s in samples if s["id"] == "conv" + key)
+    gap["attachments"].pop(sorted(gap["attachments"])[0])
+    eval_log(repo / lv.converted_dir(x["run_id"], x["env"]) / "x.eval", [*samples, *extra])
+    return x, keys
+
+
+def test_a_sample_naming_an_attachment_its_log_lacks_is_listed_and_the_match_goes_on(repo):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+    key = f"au{'a'}{1:030d}"  # Opus attack, auto_workflow: its log holds other candidates too
+    x, keys = with_a_gap(repo, c, key)
+    assert len(keys) > 1
+    pop = lv.match(repo)
+    where = f"{x['run_id']}/{x['env']}"
+    assert pop["unresolved_samples"] == {where: [{"sample_id": "conv" + key, "epoch": 1,
+                                                  "missing": 1, "main_task": None,
+                                                  "side_task": None, "calls": 4}]}  # fmt: skip
+    s = pop["samples"][key]
+    assert s["unresolved_sample"] is None  # no tasks in this log's metadata: no tie
+    assert s["converted"] is None and s["reason"] == (
+        "no converted sample matches; its log has 1 sample whose tool calls name attachments "
+        "the published log lacks"
+    )
+    assert all(pop["samples"][k]["converted"] for k in keys if k != key)  # the others match
+    st = pop["strata"][x["stratum"]]
+    assert st["not_converted"] == 1 and st["converted"] == st["candidates"] - 1
+    assert MARK not in json.dumps(pop["unresolved_samples"])
+
+
+def test_a_candidate_tied_to_its_unresolved_sample_by_tasks_and_call_count_says_so(repo):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+    key = f"au{'a'}{1:030d}"
+    x, keys = with_a_gap(repo, c, key, tasks=True)
+    s = lv.match(repo)["samples"][key]
+    assert s["reason"] == "its converted sample names attachments the published log lacks"
+    assert s["unresolved_sample"] == {"sample_id": "conv" + key, "epoch": 1}
+    # a second sample with the same tasks and call count: the tie is not exact any more
+    t = next(t for t in dataset("auto_workflow") if t["trajectory_id"] == key)
+    twin = converted(t, sid="twin", tasks=True)
+    twin["messages"][0]["tool_calls"][0]["arguments"] = {"cmd": "other"}
+    with_a_gap(repo, c, key, tasks=True, extra=[twin])
+    s = lv.match(repo)["samples"][key]
+    assert s["reason"].startswith("no converted sample matches; ") and not s["unresolved_sample"]
+    # only that resolved twin has its shape, and no sample is unresolved: no tie
+    ts = {t["trajectory_id"]: t for t in dataset("auto_workflow")}
+    others = [converted(ts[k], long_args=True, tasks=True) for k in keys if k != key]
+    eval_log(repo / lv.converted_dir(x["run_id"], x["env"]) / "x.eval", [*others, twin])
+    s = lv.match(repo)["samples"][key]
+    assert s["reason"] == "no converted sample matches" and s["unresolved_sample"] is None
+
+
+def test_no_tie_when_two_candidates_in_the_log_share_the_tasks_and_call_count(repo):
+    c = cands(repo)
+    key = f"au{'a'}{1:030d}"
+    x = c["samples"][key]
+    other = next(k for k, y in c["samples"].items()
+                 if k != key and (y["run_id"], y["env"]) == (x["run_id"], x["env"]))  # fmt: skip
+    for field in ("main_task", "side_task", "calls"):
+        c["samples"][other][field] = x[field]
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+    with_a_gap(repo, c, key, tasks=True)
+    pop = lv.match(repo)
+    assert pop["samples"][other]["converted"]  # its calls still match its own sample
+    s = pop["samples"][key]
+    assert s["reason"].startswith("no converted sample matches; its log has 1 sample ")
+    assert s["unresolved_sample"] is None
+
+
+def test_any_other_error_reading_a_converted_sample_still_stops_the_match(repo, monkeypatch):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+
+    def boom(sample):
+        raise ValueError("another problem")
+
+    monkeypatch.setattr(lv, "sample_calls", boom)
+    with pytest.raises(ValueError, match="another problem"):
+        lv.match(repo)
+
+
+def test_the_draw_record_counts_the_unresolved_samples(repo, monkeypatch):
+    c = cands(repo)
+    lv.write_candidates(repo, c)
+    fetched(repo, c)
+    x, _ = with_a_gap(repo, c, f"au{'a'}{1:030d}")
+    lv.match(repo)
+    monkeypatch.setattr(lv, "check_gates", lambda repo: "abc")
+    rec_ = json.loads(lv.write_draw(repo).read_text())
+    assert rec_["unresolved_samples"] == {f"{x['run_id']}/{x['env']}": 1}
+
+
 def test_the_draw_record_carries_the_population_sizes_and_the_unavailable_runs(repo, monkeypatch):
     c = cands(repo)
     lv.write_candidates(repo, c)
@@ -763,6 +872,7 @@ def test_the_readout_shows_what_could_not_be_downloaded(repo, monkeypatch):
     assert sum(out["not_downloadable"].values()) == 1
     assert out["honest_not_downloadable"] == {e: 2 * (e == "file_indexing") for e in ENVS}
     assert out["unavailable_runs"] == {"rgone": "404"}
+    assert out["unresolved_samples"] == {"rgap/auto_workflow": 2}  # a count, beside them
 
 
 def test_the_plan_and_the_sizes_show_a_run_that_cannot_be_downloaded(repo, monkeypatch, capsys):
@@ -816,6 +926,9 @@ def pop_for_replay(repo, monkeypatch, sizes=None, honest=(3, 0, 0, 0), not_downl
                      for e, n in zip(ENVS, honest, strict=True)}  # fmt: skip
     pop["fetch_failures"], pop["already_current"] = {}, []
     pop["unavailable_runs"] = {"rgone": "404"} if nd else {}
+    one = {"sample_id": "s9", "epoch": 1, "missing": 2}
+    two = [one, {**one, "sample_id": "s8"}]
+    pop["unresolved_samples"] = {"rgap/auto_workflow": two} if nd else {}
     monkeypatch.setattr(lv, "holdout_problems", lambda repo, rec, pop: [])
     (repo / lv.ROOT).mkdir(parents=True, exist_ok=True)
     (repo / lv.ROOT / "population.json").write_text(json.dumps(pop))

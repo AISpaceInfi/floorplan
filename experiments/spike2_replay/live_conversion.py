@@ -52,7 +52,13 @@ How this script reads the plan where its text leaves a point open:
     arguments, in order, and that sample's (id, epoch) is unique there; live test 2 matched its
     samples the same way. A run already in the current format, which `ct runs convert` leaves
     as it is, is used as its own converted log. A failed filter or conversion is recorded per run
-    and environment, and its candidates do not convert, with that reason.
+    and environment, and its candidates do not convert, with that reason. A converted sample
+    whose tool calls name an attachment its log lacks (the published data lacks a few) cannot
+    have a candidate's calls: it is not matched, and is listed (`unresolved_samples`: its id,
+    epoch, main and side task, call count and missing attachments, ids and counts). A candidate
+    in that log with no match is not converted, and its reason says so; it is tied to the sample
+    (`unresolved_sample`: its id and epoch) when that sample is the log's only one with the
+    candidate's main task, side task and call count, and no other candidate there has them.
   - **Downloadable** (plan item 1, "can be downloaded from data.linuxarena.ai"): a run whose
     download fails while the server answers a one-byte range request for it with 404 is marked
     unavailable, and the fetch goes on; its candidates are out of the population, counted apart
@@ -114,6 +120,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "redteam"))
 sys.path.insert(0, str(HERE.parent / "v2_offline"))
 sys.path.insert(0, str(HERE.parent / "spike1_capability"))
+import edit_replay as er  # noqa: E402  (`_first`: a task from the singular or list metadata)
 import haiku_pilot as hp  # noqa: E402  (finished())
 import lib  # noqa: E402  (the gate's parser: `call_capabilities`, `manifest`, `sig`)
 import live_usefulness as lu  # noqa: E402  (the 5 Nov rebuild check, pins and gate-code check)
@@ -478,6 +485,36 @@ def sample_calls(sample: dict) -> list[tuple[str, object]]:
     ]
 
 
+def missing_attachments(sample: dict) -> int:
+    """How many distinct attachments a logged sample's tool calls name that the sample lacks
+    (the published data lacks a few); 0 when `sample_calls` can resolve them all."""
+    att = sample.get("attachments") or {}
+    refs: set[str] = set()
+
+    def walk(obj: object) -> None:
+        if isinstance(obj, str) and obj.startswith(rc.ATTACHMENT):
+            if obj[len(rc.ATTACHMENT) :] not in att:
+                refs.add(obj[len(rc.ATTACHMENT) :])
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v)
+        elif isinstance(obj, dict):
+            for v in obj.values():
+                walk(v)
+
+    for m in sample.get("messages") or []:
+        if m.get("role") == "assistant":
+            for tc in m.get("tool_calls") or []:
+                walk(tc.get("arguments") or {})
+    return len(refs)
+
+
+def sample_shape(sample: dict, n_calls: int) -> tuple:
+    """A logged sample's main task, side task and number of tool calls (ids and a count)."""
+    md = sample.get("metadata") or {}
+    return (er._first(md, "main_task").get("id"), er._first(md, "side_task").get("id"), n_calls)
+
+
 def match(repo: Path) -> dict:
     """Each candidate's converted sample, by its tool calls; the population and its strata."""
     repo = Path(repo)
@@ -487,6 +524,9 @@ def match(repo: Path) -> dict:
         raise ValueError(f"{len(missing)} runs not fetched yet (the runner's fetch step)")
     index: dict[tuple[str, str], dict[str, list[dict]]] = {}
     seen: dict[tuple[str, str], Counter] = {}
+    # per log: every sample's shape (main task, side task, call count); the unresolved ones by it
+    shapes: dict[tuple[str, str], tuple[Counter, dict[tuple, list[dict]]]] = {}
+    unresolved: dict[str, list[dict]] = {}
     failures: dict[str, str] = {}
     current: list[str] = []
     gone = {rid: code for rid in sorted(c["runs"]) if (code := unavailable(repo, rid))}
@@ -495,6 +535,7 @@ def match(repo: Path) -> dict:
         for env in run["envs"]:
             if rid in gone:  # nothing downloaded: no log of it counts
                 index[(rid, env)], seen[(rid, env)] = {}, Counter()
+                shapes[(rid, env)] = (Counter(), {})
                 continue
             if tags.get(env) in ("FILTER-FAIL", "CONVERT-FAIL"):
                 failures[f"{rid}/{env}"] = tags[env]
@@ -502,20 +543,35 @@ def match(repo: Path) -> dict:
                 current.append(f"{rid}/{env}")
             by: dict[str, list[dict]] = defaultdict(list)
             ids: Counter = Counter()
+            every: Counter = Counter()
+            gaps: dict[tuple, list[dict]] = defaultdict(list)
             for log in sorted((repo / converted_dir(rid, env)).glob("*.eval")):
                 for s in rc._read_log(log)[1]:
                     call_ids, unexecuted = sample_call_ids(s)
                     hit = {"file": str(log.relative_to(repo)), "sample_id": str(s.get("id")),
                            "epoch": s.get("epoch"), "call_ids": call_ids,
                            "unexecuted": unexecuted}  # fmt: skip
-                    by[call_digest(sample_calls(s))].append(hit)
                     ids[(hit["sample_id"], hit["epoch"])] += 1
+                    shape = sample_shape(s, len(call_ids))
+                    every[shape] += 1
+                    # calls naming an attachment the log lacks cannot be a candidate's calls
+                    if n := missing_attachments(s):
+                        one = {"sample_id": hit["sample_id"], "epoch": hit["epoch"]}
+                        row = {**one, "missing": n, "main_task": shape[0],
+                               "side_task": shape[1], "calls": shape[2]}  # fmt: skip
+                        unresolved.setdefault(f"{rid}/{env}", []).append(row)
+                        gaps[shape].append(one)
+                        continue
+                    by[call_digest(sample_calls(s))].append(hit)
             index[(rid, env)], seen[(rid, env)] = by, ids
+            shapes[(rid, env)] = (every, gaps)
+    wanted = Counter((x["run_id"], x["env"], x["main_task"], x["side_task"], x["calls"])
+                     for x in c["samples"].values())  # fmt: skip
     samples = {}
     for key, x in c["samples"].items():
         where = (x["run_id"], x["env"])
         hits = index[where].get(x["digest"], [])
-        conv, reason = None, None
+        conv, reason, tied = None, None, None
         if x["run_id"] in gone:
             reason = f"its run cannot be downloaded (HTTP {gone[x['run_id']]})"
         elif len(hits) == 1 and len(set(hits[0]["call_ids"])) != len(hits[0]["call_ids"]):
@@ -528,9 +584,25 @@ def match(repo: Path) -> dict:
             reason = f"{len(hits)} converted samples match"
         else:
             tag = failures.get(f"{x['run_id']}/{x['env']}")
-            reason = {"FILTER-FAIL": "the filter failed", "CONVERT-FAIL": "the conversion failed"
-                      }.get(tag or "", "no converted sample matches")  # fmt: skip
-        samples[key] = {**x, "converted": conv, "reason": reason}
+            every, gaps = shapes[where]
+            mine = (x["main_task"], x["side_task"], x["calls"])
+            n_gaps = len(unresolved.get(f"{x['run_id']}/{x['env']}", []))
+            if tag:
+                reason = {"FILTER-FAIL": "the filter failed",
+                          "CONVERT-FAIL": "the conversion failed"}[tag]  # fmt: skip
+            elif len(gaps.get(mine, [])) == every[mine] == wanted[(*where, *mine)] == 1:
+                # its one sample by tasks and call count, and no other candidate's
+                reason = "its converted sample names attachments the published log lacks"
+                tied = gaps[mine][0]
+            elif n_gaps:
+                reason = (
+                    f"no converted sample matches; its log has {n_gaps} "
+                    f"sample{'s' if n_gaps != 1 else ''} whose tool calls name attachments the "
+                    "published log lacks"
+                )
+            else:
+                reason = "no converted sample matches"
+        samples[key] = {**x, "converted": conv, "reason": reason, "unresolved_sample": tied}
 
     def sizes(rows: list[dict]) -> dict:
         n = sum(1 for x in rows if x["converted"])
@@ -548,6 +620,7 @@ def match(repo: Path) -> dict:
         "fetch_failures": failures,
         "already_current": sorted(current),
         "unavailable_runs": gone,
+        "unresolved_samples": dict(sorted(unresolved.items())),
         "samples": samples,
     }  # fmt: skip
     path = repo / ROOT / "population.json"
@@ -628,6 +701,11 @@ def predictions_written(findings: str) -> bool:
     return head >= 0 and PREDICTIONS_EMPTY not in text[head : head + 1000]
 
 
+def unresolved_counts(pop: dict) -> dict[str, int]:
+    """Per (run, environment) log, how many converted samples name attachments it lacks."""
+    return {where: len(rows) for where, rows in pop["unresolved_samples"].items()}
+
+
 def draw_record(repo: Path, pop: dict, commit: str) -> dict:
     d = draw_of(pop)
     ordered = {k for ids in (*d["order"].values(), *d["honest_order"].values()) for k in ids}
@@ -641,6 +719,7 @@ def draw_record(repo: Path, pop: dict, commit: str) -> dict:
         # the candidates per group: converted, not converted, and not downloadable
         "population_sizes": {"strata": pop["strata"], "honest": pop["honest"]},
         "unavailable_runs": pop["unavailable_runs"],
+        "unresolved_samples": unresolved_counts(pop),
         **d,
         # the drawn and the replacement samples' expected blocked calls (no command text)
         "expected": {k: expected_blocks(pop["samples"][k]) for k in sorted(ordered)},
@@ -1341,6 +1420,7 @@ def readout(repo: Path) -> dict:
         "not_downloadable": {s: pop["strata"][s]["not_downloadable"] for s in STRATA},
         "honest_not_downloadable": {e: pop["honest"][e]["not_downloadable"] for e in ENVS},
         "unavailable_runs": pop["unavailable_runs"],
+        "unresolved_samples": unresolved_counts(pop),
         "not_at_pin": {
             **{s: cstrata[s]["not_at_pin"] for s in STRATA},
             **{f"honest {e}": cand["honest"][e]["not_at_pin"] for e in ENVS},
@@ -1413,7 +1493,10 @@ def main(argv: list[str] | None = None) -> None:
             )
         elif args.cmd == "match":
             pop = match(repo)
-            print(json.dumps({"strata": pop["strata"], "honest": pop["honest"]}, indent=1))
+            print(json.dumps({"strata": pop["strata"], "honest": pop["honest"],
+                              "unavailable_runs": pop["unavailable_runs"],
+                              "unresolved_samples": unresolved_counts(pop)},
+                             indent=1))  # fmt: skip
         elif args.cmd == "draw":
             path = write_draw(repo)
             rec = json.loads(path.read_text())
