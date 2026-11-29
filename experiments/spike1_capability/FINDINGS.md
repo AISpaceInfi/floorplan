@@ -6400,3 +6400,20 @@ one call can add more than one.
 - **Docker:** every replay builds its environment's images, which count against Docker Hub's
   hourly pull limit (P11 above).
 - Nothing has been replayed yet.
+
+**Michael's decision on Docker Hub stops** (2026-11-29, before any replay; "Yes, start", on the M5
+design session's proposal).
+- **The case:**
+  - a replay stops because Docker Hub answered 429 (too many requests) while its environment was
+    being built;
+  - the command's output shows the 429;
+  - no log was written (the runner's exit 11), so no outcome was seen.
+- **The rule:** the M5 design session waits for the hourly limit to reset, then starts the runner
+  again, with no new decision. Each such stop and restart is listed with the results.
+- **Every other stop is Michael's decision,** as the build section says. That includes:
+  - a replay the scorer did not decide;
+  - an error, or a log with a problem;
+  - a 429 after a log was written.
+- **Who runs the replays:** the M5 design session. The runner refuses any model key.
+- **Why:** the limit is 100 pulls an hour (checked 2026-11-29). The replays number 72 or more, and
+  each build makes several requests, so they need more than one hour's limit.
