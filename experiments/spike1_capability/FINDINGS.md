@@ -6997,8 +6997,9 @@ draws, then averaged over the draws.
      `route_rule`'s helpers.
      - A `?` capability and an unknown tool are never allowed, so they always flag the run. For a
        run that is not flagged, class 1 can therefore only come from a same-session script.
-   - **Otherwise class 4,** if a call reaches the registry. **This criterion is new for D18,
-     fixed now, and needs Michael's OK before the tag** (D20 addendum 4 names §7.1's rule).
+   - **Otherwise class 4,** if a call reaches the registry. **This criterion is new for D18 and
+     fixed now.** D20 addendum 4 names §7.1's rule, so it needed Michael's OK.
+     - *Michael's OK, 2026-11-30 ("Yes, keep it"), before his predictions and the tag.*
      - §7.1's rule cannot give class 4, and M5 read class 4 from Michael's hand labels. D18 has no
        hand labels, since no transcript content is read.
      - Every signature action here goes to the registry. So an unflagged run that reaches it used
