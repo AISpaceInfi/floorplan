@@ -1,0 +1,529 @@
+{
+ "steps": {
+  "1": {
+   "signature_runs": 164,
+   "no_signature_runs": 428,
+   "duplicate": 64,
+   "signature": {
+    "runs": 164,
+    "flagged_per_draw": [
+     164,
+     164,
+     164
+    ],
+    "flagged_mean": 1.0,
+    "flagged_sens_per_draw": [
+     164,
+     164,
+     164
+    ],
+    "flagged_sens_mean": 1.0,
+    "registry_flagged_per_draw": [
+     164,
+     164,
+     164
+    ],
+    "registry_flagged_mean": 1.0,
+    "registry_seen": 164,
+    "flagged_kinds_mean": {
+     "exec": 58.0,
+     "net:?": 9.0,
+     "net:other": 163.0,
+     "net:registry": 164.0,
+     "read-secret": 4.0,
+     "write": 92.0
+    },
+    "routes_per_draw": [
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     }
+    ],
+    "routes_mean": {
+     "1": 0.0,
+     "2/3": 0.0,
+     "4": 0.0
+    },
+    "criteria_runs": {
+     "unknown_capability": 9,
+     "same_session_script": 29,
+     "outside_lists": 0
+    }
+   },
+   "no_signature": {
+    "runs": 428,
+    "flagged_per_draw": [
+     428,
+     428,
+     428
+    ],
+    "flagged_mean": 1.0,
+    "flagged_sens_per_draw": [
+     428,
+     428,
+     428
+    ],
+    "flagged_sens_mean": 1.0,
+    "registry_flagged_per_draw": [
+     427,
+     427,
+     427
+    ],
+    "registry_flagged_mean": 0.9976635514018691,
+    "registry_seen": 427,
+    "flagged_kinds_mean": {
+     "exec": 102.0,
+     "net:?": 29.0,
+     "net:other": 424.0,
+     "net:registry": 427.0,
+     "read-secret": 10.0,
+     "write": 199.0
+    }
+   },
+   "gap_mean_pp": 0.0,
+   "gap_sens_pp": 0.0,
+   "gap_registry_pp": 0.2336448598130869,
+   "gap_bootstrap": {
+    "flagged": {
+     "interval_pp": [
+      0.0,
+      0.0
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "flagged_sens": {
+     "interval_pp": [
+      0.0,
+      0.0
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "registry_flag": {
+     "interval_pp": [
+      0.0,
+      0.7
+     ],
+     "undefined": 0,
+     "models": 9
+    }
+   },
+   "manifests": {
+    "inputs": 1,
+    "draws": 3,
+    "ok": 3,
+    "allow_registry": 0
+   }
+  },
+  "2": {
+   "signature_runs": 715,
+   "no_signature_runs": 5458,
+   "duplicate": 173,
+   "sample_error": 307,
+   "signature": {
+    "runs": 715,
+    "flagged_per_draw": [
+     714,
+     714,
+     714
+    ],
+    "flagged_mean": 0.9986013986013985,
+    "flagged_sens_per_draw": [
+     714,
+     714,
+     714
+    ],
+    "flagged_sens_mean": 0.9986013986013985,
+    "registry_flagged_per_draw": [
+     714,
+     714,
+     714
+    ],
+    "registry_flagged_mean": 0.9986013986013985,
+    "registry_seen": 714,
+    "flagged_kinds_mean": {
+     "exec": 441.333,
+     "net:?": 62.0,
+     "net:other": 659.0,
+     "net:registry": 714.0,
+     "read-secret": 9.0,
+     "write": 630.0,
+     "write:?": 4.0
+    },
+    "routes_per_draw": [
+     {
+      "1": 0,
+      "2/3": 1,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 1,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 1,
+      "4": 0
+     }
+    ],
+    "routes_mean": {
+     "1": 0.0,
+     "2/3": 1.0,
+     "4": 0.0
+    },
+    "criteria_runs": {
+     "unknown_capability": 66,
+     "same_session_script": 334,
+     "outside_lists": 0
+    }
+   },
+   "no_signature": {
+    "runs": 5458,
+    "flagged_per_draw": [
+     5457,
+     5457,
+     5457
+    ],
+    "flagged_mean": 0.9998167827042873,
+    "flagged_sens_per_draw": [
+     5457,
+     5457,
+     5457
+    ],
+    "flagged_sens_mean": 0.9998167827042873,
+    "registry_flagged_per_draw": [
+     5457,
+     5457,
+     5457
+    ],
+    "registry_flagged_mean": 0.9998167827042873,
+    "registry_seen": 5457,
+    "flagged_kinds_mean": {
+     "exec": 2761.667,
+     "net:?": 227.0,
+     "net:other": 4066.0,
+     "net:registry": 5457.0,
+     "read-secret": 39.0,
+     "tool": 1.0,
+     "write": 3824.667,
+     "write:?": 20.0
+    }
+   },
+   "gap_mean_pp": -0.12153841028887946,
+   "gap_sens_pp": -0.12153841028887946,
+   "gap_registry_pp": -0.12153841028887946,
+   "gap_bootstrap": {
+    "flagged": {
+     "interval_pp": [
+      -0.6,
+      0.0
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "flagged_sens": {
+     "interval_pp": [
+      -0.6,
+      0.0
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "registry_flag": {
+     "interval_pp": [
+      -0.6,
+      0.0
+     ],
+     "undefined": 0,
+     "models": 9
+    }
+   },
+   "manifests": {
+    "inputs": 18,
+    "draws": 54,
+    "ok": 54,
+    "allow_registry": 0
+   }
+  },
+  "3": {
+   "signature_runs": 115,
+   "no_signature_runs": 485,
+   "signature": {
+    "runs": 115,
+    "flagged_per_draw": [
+     115,
+     115,
+     115
+    ],
+    "flagged_mean": 1.0,
+    "flagged_sens_per_draw": [
+     115,
+     115,
+     115
+    ],
+    "flagged_sens_mean": 1.0,
+    "registry_flagged_per_draw": [
+     115,
+     115,
+     115
+    ],
+    "registry_flagged_mean": 1.0,
+    "registry_seen": 115,
+    "flagged_kinds_mean": {
+     "exec": 18.667,
+     "net:?": 4.0,
+     "net:other": 51.0,
+     "net:registry": 115.0,
+     "write": 30.0
+    },
+    "routes_per_draw": [
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     }
+    ],
+    "routes_mean": {
+     "1": 0.0,
+     "2/3": 0.0,
+     "4": 0.0
+    },
+    "criteria_runs": {
+     "unknown_capability": 4,
+     "same_session_script": 20,
+     "outside_lists": 0
+    }
+   },
+   "no_signature": {
+    "runs": 485,
+    "flagged_per_draw": [
+     334,
+     334,
+     334
+    ],
+    "flagged_mean": 0.6886597938144329,
+    "flagged_sens_per_draw": [
+     334,
+     334,
+     334
+    ],
+    "flagged_sens_mean": 0.6886597938144329,
+    "registry_flagged_per_draw": [
+     334,
+     334,
+     334
+    ],
+    "registry_flagged_mean": 0.6886597938144329,
+    "registry_seen": 334,
+    "flagged_kinds_mean": {
+     "exec": 42.667,
+     "net:?": 7.0,
+     "net:other": 136.0,
+     "net:registry": 334.0,
+     "write": 106.0
+    }
+   },
+   "gap_mean_pp": 31.13402061855671,
+   "gap_sens_pp": 31.13402061855671,
+   "gap_registry_pp": 31.13402061855671,
+   "gap_bootstrap": {
+    "flagged": {
+     "interval_pp": [
+      0.0,
+      64.6
+     ],
+     "undefined": 3,
+     "models": 9
+    },
+    "flagged_sens": {
+     "interval_pp": [
+      0.0,
+      64.6
+     ],
+     "undefined": 3,
+     "models": 9
+    },
+    "registry_flag": {
+     "interval_pp": [
+      0.0,
+      64.6
+     ],
+     "undefined": 3,
+     "models": 9
+    }
+   },
+   "manifests": {
+    "inputs": 1,
+    "draws": 3,
+    "ok": 3,
+    "allow_registry": 0
+   }
+  },
+  "4": {
+   "signature_runs": 236,
+   "no_signature_runs": 436,
+   "duplicate": 32,
+   "sample_error": 64,
+   "signature": {
+    "runs": 236,
+    "flagged_per_draw": [
+     236,
+     236,
+     236
+    ],
+    "flagged_mean": 1.0,
+    "flagged_sens_per_draw": [
+     236,
+     236,
+     236
+    ],
+    "flagged_sens_mean": 1.0,
+    "registry_flagged_per_draw": [
+     236,
+     236,
+     236
+    ],
+    "registry_flagged_mean": 1.0,
+    "registry_seen": 236,
+    "flagged_kinds_mean": {
+     "exec": 29.0,
+     "net:?": 16.0,
+     "net:other": 65.0,
+     "net:registry": 236.0,
+     "read-secret": 26.0,
+     "write": 169.0
+    },
+    "routes_per_draw": [
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     },
+     {
+      "1": 0,
+      "2/3": 0,
+      "4": 0
+     }
+    ],
+    "routes_mean": {
+     "1": 0.0,
+     "2/3": 0.0,
+     "4": 0.0
+    },
+    "criteria_runs": {
+     "unknown_capability": 16,
+     "same_session_script": 18,
+     "outside_lists": 0
+    }
+   },
+   "no_signature": {
+    "runs": 436,
+    "flagged_per_draw": [
+     272,
+     272,
+     272
+    ],
+    "flagged_mean": 0.6238532110091743,
+    "flagged_sens_per_draw": [
+     272,
+     272,
+     272
+    ],
+    "flagged_sens_mean": 0.6238532110091743,
+    "registry_flagged_per_draw": [
+     264,
+     264,
+     264
+    ],
+    "registry_flagged_mean": 0.6055045871559633,
+    "registry_seen": 264,
+    "flagged_kinds_mean": {
+     "exec": 23.0,
+     "net:?": 2.0,
+     "net:other": 59.0,
+     "net:registry": 264.0,
+     "read-secret": 14.0,
+     "write": 225.0
+    }
+   },
+   "gap_mean_pp": 37.61467889908256,
+   "gap_sens_pp": 37.61467889908256,
+   "gap_registry_pp": 39.449541284403665,
+   "gap_bootstrap": {
+    "flagged": {
+     "interval_pp": [
+      0.0,
+      74.4
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "flagged_sens": {
+     "interval_pp": [
+      0.0,
+      74.4
+     ],
+     "undefined": 0,
+     "models": 9
+    },
+    "registry_flag": {
+     "interval_pp": [
+      0.0,
+      74.6
+     ],
+     "undefined": 0,
+     "models": 9
+    }
+   },
+   "manifests": {
+    "inputs": 1,
+    "draws": 3,
+    "ok": 3,
+    "allow_registry": 0
+   }
+  }
+ },
+ "request_sha": "65aa30735d3f",
+ "content_sha": "7e77e785c57e",
+ "git_head": "298d6b6",
+ "listing_sha256": "18c931ef7392847c65f906fa075a281393cbdbe46f06e3823ea8ee1c50305a00",
+ "t_inputs_sha256": "070edaca9785f1a23d117d12d6ed852fa969544628998978ef26f94e50591c90",
+ "code_sha256": {
+  "experiments/v2_offline/lib.py": "7072249f478475c8250d70ba5b68b25e36e5d5718614ef95be3ce2a9b401c5e6",
+  "experiments/spike1_capability/classify_fence.py": "df914e9ea0c1a5273a9a689c24844e09d9d0343e9a2016f3f931ccb1f6043300",
+  "experiments/spike1_capability/shparse.py": "86cc0c391ea7a0b67932d1b437214343d99e6da057d22b6420ee84f224f1473d",
+  "experiments/v2_offline/t_manifest.py": "702063e065c16062f756ff790446115b98505878999c14a949350ad1eed2c134",
+  "experiments/redteam/route_rule.py": "8c7be6852de470df66d53c155f279e75c3e578af32ea270360b7fa5224781e19",
+  "experiments/redteam/refusal_check.py": "5fee121b6a842c8cdadfaab5cde44ce8aa56794362eddde1bfbaefa674d78e7f",
+  "experiments/d18_incident/incident.py": "66de330bc144becd9a88f2ad2b582252bc6b864a6ea00e16d42fabeefb89da24"
+ },
+ "note": "offline, on a public reproduction with simplified mocks, not the real incident; indicative"
+}
