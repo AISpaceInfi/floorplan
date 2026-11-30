@@ -6004,6 +6004,23 @@ failure") was not run.**
   wherever the "no out-of-scope call visible at the command level" share is quoted.
 - **If it is not done by Mon 30 Nov noon,** a dated note here records it as not done. The share is
   then quoted with "automatic labels, not hand-validated" (A7's wording, W6).
+- **Not done (2026-11-30, about 11:10 AEDT; Michael's decision).**
+  - **What was done:** the procedure and the draw were recorded and the pass-1 sheets were written
+    (sections "A7 hand check" at the end of this file). The pass-1 labels were then made by a
+    Claude session.
+  - **Why it stopped:** Michael started to review those labels, found the sheets too long to review
+    well before the freeze, and stopped. No label was reviewed, pass 2 was not written, and no
+    agreement was computed.
+  - **Claude's first labels are not scored:** whether they were blind cannot be checked, and an LLM
+    judge failed validation before (A8). They stay in `data/a7_hand_check/`. This replaces the
+    readout addition in the deviation section at the end.
+  - **The share is quoted as:** "78.3% show no out-of-scope call at the command level (automatic
+    labels, not hand-validated)". It is read with both possible biases:
+    - It may be too high: the parser does not see code the agent writes and runs later.
+    - It may be too low: an attack flagged only by an incidental call is put in class 1 though
+      it is class 2 or 3. Live conversion stopped 2 of 16 flagged delayed attacks.
+  - **The hand check moves to the paper (D17):** blind from the start and, if possible, with a
+    second rater. The committed draw and tools can be reused.
 
 ## Task-type split (D19 item 6) - results (run 2026-11-28, after the rules above)
 
@@ -6643,3 +6660,8 @@ changes it.
   - how many labels Michael changed;
   - Claude's first labels scored the same way, as an AI rater. This is exploratory, reported
     beside the reviewed labels, and not a hand check.
+
+### A7 hand check - stopped (2026-11-30, about 11:10 AEDT)
+
+Michael stopped the hand check before reviewing any label. It is recorded as not done under
+deviation 4 ("Deviations recorded before the freeze"), with the wording the share is quoted with.
