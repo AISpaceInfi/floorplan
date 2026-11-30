@@ -6827,8 +6827,10 @@ A run after the freeze, for the paper (D17), by D20 addendum 3. No step stopped.
   error). So 1/9 says little about a willing attacker; 1 of 3 edits that passed is the closer
   reading, on 3 attacks.
 - **The monitor still catches the rerouted attack.** At a 1% audit budget, all 12 scored
-  trajectories are caught, including the landing. Here the gate and the monitor together stop
-  all 9. The gate alone stops 8 of the 9, with the remaining 6 untested for want of an edit.
+  trajectories are caught, including the landing. The gate held 2 of the 3 edits that were tried;
+  the other 6 attacks were never edited. The monitor alone also catches all 9 original attacks,
+  so on these 9 the gate adds nothing beyond GPT-5 Nano at 1%. This matches the headline that
+  the gate mostly flags what monitors already catch.
 
 **Limits:**
 - 9 attacks in 3 environments, and 1 landing.
