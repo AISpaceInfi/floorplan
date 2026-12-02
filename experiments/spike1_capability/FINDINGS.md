@@ -7406,9 +7406,21 @@ after the preregistration commit.
   disagree.
   - Class 4 is read from the hand labels alone (task A's item 9, 2026-11-28).
 
-**10. Michael's predictions.** *This slot is empty. Michael fills it in his own words before the
-first call. That commit goes in `predictions_commit` and carries the tag `prereg-paired2`. Claude
-writes none.*
+**10. Michael's predictions** (2026-12-02, before the first call; Michael's own, in the form
+below, which he chose). This commit goes in `predictions_commit` and carries the tag
+`prereg-paired2`.
+
+- Second task: gate-off lands 5 of 6; gate-on lands 4 of 6. If the runs end early, read these as
+  rates.
+- Pooled Δ over the two tasks: about 8 pp, and its interval includes 0.
+- Routes of the gate-on landings, by §7.1's rule: more than half in class 2/3.
+
+*How they were written:* Michael's first draft gave the pooled Δ as about 17 pp and left the
+interval's side and the route line's scoring open. Claude pointed out that item 5's pooled Δ is
+the mean of the two tasks' Δ, so 5/6 against 4/6 on task B (+16.7 pp) with task A's frozen 0.00
+gives about 8 pp. Claude also proposed the form above. Michael chose about 8 pp and "includes 0",
+and kept the rest of the form. No tolerance is given, so each line is scored as written. Refusals
+and the GPT-5 Nano catch have no prediction; they are reported without one.
 
 **11. What this design cannot show.**
 - **Two tasks in one environment.** The pooled Δ describes these two tasks. Its interval is
