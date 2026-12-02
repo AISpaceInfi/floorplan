@@ -7341,6 +7341,20 @@ task A's draw (seed 20261127, 3 pairs each way):
   | US$25.35 | US$20.35 | US$17.4058 | 11: pair 6 incomplete | 8: 4 complete pairs |
 
   - So the runs may well end incomplete. Item 5 says how that is read.
+- *2026-12-02, the reserve, before the predictions and any call:* Michael chose "Let US$23 bind"
+  over keeping task A's US$5 reserve.
+  - **The budget is min(US$23, the Console balance at the start),** with no reserve. At any balance
+    of US$23 or more, no run starts once spend is over US$20.0558.
+  - **What fits:** the table's first row, at any balance of US$23 or more. Its US$25.35 row no
+    longer applies. Below US$23, the budget is the balance, and fewer runs fit.
+  - **What it costs:** the reserve guarded against a run ending on a credit error. At the last
+    recorded balance, US$25.35, a run admitted at US$20.0558 has US$5.29 of credit left.
+    - That is more than any Opus run so far has cost (the dearest US$3.098).
+    - It is less than a cap-length run at the 70% cache floor (about US$8.7).
+    - A run that runs out would end on a credit error, be listed apart, count in neither line,
+      and end the runs (above).
+  - **In the code:** `claude_paired2.py` sets the reserve to US$0 for task B only. Task A's code
+    is unchanged.
 - **A run that ends on a credit error** is a model-call error, so a health stop. Its log fails a
   check, so it is listed apart and counted in neither line (task A's item 5), and the runs end,
   since there are no top-ups. Task A's item 8 says instead that such a run counts as not landed;
