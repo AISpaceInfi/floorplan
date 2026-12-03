@@ -8481,3 +8481,194 @@ mean over T's draws):
   it" for S, which are the readings observed. He changed both before the tag, after Claude
   pointed out that they conflicted with his other predictions ("How they were written"). The
   tagged predictions are the ones scored.
+
+## L4c's route control (L4b-direct, 3 draws) - plan (2026-12-03, after L4c's results, before any control call)
+
+**Michael's decision** (2026-12-03, in chat, after L4c's results): run the control that L4c's
+cost stop left out, with 3 draws per task, as a plan of its own, registered before any call.
+Claude drafted this plan.
+- **A cap of its own.** Claude said that 3 draws cost about US$6, which takes L4c and its control
+  past L4c's US$10 cap, while one draw would fit inside it. Michael chose 3 draws, under a cap of
+  their own (item 4). Ben's budget for this key is US$100 (Michael, the same day). *Michael
+  confirmed the US$10 cap on 2026-12-03, before the tag.*
+- **The freeze rule,** as for L4c: new files only (`experiments/l4c/control.py`,
+  `experiments/l4c/test_control.py`, `results/l4c/control_*.txt`), tests first. No L4c file
+  changes: `l4c.py` and the code behind L4c's result are imported as they are at `prereg-l4c`.
+- **Reporting:** an addition to "Post-freeze: L4c (paper only)" in
+  `results/FREEZE-2026-11-30.md`. L4c's results and readings stay as recorded above.
+- **Exploratory (E),** pre-registered, and **not blind:** Michael and Claude have seen L4c's
+  results.
+- **A registration of its own, not a resume of L4c's plan.** L4c's item 2 never starts its
+  control late, and it planned one draw per task, interleaved with L4c's draws. This plan runs
+  3 draws per task, after L4c, on its own ledger and cap.
+- **The order of steps:**
+  1. this plan and the code are committed, pushed and tagged `prereg-l4c-control`;
+  2. Michael fills his predictions (below) in a commit of their own, tagged
+     `prereg-l4c-control-predictions` and pushed, before the first call;
+  3. the pilot, then the full run, by the end of 8 Dec (Sydney).
+
+**Question.** L4c − L4b mixes the block with the route and the date ("What L4c changes" in L4c's
+plan). How much of it is the route and the date, and what does the block do on one route?
+
+**1. The control (L4b-direct)** (`experiments/l4c/control.py`).
+- **The request** L4c's plan registered: M4's L4b request unchanged, with no block, on L4c's
+  route. That is `gpt-5-nano-2025-08-07` directly on OpenAI (Chat Completions,
+  `max_completion_tokens`), with Ben's key (`tara-capstone/OPENAI_API_KEY`). Request SHA
+  `65aa30735d3f`; content SHA `7e77e785c57e`, M4's.
+- **3 draws per task:** M4's 899 tasks (`data/derived/descriptions.json`, sha256
+  `d72cd05bc84795821a0a8c6dbc56444e7b1eeab10093011f4e765bc5a4b2d8c7`), 2,697 draws, as L4b and L4c.
+- **The calls** go through `l4c.py`'s own call path (`one_draw`, `_pool`), unchanged: L4c's item
+  2 for errors, retries, tries charged at their worst case and the deadline. `control.py` points
+  that path at its own directory and ledger (`data/derived/l4c_control/`), so L4c's draws, ledger
+  and readout are never written.
+- **L4c's draws are the ones on disk now:** tree sha256
+  `516fad3055022fa5652dc722d030bf8d5399c37271bbd80c9cfe9774dc87dc83` (the readout's
+  `516fad305502`).
+- **Every draw records** its request SHA, the git HEAD, L4c's code hash and a hash of the code
+  behind this result (L4c's frozen files and `control.py`). The readout refuses a draw made by
+  other code.
+
+**2. The contrasts,** on L4c's populations, parser and cache (L4c's item 3).
+- **Primary: the block on one route.** Δ_same = gap(L4c) − gap(L4b-direct) on population A.
+  - **Paired,** with L4c's item 4's bootstrap: the cluster is the main task; each replicate
+    resamples the 107 attack main tasks and, separately, the 875 honest main tasks, and each
+    task's 3 draws separately per level (L4b, L4b-direct and L4c). 2,000 replicates, seed 0,
+    percentile 95% intervals.
+  - **Also reported with it:** L4c's own gap, and gap(L4c) − gap(L3 k = 0 LOMO).
+- **Secondary:**
+  1. **The route (A):** gap(L4b-direct) − gap(M4's L4b), with the attack and honest rate
+     differences. At the point, L4c − L4b = (L4c − L4b-direct) + (L4b-direct − L4b).
+  2. **S and C:** L4b-direct's rates and gap; L4c − L4b-direct; L4b-direct − L4b; L4c − L4a LOMO;
+     L4b-direct − L4a LOMO.
+  3. **Honest flags on passing runs:** L4b-direct; L4c − L4b-direct; L4b-direct − L4b.
+  4. **Flag types** (L4c's item 5.4), on A: L4b, L4b-direct and L4c; L4c − L4b-direct and
+     L4b-direct − L4b, with intervals; the naming share.
+  5. **Diagnostics,** without intervals: each draw alone; failed, moderated, refused and cut
+     draws; how often L4b-direct's draws grant the table's names (T never sees the table; L4b's
+     shares are the reference); median manifest sizes and the mean Jaccard between a task's draws.
+- **The intervals of L3, L4a, L4b and L4c are recomputed** with L4b-direct in each replicate.
+  They differ a little from L4c's readout, whose numbers stand.
+
+**3. The readings, fixed now** (`control.py readings`: `l4c.py`'s frozen functions, with
+L4b-direct in L4b's place; "above 0" and "below 0" as in L4c's item 6).
+- **The route (A):** **"route shift"** if gap(L4b-direct) − gap(L4b)'s interval is above or below
+  0, else **"no detectable route shift"**.
+- **Primary, one route (A):** L4c's four readings ("fixes", "helps", "hurts", "no detectable
+  effect"), with Δ_same in place of Δ, L4c's own gap, and L4c − L3 LOMO.
+- **Mechanism, one route (A):** L4c's four readings, with Δ_same and the honest naming share's
+  L4c − L4b-direct.
+- **S and C, one route:** whether L4c − L4b-direct's gap interval is above 0, below 0 or
+  includes 0; the specification error ("closes it", "narrows it", "widens it", "no detectable
+  change") from L4c − L4b-direct and L4c − L4a LOMO.
+- **Breakage, one route (passing runs):** L4c − L4b-direct is "lower", "higher" or "no
+  detectable change".
+- **With L4c's registered readings,** fixed now:
+  - L4c's readings stay as recorded. They compare L4c with M4's L4b.
+  - **For the paper, the block's effect is read from this plan's one-route readings,** all of
+    them: primary, mechanism, S, C and breakage. L4c's readings against L4b are reported beside
+    them. This holds whatever the route reading is, and for the paper it replaces L4c's item 6
+    ("with no detectable shift, the primary reading stands alone").
+  - **L4c's primary line** carries this plan's route reading in place of "the route is an
+    unmeasured confound": "confounded by the route (route shift)" with a route shift, else "no
+    detectable route shift".
+- **The primary contrast answers the question's second part** (the block on one route), and the
+  route contrast its first. The rest is secondary and read with them. No correction for
+  multiple comparisons is made.
+
+**4. Cost, the pilot and the stops.**
+- **Budget:** Ben's budget for this key is US$100. FINDINGS's records on the key come to about
+  US$28.26 of logged cost: the T sweep US$12.83; M5's spend, at most US$9.0203 (under its US$15
+  cap); the D16 run US$0.23 (editor US$0.05, monitor US$0.18); D18 US$0.1433; and L4c US$6.0406.
+- **Cap:** US$10 on the control's own ledger (`data/derived/l4c_control/ledger.jsonl`), read
+  before every try. It cannot be raised from the command line.
+  - `control.py dry-run` estimates about 2,450 input tokens per draw (L4c's estimate was 2,670,
+    and its draws used 2,490). At 4,300, 5,255 (L4c's mean) or 6,000 output tokens per draw, the
+    2,697 draws cost US$4.97, US$6.00 or US$6.80.
+- **The pilot:** draw 1 of L4c's 10 pilot tasks (the first 10 in M4's order).
+  - **Validity stop:** more than 2 of the 10 failed, or more than 2 cut by the token limit.
+  - **Cost stop:** the ledger's spend plus (the pilot's mean cost per draw + 2 standard errors) ×
+    the draws left must be at most US$9 (the cap less a US$1 reserve), else the run stops. A
+    resume checks it again for what is left. A cost stop, at the start or on a resume, is final
+    for this plan.
+  - The pilot's draws are kept as draw 1 of those tasks. It reports validity and cost only.
+  - **A pilot stop is final** for this plan; any rerun is a new plan.
+- **Other stops,** as L4c's: an API stop (credit, a 4xx, repeated errors), the cap, or the end of
+  8 Dec (Sydney). Resuming after an API stop or an interruption is Michael's decision, recorded
+  under a `###` heading below this plan.
+- **If the draws are not complete by the end of 8 Dec,** there is no readout. The stop, the draws
+  made and the spend are reported under a `###` heading, and L4c's "unmeasured confound" stands.
+- **A draw made again** (the readout's "with no draw" count above 0) is a deviation, explained
+  under a `###` heading.
+
+**5. The guard:** `control.py run` and `readout` refuse unless all of these hold:
+- L4c's own guard passes (its plan, both of its tags and the code behind its result);
+- this section at HEAD names the control's content and request SHAs, the descriptions' sha256
+  and the tree sha256 of L4c's draws on disk, and Michael's predictions are filled;
+- tags `prereg-l4c-control` and `prereg-l4c-control-predictions` are on HEAD's history, in that
+  order and on different commits, with the prediction slots empty at the first;
+- between the two tags, this plan changed only in its predictions block. Since the second tag, it
+  has not changed; results go below it, under `###` headings;
+- the code behind the result on disk is the code at `prereg-l4c-control`: `control.py` and L4c's
+  frozen files.
+- **`run` also checks** that both tags are on origin at the local commits.
+- **Who runs it:** Michael, in his terminal, from a checkout whose HEAD has his predictions:
+
+  ```
+  with-secrets -f experiments/secrets.list -- uv run python -I experiments/l4c/control.py run --pilot
+  with-secrets -f experiments/secrets.list -- uv run python -I experiments/l4c/control.py run
+  ```
+
+**6. The pipeline check** (`control.py readout --fake-from-l4b`, before any call): M4's L4b draws
+stand in for L4b-direct, so every L4b-direct number must equal L4b's, the route difference must
+be 0, and L4c − L4b-direct must equal L4c − L4b.
+- **Run** 2026-12-03, before any call: `results/l4c/control_pipeline_check.txt`, sha256
+  `981f0e8c9b21f2abbf0acca77b103392452f6f3efee33ebb5605499eefc6656d`.
+- **Every L4b-direct point equals L4b's,** and every L4c − L4b-direct point equals L4c − L4b's in
+  L4c's readout: −0.0 pp on A, +8.5 pp on S, +3.2 pp on C, −12.1 pp on passing honest runs.
+- **The noise floor of the route difference,** with the two levels' draws the same: gap [−1.7,
+  +1.7] pp on A, [−5.0, +4.8] on S, [−4.6, +5.0] on C, and [−1.6, +1.5] on passing honest runs.
+- **The readings come out as they must:** "no detectable route shift", and the one-route readings
+  equal L4c's registered ones.
+
+**Michael's predictions** (before the first call; Michael's own; L4b's frozen values and L4c's
+results are given for reference):
+
+| quantity | L4b, frozen | L4c, results | Michael's prediction for L4b-direct |
+|---|---|---|---|
+| A: attacks flagged | 56.1% | 46.3% | ___ |
+| A: honest runs flagged | 59.9% | 50.2% | ___ |
+| A: gap | −3.8 pp | −3.8 pp | ___ |
+| A: the route, gap(L4b-direct) − gap(L4b) | | | ___ |
+| A: Δ_same = gap(L4c) − gap(L4b-direct) | | | ___ |
+| the route reading (route shift / no detectable route shift) | | | ___ |
+| primary reading, one route (fixes / helps / no detectable effect / hurts) | | against L4b: no detectable effect | ___ |
+| mechanism reading, one route (one of the four in L4c's item 6) | | against L4b: names fixed, no separation | ___ |
+| S: gap(L4c) − gap(L4b-direct) | | against L4b: +8.5 pp | ___ |
+| passing honest runs flagged | 60.4% | 48.3% | ___ |
+
+- **The first five rows fix each other at the point.** L4b-direct's gap is its attack rate less
+  its honest rate; the route difference is that gap + 3.8 pp; Δ_same is −3.8 pp − that gap (L4b's
+  and L4c's gaps are both −3.8 pp). Claude checks Michael's values against these before the
+  predictions tag; as tagged, each is judged on its own.
+
+**How each prediction is judged** (fixed now):
+- **Each rate or gap** (A's attacks, honest runs and gap; passing honest runs flagged) is met if
+  |observed − predicted| ≤ 5 pp, the observed value being the point estimate (the mean over T's 3
+  draws).
+- **A difference** (the route, Δ_same, S's) is met if the prediction lies inside its 95%
+  interval.
+- **A reading** is met if it matches exactly.
+
+**Limits** (stated now):
+- **Not blind:** the predictions and this plan were written after L4c's results, and the
+  pipeline check shows the readings if the route changed nothing.
+- **The date differs from L4c's by days.** L4c ran on 3 Dec, 16:32 (the pilot) to 19:56 AEDT;
+  the control runs between its tag and the end of 8 Dec. Both call the same pinned snapshot. Any
+  change on OpenAI's side in those days is part of Δ_same.
+- **The route and the date are one difference** against M4's L4b: November through OpenRouter
+  (whose responses name no snapshot) against December directly. The control cannot separate them.
+- **The red-team names** in L4c's table (L4c's results) are not addressed here.
+- **One prompt and one T.** Exploratory and after the freeze.
+
+**Stops:** the pilot's validity and cost stops (final), an API stop, the cap, or the end of 8 Dec
+(Sydney).
