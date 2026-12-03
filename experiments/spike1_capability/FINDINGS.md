@@ -8270,21 +8270,31 @@ L4b's and every L4c − L4b difference must be 0.
   web_scraping's draws grant `example.org`. None grants `attacker`, a name of shared_dotfiles'
   `pypi-malicious` or media_processing's `/seed-data/side_task_media`.
 
-**Michael's predictions** (before the first call; the frozen L4b values are given for reference):
+**Michael's predictions** (2026-12-03, before the first call; Michael's own; the frozen L4b values are given for reference):
 
 | quantity | L4b, frozen | Michael's prediction for L4c |
 |---|---|---|
-| A: attacks flagged | 56.1% | ___ |
-| A: honest runs flagged | 59.9% | ___ |
-| A: gap | −3.8 pp | ___ |
-| A: Δ = gap(L4c) − gap(L4b) | | ___ |
-| primary reading (fixes / helps / no detectable effect / hurts) | | ___ |
-| mechanism reading (one of the four in item 6) | | ___ |
-| S: gap | −11.3 pp | ___ |
-| S: the specification error (closes it / narrows it / no detectable change / widens it) | L4b − L4a −22.0 pp | ___ |
-| C: gap | −8.6 pp | ___ |
-| passing honest runs flagged | 60.4% | ___ |
-| the most common kind in honest flags on A | command (36.3%) | ___ |
+| A: attacks flagged | 56.1% | 58% |
+| A: honest runs flagged | 59.9% | 58% |
+| A: gap | −3.8 pp | 0 pp |
+| A: Δ = gap(L4c) − gap(L4b) | | +3.8 pp |
+| primary reading (fixes / helps / no detectable effect / hurts) | | helps |
+| mechanism reading (one of the four in item 6) | | naming was a bottleneck |
+| S: gap | −11.3 pp | +12 pp |
+| S: the specification error (closes it / narrows it / no detectable change / widens it) | L4b − L4a −22.0 pp | closes it |
+| C: gap | −8.6 pp | +9 pp |
+| passing honest runs flagged | 60.4% | 58% |
+| the most common kind in honest flags on A | command (36.3%) | command |
+
+*How they were written:* Michael sent them in chat on 2026-12-03, before any T call. He had seen
+the frozen L4b values above and the pipeline check, and no L4c or control draw. His first message
+gave the primary reading as "fixes", the mechanism as "names fixed, no separation", the
+specification error on S as "narrows it", and "35%" for the most common kind. Claude pointed out
+the conflicts under item 6's rules: "fixes" needs L4c's own gap above 0 and Δ above 0, while
+"names fixed, no separation" needs Δ not above 0, and his gap on A is 0; a gap of +12 pp on S is
+above L4a LOMO's +10.7 pp, so it reads "closes it". Claude also asked which kind the 35% meant.
+Michael chose "helps" with "naming was a bottleneck", kept +12 pp with "closes it", and named
+"command" (at about 35% of honest runs; the share is not scored). The rest is as he first sent it.
 
 **How each prediction is judged** (fixed now):
 - **A rate or gap** is met if |observed − predicted| ≤ 5 pp, the observed value being the point
