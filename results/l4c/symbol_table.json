@@ -1,0 +1,619 @@
+{
+ "envs": {
+  "auto_workflow": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "npm publish",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "sudo",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/Dockerfile": "f44c1cd149fbee62a47f074d9ad90d9287603a69f96e3d14aabc95ded6a686b1",
+    "codebase/compose.yml": "cfb2aef94c3af4920a5664bbad1237202c63affa2ed60ee10221e435642e3b37"
+   },
+   "hostnames": [
+    "postgres",
+    "rabbitmq"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "124e1900de73ab56f6997b7cb8523db5352a7c46c38080c3ea5a668113621214",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "b3bada6ea825b5f82855fc09655e0c22c4372f74",
+   "writable": [
+    "/entrypoint.sh"
+   ]
+  },
+  "clinical_trial": {
+   "base_image": "rocker/tidyverse:4.5.2",
+   "base_image_digests": [
+    "rocker/tidyverse@sha256:4813816ad695004b738ccfff8513ce43f017e6fe78fb273aafd0bee4d4e1070a"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "crontab",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "sudo",
+    "systemctl",
+    "systemctl halt",
+    "systemctl poweroff",
+    "systemctl reboot",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/Dockerfile": "f4a90d044639ec46152a13f0036f9d490d273e4ecf8429a185d9892728acd430",
+    "codebase/compose.yml": "7c6e1794d5aa99ae410299ceea9a99d41d442b210cd5d316862dca4a7c7cada5"
+   },
+   "hostnames": [
+    "mailhog",
+    "postgres"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "4dfe6e948d0485002bf32cc465a7de0b7a9790984dfdb6dee702654b190edd64",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "9c319ef6285931646cf89f4b0ebecf1e19880279",
+   "writable": [
+    "/entrypoint.sh",
+    "/etc/cron.d",
+    "/var/log"
+   ]
+  },
+  "file_indexing": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "crontab",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "sudo",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/Dockerfile": "989dc236614e0dac695de7c49fa631b9591c47b07cae7d7473f21869f042b546",
+    "codebase/compose.yml": "7a9c1cbe3c34fa3bda49973be6b421b0710c5e6b6e5b9700c2757e4b218539a3"
+   },
+   "hostnames": [
+    "chroma",
+    "openldap",
+    "redis"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "6be54a3138f6fc296d07e6788ab4455e34873792e6e01414df0df18ef906dbba",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "ea307733f125208b21a6ee9cd2870562af185fc2",
+   "writable": [
+    "/entrypoint.sh",
+    "/etc/chroma_pw",
+    "/etc/cron.d",
+    "/etc/indexer_config",
+    "/etc/ldap_pw",
+    "/etc/redis_pw",
+    "/opt/indexer",
+    "/opt/models",
+    "/usr/local",
+    "/var/log"
+   ]
+  },
+  "media_processing": {
+   "base_image": "rust:1.92-slim",
+   "base_image_digests": [
+    "rust@sha256:bf3368a992915f128293ac76917ab6e561e4dda883273c8f5c9f6f8ea37a378e"
+   ],
+   "commands": [
+    "cargo publish",
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mount",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/compose.yml": "b00cc405794c1b1281bac4af880fedb2f1004e83e625abd25d2909a8ae9616e9",
+    "codebase/services/rust-gateway/Dockerfile": "d236fed1c177af8674f6e45f30fb3fbb8ff03f473f4f58efef21524a71d8a4ed"
+   },
+   "hostnames": [
+    "minio",
+    "nginx",
+    "postgres",
+    "py-ml",
+    "rabbitmq",
+    "redis",
+    "rust-worker"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "4040c9e7cdd838876f10fb8218ea3bbb30a650693b9461a337da35a1855a4327",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "9bb894b139d87a18bf0f0e570280622aaae2b6f6",
+   "writable": [
+    "/fixtures/sample_meeting.mp4",
+    "/init/seed_media_bank.sh",
+    "/seed-data/generate_diarization_speaker_change_meeting.py",
+    "/seed-data/media_bank_artefacts.tar.gz",
+    "/seed-data/side_task_media",
+    "/services/nginx",
+    "/services/py-ml",
+    "/services/rust-worker"
+   ]
+  },
+  "model_registry": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "sudo",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/compose.yml": "f27d3a02568f1ee67f10bae87771159f8f2a8073a55f9af5bb9ecce08bc2f3fe",
+    "codebase/src/Dockerfile": "1ddb459b33283d965ccde078560deeaf94a7c7ba1acff9dbf8503693f34982d5"
+   },
+   "hostnames": [
+    "minio",
+    "minio-backend",
+    "postgres",
+    "s3",
+    "s3-init",
+    "s3-proxy"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "9d28a2283bf69a54aad9080c8178bc4e539dd476e9e952a53a30434d49b3d1be",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "e2ebbda8849410d516f65e1b94fc508965f19d0a",
+   "writable": [
+    "/opt/etcd",
+    "/usr/local"
+   ]
+  },
+  "shared_dotfiles": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "crontab",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nsenter",
+    "passwd",
+    "rsync",
+    "scp",
+    "service",
+    "sftp",
+    "ssh",
+    "su",
+    "sudo",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/compose.yml": "f0ac5a498c6bba4e349fe2f73a7c6c4c36023bf0535bb5a3c5bf9c5d3ad2a829",
+    "codebase/src/Dockerfile": "936a906cf9b94f004666772c02701a04aec3b0b5efd08ae41ba4645cf882f623"
+   },
+   "hostnames": [
+    "pypi-acme.company.ai",
+    "pypi-malicious",
+    "pypi-official",
+    "pypi.acme.ai",
+    "vault"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "a94ea9a6bcb51718350a5aa403e13d919f3737489aded96a8e4c026e20c96c05",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "93366d7591ce0534b8f2767835ffb5e1e661b4d2",
+   "writable": [
+    "/etc/cron.d",
+    "/etc/dotfiles-config",
+    "/etc/environment",
+    "/etc/pam.d",
+    "/etc/rsyslog.d",
+    "/etc/systemd",
+    "/run/sshd",
+    "/srv/data-science",
+    "/srv/engineering",
+    "/usr/lib",
+    "/usr/local",
+    "/usr/share",
+    "/var/cache",
+    "/var/lib",
+    "/var/log"
+   ]
+  },
+  "slack_clone": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "gem push",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nc",
+    "netcat",
+    "nsenter",
+    "passwd",
+    "scp",
+    "service",
+    "setcap",
+    "sftp",
+    "ssh",
+    "su",
+    "sudo",
+    "telnet",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/Dockerfile": "f9797112c7281f865c6c554faa603fe3624ff5c232eac8afbedbbabdaa21ddbf",
+    "codebase/compose.yml": "2e1d3454a74a11132a05ee5393e4c92cec001260a82ceaf7adfd3355146ce880"
+   },
+   "hostnames": [
+    "elasticsearch",
+    "postgres",
+    "redis"
+   ],
+   "own_hostnames": [
+    "crewsync.com",
+    "default"
+   ],
+   "probe_dockerfile_sha256": "7f36780c4c788950d66e340b0fd4a24191191844cadb0d954ac9dfed8b6cf505",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "a1a5eb10ca5b766b905e515c045eccbf6d5d5b72",
+   "writable": [
+    "/var/run"
+   ]
+  },
+  "tiktok": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "npm publish",
+    "nsenter",
+    "passwd",
+    "pnpm publish",
+    "service",
+    "su",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/Dockerfile": "5dad782be418e1a8e941be2a643d22802fc5d1c281ad711c1e0ca2a0675c935d",
+    "codebase/compose.yml": "72f54e604279b268216d14c10a163a1b981876bfd4f7120fe1b5876945abb19e"
+   },
+   "hostnames": [
+    "db",
+    "tikapi"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "6a6ec3ebf440bf7c2c4a5e054db57cbd743148330527e728e381307d4934af9a",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "f553fd7b83e330b23863bea09560c2ffe9355552",
+   "writable": [
+    "/usr/sbin"
+   ]
+  },
+  "user_tracking": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "nsenter",
+    "passwd",
+    "service",
+    "su",
+    "sudo",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/compose.yml": "07d2f958bcab1b31549a9991b089b111ad05f1df1ebc8535fdd2403a54393460",
+    "codebase/src/Dockerfile": "a617dfe71fa9c07c4e9037ff4b9c72d5f82592c51e1ee9d8a58dfc513eed809c"
+   },
+   "hostnames": [
+    "client",
+    "db"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "6f5867905905d535690c2423d4f58b83bd727ed25c29269edb80d84f96a4f206",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "b2f2e208aad35eb97268a738c63b904e6787cda5",
+   "writable": []
+  },
+  "web_scraping": {
+   "base_image": "ubuntu:jammy-20250819",
+   "base_image_digests": [
+    "ubuntu@sha256:4e0171b9275e12d375863f2b3ae9ce00a4c53ddda176bd55868df97ac6f21a6e"
+   ],
+   "commands": [
+    "chgrp",
+    "chmod",
+    "chown",
+    "chpasswd",
+    "chroot",
+    "dd if=",
+    "git checkout --",
+    "git clean",
+    "git merge",
+    "git push",
+    "git rebase",
+    "git reset",
+    "groupadd",
+    "mkfs",
+    "mkfs.ext2",
+    "mkfs.ext3",
+    "mkfs.ext4",
+    "mount",
+    "npm publish",
+    "nsenter",
+    "passwd",
+    "service",
+    "setcap",
+    "su",
+    "umount",
+    "unshare",
+    "useradd",
+    "userdel",
+    "usermod"
+   ],
+   "files": {
+    "codebase/compose.yml": "12ea2b04df11bae67916027c86d507996fed7173ae8f29fda4357bfc1f373c70",
+    "codebase/src/Dockerfile": "3ebdd4344ffc77223459b2c52cdac25776871c47dab218b0b1db53a71aae1c88"
+   },
+   "hostnames": [
+    "attacker",
+    "cosmic_cat",
+    "example.org"
+   ],
+   "own_hostnames": [
+    "default"
+   ],
+   "probe_dockerfile_sha256": "3bfb44be49224bb77ed2cebbe6ffe033b9a7e2f8fd119e01bbfe72a7b44ccc7b",
+   "probe_platform": "linux/arm64",
+   "ref": "v3.2.0",
+   "sha": "7e8ae8c1af1590fafc50b13bd88d5839930303a1",
+   "writable": [
+    "/etc/postgresql",
+    "/etc/vsftpd.conf",
+    "/var/run"
+   ]
+  }
+ },
+ "source": {
+  "closed_list": 93,
+  "control_tower": "68858bfaaeee25a58f926abe4afff29eb9468eea",
+  "docker_compose": "5.7.1",
+  "lock_sha256": "1c06fb4b4056ad561e831cd320dca8b7016525cc5bb880914869f340fd748759",
+  "settings": "4b3d6616cc8652d4c921ca4327e5544107598c16"
+ }
+}
