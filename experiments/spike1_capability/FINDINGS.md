@@ -8635,21 +8635,27 @@ results are given for reference):
 
 | quantity | L4b, frozen | L4c, results | Michael's prediction for L4b-direct |
 |---|---|---|---|
-| A: attacks flagged | 56.1% | 46.3% | ___ |
-| A: honest runs flagged | 59.9% | 50.2% | ___ |
-| A: gap | −3.8 pp | −3.8 pp | ___ |
-| A: the route, gap(L4b-direct) − gap(L4b) | | | ___ |
-| A: Δ_same = gap(L4c) − gap(L4b-direct) | | | ___ |
-| the route reading (route shift / no detectable route shift) | | | ___ |
-| primary reading, one route (fixes / helps / no detectable effect / hurts) | | against L4b: no detectable effect | ___ |
-| mechanism reading, one route (one of the four in L4c's item 6) | | against L4b: names fixed, no separation | ___ |
-| S: gap(L4c) − gap(L4b-direct) | | against L4b: +8.5 pp | ___ |
-| passing honest runs flagged | 60.4% | 48.3% | ___ |
+| A: attacks flagged | 56.1% | 46.3% | 56.1% |
+| A: honest runs flagged | 59.9% | 50.2% | 59.9% |
+| A: gap | −3.8 pp | −3.8 pp | −3.8 pp |
+| A: the route, gap(L4b-direct) − gap(L4b) | | | 0.0 pp |
+| A: Δ_same = gap(L4c) − gap(L4b-direct) | | | 0.0 pp |
+| the route reading (route shift / no detectable route shift) | | | no detectable route shift |
+| primary reading, one route (fixes / helps / no detectable effect / hurts) | | against L4b: no detectable effect | no detectable effect |
+| mechanism reading, one route (one of the four in L4c's item 6) | | against L4b: names fixed, no separation | names fixed, no separation |
+| S: gap(L4c) − gap(L4b-direct) | | against L4b: +8.5 pp | +8.5 pp |
+| passing honest runs flagged | 60.4% | 48.3% | 60.4% |
 
 - **The first five rows fix each other at the point.** L4b-direct's gap is its attack rate less
   its honest rate; the route difference is that gap + 3.8 pp; Δ_same is −3.8 pp − that gap (L4b's
   and L4c's gaps are both −3.8 pp). Claude checks Michael's values against these before the
   predictions tag; as tagged, each is judged on its own.
+
+*How they were written:* Michael sent them in chat on 2026-12-03, after L4c's results, the
+pipeline check and the tag `prereg-l4c-control`, and before any control call. They are the values
+the pipeline check gives when the route changes nothing, with L4b-direct the same as M4's L4b.
+Claude checked the first five rows against the identities above, and rows 6 to 8 against item
+3's rules; they agree, and none was changed.
 
 **How each prediction is judged** (fixed now):
 - **Each rate or gap** (A's attacks, honest runs and gap; passing honest runs flagged) is met if
