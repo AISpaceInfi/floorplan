@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use FloorPlan, please cite it as below."
+type: software
+title: "FloorPlan: task-scoped least privilege against an agent that is itself the attacker"
+abstract: >-
+  FloorPlan gives each task of an AI agent an allowlist of capabilities (hosts, write paths,
+  commands and secret files) and a gate that checks every tool call's command text against it
+  before the call runs. Measured on LinuxArena against an agent that is itself the attacker: what
+  the gate adds on top of a trusted monitor, what it costs honest work, and what still gets
+  through. TARA 2026 capstone project.
+authors:
+  - given-names: Michael Zheng
+    family-names: Wang
+repository-code: "https://github.com/AISpaceInfi/floorplan"
+url: "https://aispaceinfi.github.io/floorplan/"
+license: MIT
+date-released: 2026-12-12
+keywords:
+  - AI safety
+  - AI control
+  - AI agents
+  - least privilege
+  - LinuxArena
