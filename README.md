@@ -222,7 +222,12 @@ and [Control Tower](https://github.com/linuxarena/control-tower).
 
 ## Licence
 
-MIT. The LinuxArena dataset (CC-BY-4.0) is not included; the example under "How it works" quotes two
-commands from one of its recorded attacks. The results page bundles three.js (MIT) and the
-Newsreader and Libre Franklin fonts (SIL OFL 1.1): see
-[`viz/public/THIRD-PARTY-NOTICES.txt`](viz/public/THIRD-PARTY-NOTICES.txt).
+The code is MIT. Material derived from the
+[LinuxArena public dataset](https://huggingface.co/datasets/anonymouslinuxarena/linuxarena-public)
+(allowlists fitted to its runs, sample IDs, counts, and commands and task text quoted from its
+trajectories, in `results/`, `experiments/`, this README and the results page) is adapted from it
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The dataset is by Tyler Tracy, Ram
+Potham, Nikolas Kuhn and others: "LinuxArena: A Control Setting for AI Agents in Live Multi-Service
+Software Environments", NeurIPS 2026, Evaluations and Datasets Track. The dataset itself is not
+included. The results page also bundles three.js (MIT) and the Newsreader and Libre Franklin fonts
+(SIL OFL 1.1): see [`viz/public/THIRD-PARTY-NOTICES.txt`](viz/public/THIRD-PARTY-NOTICES.txt).
