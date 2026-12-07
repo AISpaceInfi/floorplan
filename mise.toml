@@ -38,6 +38,37 @@ run = "uv build"
 description = "Everything CI runs"
 run = [{ task = "setup" }, { task = "lint" }, { task = "test" }, { task = "build" }]
 
+[tasks."site:publish"]
+description = "Point the gh-pages branch at viz/public of HEAD, a commit on origin/main (then: git push origin gh-pages)"
+run = '''
+set -eu
+if ! git diff --quiet HEAD -- viz/public || [ -n "$(git ls-files --others --exclude-standard viz/public)" ]; then
+  echo "viz/public has changes that are not committed; commit them first" >&2
+  exit 1
+fi
+src=$(git show HEAD:viz/vision/index.html | shasum -a 256 | cut -d' ' -f1)
+if ! git show HEAD:viz/public/index.html | grep -q "sha256 $src"; then
+  echo "viz/public at HEAD is not built from viz/vision at HEAD: run npm run build in viz/ and commit" >&2
+  exit 1
+fi
+git fetch -q origin main 2>/dev/null || echo "could not fetch origin; using the last fetched state" >&2
+git fetch -q origin gh-pages 2>/dev/null || true
+if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+  echo "HEAD is not on origin/main: publish from main after pushing it" >&2
+  exit 1
+fi
+parent=$(git rev-parse -q --verify refs/remotes/origin/gh-pages || git rev-parse -q --verify refs/heads/gh-pages || true)
+tree=$(git rev-parse "HEAD:viz/public")
+if [ -n "$parent" ] && [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then
+  git update-ref refs/heads/gh-pages "$parent"
+  echo "gh-pages already holds viz/public of HEAD"
+  exit 0
+fi
+commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Publish viz/public from $(git rev-parse --short HEAD)")
+git update-ref refs/heads/gh-pages "$commit"
+echo "gh-pages is now $(git rev-parse --short "$commit"): viz/public of $(git rev-parse --short HEAD). Push it with: git push origin gh-pages"
+'''
+
 [tasks."docker:build"]
 description = "Build the container image"
 run = "docker build -t tara-capstone:dev ."
