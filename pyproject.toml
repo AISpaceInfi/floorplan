@@ -37,7 +37,9 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-testpaths = ["tests"]
+# The experiment tests need only the standard library and pytest. Those that need control_tower,
+# inspect_ai, git history or the git-ignored data/ skip without them.
+testpaths = ["tests", "experiments"]
 
 [tool.mypy]
 strict = true

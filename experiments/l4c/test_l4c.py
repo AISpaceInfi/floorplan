@@ -319,6 +319,7 @@ def test_the_control_is_m4s_request_unchanged_on_l4cs_route():
     assert l4c.control_sha() != l4c.frozen_shas(TABLE)[1]
 
 
+@pytest.mark.skipif(not l4c.DESCRIPTIONS.exists(), reason="data/derived is absent")
 def test_the_control_sha_is_in_the_frozen_shas():
     assert l4c.control_sha() in l4c.all_shas(st_load_table())
 

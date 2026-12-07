@@ -34,6 +34,7 @@ def test_the_control_is_l4cs_registered_control_request():
     assert content == l4c.M4_CONTENT_SHA
 
 
+@pytest.mark.skipif(not l4c.DESCRIPTIONS.exists(), reason="data/derived is absent")
 def test_the_plan_freezes_the_requests_the_descriptions_and_l4cs_draws(tmp_path, monkeypatch):
     d = tmp_path / "t_manifests"
     d.mkdir()
