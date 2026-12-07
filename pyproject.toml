@@ -1,7 +1,7 @@
 [project]
 name = "tara-capstone"
 version = "0.1.0"
-description = "TARA 2026 capstone: AI safety research code (research question to be chosen)"
+description = "FloorPlan: task-scoped least privilege against an agent that is itself the attacker, measured on LinuxArena (TARA 2026 capstone)"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Michael Zheng Wang" }]
