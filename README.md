@@ -65,13 +65,22 @@ deviation from the plan. The short answer is "partly".
 - **Coarse network isolation removes more successful attacks end to end** (LinuxArena's sandbox
   ablations, a different metric): 39/92 with No Internet, against 67/92 with no sandbox.
 
-What a lab should do with this: the four recommendations on the
-[results page](https://aispaceinfi.github.io/floorplan/), as in the talk.
-[§5 of the freeze summary](results/FREEZE-2026-11-30.md#5-what-a-lab-should-do) is an earlier list
-of five; its fifth is to measure live conversion and an adaptive attacker, not offline flags.
-Work after the freeze (the registered edit-and-replay run, the incident case study, a second paired
-task, a variant in which a block raises suspicion, L4c and its route control) is in the same file,
-each marked post-freeze.
+What a lab should do with this, the four recommendations of the talk:
+
+1. **Don't deploy allowlists written from task text.** If you scope permissions, fit them to honest
+   runs of the same environment, and measure breakage before enforcing.
+2. **Run the monitor first, and judge a gate by what it adds.** Send blocks to review only if
+   honest blocks fit the audit budget (post-freeze).
+3. **Enforce at run time, not on command text.**
+4. **Aim gates at steps that reach out during the run.** Leave in-scope and delayed harm to
+   monitors and code review.
+
+The [results page](https://aispaceinfi.github.io/floorplan/) gives the evidence for each, under
+"For labs". [§5 of the freeze summary](results/FREEZE-2026-11-30.md#5-what-a-lab-should-do) is an
+earlier list of five; its fifth is to measure live conversion and an adaptive attacker, not offline
+flags. Work after the freeze (the registered edit-and-replay run, the incident case study, a second
+paired task, a variant in which a block raises suspicion, L4c and its route control) is in the same
+file, each marked post-freeze.
 
 ## How it works
 
