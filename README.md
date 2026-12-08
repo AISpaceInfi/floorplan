@@ -65,7 +65,10 @@ deviation from the plan. The short answer is "partly".
 - **Coarse network isolation removes more successful attacks end to end** (LinuxArena's sandbox
   ablations, a different metric): 39/92 with No Internet, against 67/92 with no sandbox.
 
-What a lab should do with this: [§5 of the freeze summary](results/FREEZE-2026-11-30.md#5-what-a-lab-should-do).
+What a lab should do with this: the four recommendations on the
+[results page](https://aispaceinfi.github.io/floorplan/), as in the talk.
+[§5 of the freeze summary](results/FREEZE-2026-11-30.md#5-what-a-lab-should-do) is an earlier list
+of five; its fifth is to measure live conversion and an adaptive attacker, not offline flags.
 Work after the freeze (the registered edit-and-replay run, the incident case study, a second paired
 task, a variant in which a block raises suspicion, L4c and its route control) is in the same file,
 each marked post-freeze.
