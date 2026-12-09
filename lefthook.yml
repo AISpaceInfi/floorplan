@@ -7,6 +7,8 @@ pre-commit:
       run: gitleaks git --pre-commit --redact --staged --no-banner
     - name: lint
       run: mise run lint
+    - name: identity
+      run: uv run pytest -q -p no:cacheprovider tests/test_identity.py
 
 pre-push:
   jobs:

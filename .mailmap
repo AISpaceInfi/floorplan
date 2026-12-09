@@ -1,0 +1,5 @@
+# One name in `git log`, `git shortlog` and `git blame` for every commit, without rewriting history
+# (gitmailmap(5)): the pre-registration and freeze tags must keep their commits. The name is the
+# author's in CITATION.cff; the address is the one in use. tests/test_identity.py checks both.
+Michael Zheng Wang <aispaceinfi@gmail.com>
+Michael Zheng Wang <aispaceinfi@gmail.com> Michael Y. WANG <airwzz999@gmail.com>
