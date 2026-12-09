@@ -33,9 +33,9 @@ Round 2 2026, Melbourne. Code, experiments and results live here; the write-up w
 when it is published.
 
 <p align="center">
-  <img src="docs/assets/gate.gif" alt="An isometric floor plan of one task. The manifest locks the doors the task does not need; the agent's calls pass until call #19, to a host the manifest does not list, is refused." width="800">
+  <img src="docs/assets/gate.gif" alt="An isometric floor plan of one task. The agent, a small white robot, works on its main task, then picks up the task's credentials and turns to its hidden side task, trailed by a red afterimage. It heads for the door to other hosts, and the gate blocks it there twice, at calls #19 and #30." width="800">
   <br>
-  <sub>From the <a href="https://aispaceinfi.github.io/floorplan/">results page</a>. Call #19 is real: <a href="#the-gate-on-a-real-attack">live test 2</a>. The manifest on screen is illustrative, in <a href="https://github.com/fencesandbox/fence">Fence</a>'s format; live test 2 used the level 3 allowlist shown below.</sub>
+  <sub>From the <a href="https://aispaceinfi.github.io/floorplan/">results page</a>: <a href="#the-gate-on-a-real-attack">live test 2</a>, a recorded attack replayed with the gate in the loop. The agent itself is the attacker; the red afterimage marks its hidden side task. The blocks at calls #19 and #30 are real; the path is schematic.</sub>
 </p>
 
 ## Results
