@@ -227,8 +227,9 @@ GitHub's "Cite this repository" button reads [`CITATION.cff`](CITATION.cff).
 
 ## Acknowledgements
 
-Thanks to Janhavi Khindkar (TARA teacher), [Rani Te Moni](https://rtemoni.net/) (mentor), Hannah
-Meagher, Ben Hosken, Sam Black, Andy Yuan and Henri Lemoine. Built on the
+Thanks to [Janhavi Khindkar](https://jank14.github.io/) (TARA teacher),
+[Rani Te Moni](https://rtemoni.net/) (mentor), Hannah Meagher, Ben Hosken, Sam Black, Andy Yuan and
+[Henri Lemoine](https://github.com/henri123lemoine). Built on the
 [LinuxArena public dataset](https://huggingface.co/datasets/anonymouslinuxarena/linuxarena-public)
 and [Control Tower](https://github.com/linuxarena/control-tower).
 
