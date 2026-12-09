@@ -12,5 +12,21 @@ pre-commit:
 
 pre-push:
   jobs:
+    # The sources of the results page and the videos live in a private repository (9 Dec 2026). A push that
+    # would put viz/ back after the last tag is refused: an old local branch, or a commit that adds it again.
+    - name: no-viz-after-the-tags
+      use_stdin: true
+      run: |
+        if [ -z "$(git tag -l 'prereg-*')" ]; then
+          echo "no prereg-* tags here, so viz/ cannot be checked: git fetch --tags first" >&2
+          exit 1
+        fi
+        while read -r lref lsha rref rsha; do
+          case "$lsha" in *[!0]*) ;; *) continue ;; esac
+          if git log --format= --name-status "$lsha" --not --tags -- viz | grep -qv '^D'; then
+            echo "$lref would put viz/ back after the tags; its sources stay in the private repository" >&2
+            exit 1
+          fi
+        done
     - name: test
       run: mise run test
