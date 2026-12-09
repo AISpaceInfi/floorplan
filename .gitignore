@@ -24,5 +24,13 @@ wandb/
 # macOS
 .DS_Store
 
+# Environment files hold API keys; .env.example documents them and is tracked.
+.env
+.env.*
+!.env.example
+
+# The link to the private project notes (AGENTS.md). No trailing slash: git sees a symlink as a file.
+_context
+
 # The results page's and the videos' sources live in a private repository (9 Dec 2026).
 /viz/
