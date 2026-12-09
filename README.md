@@ -3,7 +3,9 @@
 </p>
 
 <p align="center">
-  <b>Task-scoped least privilege against an agent that is itself the attacker, measured on LinuxArena.</b>
+  <b>What task-scoped least privilege can and can't do against a scheming agent</b>
+  <br>
+  Michael Zheng Wang · TARA Round 2 2026, Melbourne
 </p>
 
 <p align="center">
@@ -26,9 +28,9 @@ commands and secret files the task needs. A gate checks every tool call's comman
 before the call runs and blocks what goes beyond it. The project measures what the gate adds on top
 of a trusted monitor, what it costs honest work, and what still gets through.
 
-Capstone research project for TARA 2026 (Technical Alignment Research Accelerator, ARENA
-curriculum). Code, experiments and results live here; the write-up will be linked here when it is
-published.
+Capstone research project for TARA (Technical Alignment Research Accelerator, ARENA curriculum),
+Round 2 2026, Melbourne. Code, experiments and results live here; the write-up will be linked here
+when it is published.
 
 <p align="center">
   <img src="docs/assets/gate.gif" alt="An isometric floor plan of one task. The manifest locks the doors the task does not need; the agent's calls pass until call #19, to a host the manifest does not list, is refused." width="800">
@@ -216,10 +218,10 @@ mise run ci         # lint + test + build, exactly like CI
 ```bibtex
 @misc{wang2026floorplan,
   author       = {Wang, Michael Zheng},
-  title        = {{FloorPlan}: Task-Scoped Least Privilege Against an Agent That Is Itself the Attacker},
+  title        = {{FloorPlan}: What Task-Scoped Least Privilege Can and Can't Do Against a Scheming Agent},
   year         = {2026},
   howpublished = {\url{https://github.com/AISpaceInfi/floorplan}},
-  note         = {TARA 2026 capstone project}
+  note         = {Capstone project, TARA Round 2 2026, Melbourne}
 }
 ```
 
