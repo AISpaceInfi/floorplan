@@ -1,9 +1,10 @@
 """Checks on the README's title and on what it tells a lab to do.
 
-The README, CITATION.cff and the results page carry the report's title, and the README and
-CITATION.cff name the round and the place, as the one-page report's byline does. The README
-gives the talk's four recommendations, in the words and order of the results page. The freeze
-summary's §5 is an earlier list of five, so the README may point to it only as that.
+The README and CITATION.cff carry the report's title and name the round and the place, as the
+one-page report's byline does. The README gives the talk's four recommendations, in the words and
+order of the results page; the page's own checks of its title and of the four run with its
+sources, which are kept privately. The freeze summary's §5 is an earlier list of five, so the
+README may point to it only as that.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
-PAGE = ROOT / "viz" / "vision" / "index.html"
 CITATION = ROOT / "CITATION.cff"
 
 # The report's title, as on the one-page report, the deck and the results page's tab.
@@ -51,14 +51,7 @@ def test_readme_marks_the_post_freeze_part_and_calls_section_5_earlier() -> None
     )
 
 
-def test_results_page_gives_the_same_four_in_the_same_order() -> None:
-    page = PAGE.read_text(encoding="utf-8").replace("\u2019", "'")  # the page's apostrophe
-    where = [page.find(f"<b>{head}</b>") for head in FOUR]
-    assert -1 not in where, [head for head, at in zip(FOUR, where, strict=True) if at == -1]
-    assert where == sorted(where)
-
-
-def test_readme_citation_and_page_carry_the_reports_title() -> None:
+def test_readme_and_citation_carry_the_reports_title() -> None:
     readme = README.read_text(encoding="utf-8")
     subtitle = TITLE.removeprefix("FloorPlan: ")
     assert f"<b>{subtitle[0].upper()}{subtitle[1:]}</b>" in readme  # under the banner's name
@@ -66,8 +59,6 @@ def test_readme_citation_and_page_carry_the_reports_title() -> None:
     assert bibtex is not None, "the README's BibTeX has no title"
     assert bibtex.group(1).replace("{", "").replace("}", "").casefold() == TITLE.casefold()
     assert f'title: "{TITLE}"' in CITATION.read_text(encoding="utf-8")
-    page = PAGE.read_text(encoding="utf-8").replace("\u2019", "'")
-    assert f"<title>{TITLE}</title>" in page
 
 
 def test_readme_and_citation_name_the_round_and_the_place() -> None:

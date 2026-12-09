@@ -172,10 +172,10 @@ claims, are in [§4 of the freeze summary](results/FREEZE-2026-11-30.md#4-deviat
   written by the trusted model are read from `data/derived/` and are not in the repo.
 - **Live runs:** the [Control Tower guide](docs/control-tower.md) and the
   [replay runbook](experiments/spike2_replay/RUNBOOK.md).
-- **Results page:** `cd viz && npm ci && npm run build && npm run check` (Node 22 or later; the check
-  needs Google Chrome) rebuilds `viz/public/` from `viz/vision/index.html`. A test fails if the
-  source changed after the last build, and checks that every Act 5 percentage, interval and chart
-  value is printed in the freeze summary. Publishing: [`viz/HOSTING.md`](viz/HOSTING.md).
+- **Results page and videos:** published as finished works, built from sources kept in a private
+  repository. The page's numbers are checked against the freeze summary before each publish. When
+  the sources left this repository on 9 Dec 2026, the commits after the last tag were rewritten;
+  [`docs/commit-map.md`](docs/commit-map.md) maps the three quoted commit IDs that changed.
 
 ## Layout
 
@@ -189,10 +189,9 @@ claims, are in [§4 of the freeze summary](results/FREEZE-2026-11-30.md#4-deviat
 | `experiments/l4c/` | allowlists written with a table of the environment's names (post-freeze) |
 | `experiments/d18_incident/` | the gate's offline flags on a public reproduction of the July 2026 incident in OpenAI's cyber evaluations (post-freeze) |
 | `results/` | `FREEZE-2026-11-30.md` and the result files it cites |
-| `viz/` | the results page (source in `vision/`, self-contained build in `public/`, served by GitHub Pages), the explainer videos' scenes and narration, charts for the presentation |
 | `docs/` | field guides to the LinuxArena dataset and Control Tower; `assets/` holds this README's images |
 | `src/tara_capstone/` | package skeleton; the research code lives in `experiments/` |
-| `tests/` | tests for the package skeleton and the results page |
+| `tests/` | tests for the package skeleton, the README and what this repository holds |
 
 ## Development
 
@@ -211,7 +210,6 @@ mise run ci         # lint + test + build, exactly like CI
 | `mise run lint` | ruff check + ruff format --check + mypy (strict, on `src/` and `tests/`) |
 | `mise run fmt` | ruff fix + format |
 | `mise run ci` | setup, lint, test and build, as CI runs them |
-| `mise run site:publish` | point the `gh-pages` branch at `viz/public/` of the current commit, which must be on `origin/main`; push it yourself |
 
 ## Citation
 
@@ -244,4 +242,6 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The dataset is 
 Potham, Nikolas Kuhn and others: "LinuxArena: A Control Setting for AI Agents in Live Multi-Service
 Software Environments", NeurIPS 2026, Evaluations and Datasets Track. The dataset itself is not
 included. The results page also bundles three.js (MIT) and the Newsreader and Libre Franklin fonts
-(SIL OFL 1.1): see [`viz/public/THIRD-PARTY-NOTICES.txt`](viz/public/THIRD-PARTY-NOTICES.txt).
+(SIL OFL 1.1): see its [third-party notices](https://aispaceinfi.github.io/floorplan/THIRD-PARTY-NOTICES.txt).
+Apart from those parts and the adapted data, the results page and the explainer videos are © 2026
+Michael Zheng Wang, all rights reserved.

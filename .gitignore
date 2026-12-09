@@ -23,3 +23,6 @@ wandb/
 
 # macOS
 .DS_Store
+
+# The results page's and the videos' sources live in a private repository (9 Dec 2026).
+/viz/
