@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://aispaceinfi.github.io/floorplan/"><b>Results page</b></a> ·
+  <a href="https://youtu.be/BgvWlDoUIzg"><b>Video</b></a> ·
   <a href="results/FREEZE-2026-11-30.md">Results summary</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#reproduce">Reproduce</a> ·
