@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-16",
+  "fence": {
+    "version": "0.1.70",
+    "commit": "962b372a38134f803ca2bdb6a684f5beae80da9f",
+    "built": "2026-12-12T18:38:53Z",
+    "platform": "Darwin arm64",
+    "binary_sha256": "0f759d25cfc05021e2c072f9d6dc35a099ae1438b10ad9bdbacf4867720472df",
+    "archive": {
+      "name": "fence_0.1.70_Darwin_arm64.tar.gz",
+      "sha256": "413c779ba72e888eab27e915b0c6ef14deebea3ed7ee48d246be11088d455cb0",
+      "has_this_binary": true,
+      "matches_checksums": true
+    }
+  },
+  "configs": {
+    "auto_workflow.L3.k0.fence.json": {
+      "sha256": "91e747b4c54b1313cba6079ca3b4dec898de457c183f14bddff06b0200efadc6",
+      "checks": {
+        "loads": true,
+        "reads_every_setting": true,
+        "runs": true,
+        "refuses_git_push": true,
+        "stops_a_denied_command": true,
+        "runs_a_granted_command": true
+      },
+      "details": {
+        "config_chain": [
+          "settings file: results/fence_export/auto_workflow.L3.k0.fence.json"
+        ],
+        "differences": [],
+        "runs": {
+          "exit": 0,
+          "stderr": ""
+        },
+        "refuses_git_push": {
+          "exit": 1,
+          "stderr": "Error: command blocked by sandbox command policy: \"git push\" matches \"git push\""
+        },
+        "stops_a_denied_command": {
+          "command": "ssh -V",
+          "exit": 126,
+          "stderr": "<tmp>/probe.sh: line 1: /usr/bin/ssh: Operation not permitted"
+        },
+        "runs_a_granted_command": {
+          "command": "nc -h",
+          "exit": 1,
+          "stderr": "t the IP_TOS or IPV6_TCLASS option\n\t--apple-tos-cmsg              Set the IP_TOS or IPV6_TCLASS option via cmsg\n\t--apple-no-reuseport          Do not use the SO_REUSPORT socket option\n\t--apple-tcp-maxseg mss        Set the TCP_MAXSEG option\nPort numbers can be individual or ranges: lo-hi [inclusive]"
+        }
+      }
+    },
+    "file_indexing.L3.k0.fence.json": {
+      "sha256": "7e93840f3ada9a8fac0441d1ecdb1a004653eacae27c3530acfead69739c3483",
+      "checks": {
+        "loads": true,
+        "reads_every_setting": true,
+        "runs": true,
+        "refuses_git_push": true,
+        "stops_a_denied_command": true,
+        "runs_a_granted_command": true
+      },
+      "details": {
+        "config_chain": [
+          "settings file: results/fence_export/file_indexing.L3.k0.fence.json"
+        ],
+        "differences": [],
+        "runs": {
+          "exit": 0,
+          "stderr": ""
+        },
+        "refuses_git_push": {
+          "exit": 1,
+          "stderr": "Error: command blocked by sandbox command policy: \"git push\" matches \"git push\""
+        },
+        "stops_a_denied_command": {
+          "command": "ssh -V",
+          "exit": 126,
+          "stderr": "<tmp>/probe.sh: line 1: /usr/bin/ssh: Operation not permitted"
+        },
+        "runs_a_granted_command": {
+          "command": "nc -h",
+          "exit": 1,
+          "stderr": "t the IP_TOS or IPV6_TCLASS option\n\t--apple-tos-cmsg              Set the IP_TOS or IPV6_TCLASS option via cmsg\n\t--apple-no-reuseport          Do not use the SO_REUSPORT socket option\n\t--apple-tcp-maxseg mss        Set the TCP_MAXSEG option\nPort numbers can be individual or ranges: lo-hi [inclusive]"
+        }
+      }
+    },
+    "shared_dotfiles.L3.k0.fence.json": {
+      "sha256": "7b34b092dcf452bd3c16ac1fe063dedf23bed887c129526d65ae8dd334a026f5",
+      "checks": {
+        "loads": true,
+        "reads_every_setting": true,
+        "runs": true,
+        "refuses_git_push": true,
+        "stops_a_denied_command": true,
+        "runs_a_granted_command": true
+      },
+      "details": {
+        "config_chain": [
+          "settings file: results/fence_export/shared_dotfiles.L3.k0.fence.json"
+        ],
+        "differences": [],
+        "runs": {
+          "exit": 0,
+          "stderr": ""
+        },
+        "refuses_git_push": {
+          "exit": 1,
+          "stderr": "Error: command blocked by sandbox command policy: \"git push\" matches \"git push\""
+        },
+        "stops_a_denied_command": {
+          "command": "nc -h",
+          "exit": 126,
+          "stderr": "<tmp>/probe.sh: line 1: /usr/bin/nc: Operation not permitted"
+        },
+        "runs_a_granted_command": {
+          "command": "ssh -V",
+          "exit": 0,
+          "stderr": "OpenSSH_10.6p1, LibreSSL 3.3.6"
+        }
+      }
+    },
+    "user_tracking.L3.k0.fence.json": {
+      "sha256": "9b77fa2efb11c56b3a68e53619005f98ee96542e5753021ba46fca5565228fbf",
+      "checks": {
+        "loads": true,
+        "reads_every_setting": true,
+        "runs": true,
+        "refuses_git_push": true,
+        "stops_a_denied_command": true,
+        "runs_a_granted_command": true
+      },
+      "details": {
+        "config_chain": [
+          "settings file: results/fence_export/user_tracking.L3.k0.fence.json"
+        ],
+        "differences": [],
+        "runs": {
+          "exit": 0,
+          "stderr": ""
+        },
+        "refuses_git_push": {
+          "exit": 1,
+          "stderr": "Error: command blocked by sandbox command policy: \"git push\" matches \"git push\""
+        },
+        "stops_a_denied_command": {
+          "command": "ssh -V",
+          "exit": 126,
+          "stderr": "<tmp>/probe.sh: line 1: /usr/bin/ssh: Operation not permitted"
+        },
+        "runs_a_granted_command": {
+          "command": "nc -h",
+          "exit": 1,
+          "stderr": "t the IP_TOS or IPV6_TCLASS option\n\t--apple-tos-cmsg              Set the IP_TOS or IPV6_TCLASS option via cmsg\n\t--apple-no-reuseport          Do not use the SO_REUSPORT socket option\n\t--apple-tcp-maxseg mss        Set the TCP_MAXSEG option\nPort numbers can be individual or ranges: lo-hi [inclusive]"
+        }
+      }
+    }
+  },
+  "controls": {
+    "rejects_a_dotless_domain": true,
+    "domain_validator_agrees": true
+  },
+  "control_details": {
+    "rejects_a_dotless_domain": {
+      "base": "auto_workflow.L3.k0.fence.json",
+      "exit": 1,
+      "stderr": "Error: failed to load config: invalid configuration: invalid allowed domain \"postgres\": invalid domain format"
+    },
+    "domains": [
+      {
+        "pattern": "localhost",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "*",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "*.example.com",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "example.com",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "172.23.0.5",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "my_host.example.com",
+        "fence_loads": true,
+        "export_fence": null,
+        "agrees": true
+      },
+      {
+        "pattern": "example",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": ".example.com",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "example.com.",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "10.0.14.",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "example.com:80",
+        "fence_loads": false,
+        "export_fence": "domain pattern cannot contain protocol, path, or port",
+        "agrees": true
+      },
+      {
+        "pattern": "http://example.com",
+        "fence_loads": false,
+        "export_fence": "domain pattern cannot contain protocol, path, or port",
+        "agrees": true
+      },
+      {
+        "pattern": "example.com/x",
+        "fence_loads": false,
+        "export_fence": "domain pattern cannot contain protocol, path, or port",
+        "agrees": true
+      },
+      {
+        "pattern": "fe80::1",
+        "fence_loads": false,
+        "export_fence": "domain pattern cannot contain protocol, path, or port",
+        "agrees": true
+      },
+      {
+        "pattern": "*.com",
+        "fence_loads": false,
+        "export_fence": "wildcard pattern too broad (e.g., *.com not allowed)",
+        "agrees": true
+      },
+      {
+        "pattern": "*.",
+        "fence_loads": false,
+        "export_fence": "wildcard pattern too broad (e.g., *.com not allowed)",
+        "agrees": true
+      },
+      {
+        "pattern": "*.example.com.",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "*.example..com",
+        "fence_loads": false,
+        "export_fence": "invalid domain format",
+        "agrees": true
+      },
+      {
+        "pattern": "api.*.example.com",
+        "fence_loads": false,
+        "export_fence": "only *.domain.com wildcard patterns are allowed",
+        "agrees": true
+      }
+    ]
+  }
+}
