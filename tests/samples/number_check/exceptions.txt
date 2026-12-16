@@ -1,0 +1,2 @@
+# Numbers in draft.md that come from outside FREEZE: one per line, then its source.
+64%    # the sample's survey, made up for the tests

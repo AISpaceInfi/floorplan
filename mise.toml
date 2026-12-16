@@ -18,6 +18,11 @@ run = "uv run python -m tara_capstone"
 description = "Run tests"
 run = "uv run pytest"
 
+[tasks.numbers]
+description = "List the numbers in a document that results/FREEZE-2026-11-30.md does not print"
+run = "uv run python -m tara_capstone.number_check"
+quiet = true
+
 [tasks.lint]
 description = "Lint, format check and type check (no changes)"
 run = [
