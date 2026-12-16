@@ -202,9 +202,9 @@ claims, are in [§4 of the freeze summary](results/FREEZE-2026-11-30.md#4-deviat
 | `experiments/d18_incident/` | the gate's offline flags on a public reproduction of the July 2026 incident in OpenAI's cyber evaluations (post-freeze) |
 | `results/` | `FREEZE-2026-11-30.md` and the result files it cites |
 | `results/fence_export/` | four fitted allowlists as Fence configs, with the entries that change in each (post-freeze) |
-| `docs/` | field guides to the LinuxArena dataset and Control Tower; `assets/` holds this README's images |
-| `src/tara_capstone/` | package skeleton; the research code lives in `experiments/` |
-| `tests/` | tests for the package skeleton, the README and what this repository holds |
+| `docs/` | field guides to the LinuxArena dataset and Control Tower, and the number check's rules; `assets/` holds this README's images |
+| `src/tara_capstone/` | package skeleton and the number check; the research code lives in `experiments/` |
+| `tests/` | tests for the package, the number check, the README and what this repository holds |
 
 ## Development
 
@@ -222,6 +222,7 @@ mise run ci         # lint + test + build, exactly like CI
 | `mise run test` | pytest over `tests/` and `experiments/` |
 | `mise run lint` | ruff check + ruff format --check + mypy (strict, on `src/` and `tests/`) |
 | `mise run fmt` | ruff fix + format |
+| `mise run numbers -- FILE…` | list the numbers in a derived document that the freeze summary does not print; rules in [`docs/number-check.md`](docs/number-check.md) |
 | `mise run ci` | setup, lint, test and build, as CI runs them |
 
 ## Citation
