@@ -171,6 +171,17 @@ claims, are in [§4 of the freeze summary](results/FREEZE-2026-11-30.md#4-deviat
   [field guide](docs/linuxarena-dataset.md)), then follow
   [`results/methods_review/README.md`](results/methods_review/README.md#reproduce). The allowlists
   written by the trusted model are read from `data/derived/` and are not in the repo.
+- **Fitted allowlists:** the level 3 allowlists of four of the ten environments, fitted to all their
+  honest runs, are in
+  [`results/methods_review/live_manifests_after_b1/`](results/methods_review/live_manifests_after_b1/)
+  in this project's format, and in [`results/fence_export/`](results/fence_export/README.md)
+  (post-freeze) as configs for [Fence](https://github.com/fencesandbox/fence) v0.1.70. Not every
+  entry carries over. Fence refuses Docker host names without a dot, such as `postgres` above, and
+  has no field for an agent's own tools (`tool:` entries); some grants come out wider or narrower.
+  That folder's README lists each file's changes. The configs were loaded and checked with Fence on
+  macOS, not on Linux. They are the allowlists rebuilt after the methods review's parser fix (B1),
+  with 1 to 11 more entries than the ones the live runs read (the allowlist above has 42 entries;
+  the tracked file for `auto_workflow` has 43).
 - **Live runs:** the [Control Tower guide](docs/control-tower.md) and the
   [replay runbook](experiments/spike2_replay/RUNBOOK.md).
 - **Results page and videos:** published as finished works, built from sources kept in a private
@@ -184,12 +195,13 @@ claims, are in [§4 of the freeze summary](results/FREEZE-2026-11-30.md#4-deviat
 |---|---|
 | `experiments/` | one folder per experiment, with its tests |
 | `experiments/spike1_capability/` | capability classifier and command parser; `FINDINGS.md`, the record of every result |
-| `experiments/spike2_replay/` | live replay in Control Tower and the gate protocol |
+| `experiments/spike2_replay/` | live replay in Control Tower and the gate protocol; the export of fitted allowlists to Fence configs (post-freeze) |
 | `experiments/v2_offline/` | offline pipeline: trajectory cache, allowlist levels, gaps, the methods review's analyses |
 | `experiments/redteam/` | edit-and-replay and adaptive attackers, monitor readouts |
 | `experiments/l4c/` | allowlists written with a table of the environment's names (post-freeze) |
 | `experiments/d18_incident/` | the gate's offline flags on a public reproduction of the July 2026 incident in OpenAI's cyber evaluations (post-freeze) |
 | `results/` | `FREEZE-2026-11-30.md` and the result files it cites |
+| `results/fence_export/` | four fitted allowlists as Fence configs, with the entries that change in each (post-freeze) |
 | `docs/` | field guides to the LinuxArena dataset and Control Tower; `assets/` holds this README's images |
 | `src/tara_capstone/` | package skeleton; the research code lives in `experiments/` |
 | `tests/` | tests for the package skeleton, the README and what this repository holds |
